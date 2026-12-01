@@ -190,7 +190,7 @@ namespace FutureCity
 
         public void UpdateMotion(float speed, bool sitting, bool jumping = false)
         {
-            if(V3Choice != null){v3.SetMotion(sitting?0f:speed,jumping);return;}
+            if(V3Choice != null){v3.SetMotion(speed, jumping, sitting);return;}
             if (animator == null || animator.runtimeAnimatorController == null) return;
             animator.SetFloat(SpeedId, sitting ? 0f : speed);
             animator.SetFloat(WalkRateId, Mathf.Clamp(speed / 1.3f, 0.4f, 2f));

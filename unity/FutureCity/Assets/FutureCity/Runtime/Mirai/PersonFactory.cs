@@ -205,6 +205,8 @@ namespace FutureCity
     {
         public int age = 40;
         public bool sitting;
+        public float? SeatSurfaceY { get; set; }
+        Animator seatedAnimator;
 
         Transform legL, legR, armL, armR, head;
         ImportedAvatar imported;
@@ -243,6 +245,11 @@ namespace FutureCity
             {
                 var controller=GetComponentInParent<CharacterController>();
                 imported.UpdateMotion(speed, sitting,controller!=null&&!controller.isGrounded&&Mathf.Abs(controller.velocity.y)>.5f);
+                if (sitting && SeatSurfaceY.HasValue)
+                {
+                    if (seatedAnimator == null) seatedAnimator = GetComponentInChildren<Animator>();
+                    BenchSeat.AlignVisual(transform, seatedAnimator, SeatSurfaceY.Value);
+                }
                 return;
             }
 

@@ -58,16 +58,14 @@ namespace FutureCity
             for (int i = 0; i < park.cafeSeats.Count; i++)
             {
                 if (rnd.NextDouble() < 0.4) continue;
-                Vector3 footPoint = park.cafeSeats[i];
-                footPoint.y = MiraiCampus.DeckTop;
-                Sitter(lib, root, footPoint, park.cafeYaw[i], rnd, n++, mirai);
+                Vector3 surface = park.cafeSeats[i];
+                Sitter(lib, root, surface - Vector3.up * MiraiPark.CafeSeatHeight, surface.y, park.cafeYaw[i], rnd, n++, mirai);
             }
             for (int i = 0; i < c.BenchSeats.Count; i++)
             {
                 if (rnd.NextDouble() < 0.55) continue;
                 Vector3 footPoint = c.BenchSeats[i];
-                footPoint.y = MiraiCampus.DeckTop;
-                Sitter(lib, root, footPoint, c.BenchYaw[i], rnd, n++, mirai);
+                Sitter(lib, root, footPoint, footPoint.y + MiraiCampus.BenchSeatHeight, c.BenchYaw[i], rnd, n++, mirai);
             }
         }
 
@@ -110,14 +108,16 @@ namespace FutureCity
             return 2;
         }
 
-        static void Sitter(MaterialLibrary lib, Transform root, Vector3 footPoint, float yaw, System.Random rnd, int idx, MiraiWorld mirai)
+        static void Sitter(MaterialLibrary lib, Transform root, Vector3 footPoint, float surfaceY, float yaw, System.Random rnd, int idx, MiraiWorld mirai)
         {
             int age = RandomAge(rnd);
             if (age < 10) age += 30;
             var go = Person(lib, root, age, rnd, idx + 2000);
             go.transform.position = footPoint;
             go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
-            go.GetComponent<PersonAnimator>().sitting = true;
+            var animation = go.GetComponent<PersonAnimator>();
+            animation.sitting = true;
+            animation.SeatSurfaceY = surfaceY;
             if (mirai != null) mirai.MarkNpcSeatOccupied(footPoint);
         }
     }
