@@ -157,6 +157,7 @@ namespace FutureCity
             };
             if (changed)
             {
+                ClearPlazaAvatars();
                 if (webAppearanceOwner != userId) ResetWebAppearance();
                 completed.Clear();
                 later.Clear();
@@ -336,7 +337,9 @@ namespace FutureCity
                 // 見回しモードでは画面中央の照準、カーソルを出しているときはマウスの位置
                 Vector2 aim = PlayerWalker.FreeLook ? new Vector2(Screen.width * 0.5f, Screen.height * 0.5f) : mp;
                 var ray = cam.ScreenPointToRay(new Vector3(aim.x, aim.y, 0f));
-                if (Physics.Raycast(ray, out RaycastHit hit, 250f, ~0, QueryTriggerInteraction.Ignore))
+                bool hitWorld = Physics.Raycast(ray, out RaycastHit hit, 250f, ~0, QueryTriggerInteraction.Ignore);
+                if (TrySelectPlazaAvatar(ray, hitWorld ? hit.distance : 250f)) return;
+                if (hitWorld)
                 {
                     var ct = hit.collider.GetComponentInParent<Citizen>();
                     if (ct != null)

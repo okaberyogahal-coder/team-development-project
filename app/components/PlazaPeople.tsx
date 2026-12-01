@@ -4,7 +4,11 @@ import Link from 'next/link';
 import {useCallback, useEffect, useId, useRef, useState} from 'react';
 import {plazaHeartbeatMs, type PlazaPerson} from '../../shared/plaza-people';
 
-export function PlazaPeople({ownerId}: {ownerId: string}) {
+export function PlazaPeople({ownerId, liveIds, selection}: {
+  ownerId: string;
+  liveIds?: ReadonlySet<string> | null;
+  selection?: {id: string} | null;
+}) {
   const titleId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -16,7 +20,9 @@ export function PlazaPeople({ownerId}: {ownerId: string}) {
   const [presenceError, setPresenceError] = useState('');
   const [requestMessage, setRequestMessage] = useState<{text: string; failed: boolean} | null>(null);
   const [sending, setSending] = useState(false);
-  const selected = people?.find(person => person.id === selectedId);
+  const available = liveIds ? people?.filter(person => liveIds.has(person.id)) : people;
+  const selected = available?.find(person => person.id === selectedId);
+  const waitingForProfile = !!selectedId && !!liveIds?.has(selectedId) && !presenceError;
 
   const refresh = useCallback(async () => {
     if (presence.current) return;
@@ -56,6 +62,21 @@ export function PlazaPeople({ownerId}: {ownerId: string}) {
   useEffect(() => {
     if (dialog.current?.open) title.current?.focus();
   }, [selectedId]);
+
+  useEffect(() => {
+    if (!selection) return;
+    // An earlier roster request may have started before the selected peer joined.
+    presence.current?.abort();
+    presence.current = null;
+    const timer = window.setTimeout(() => {
+      setSelectedId(selection.id);
+      setRequestMessage(null);
+      if (!dialog.current?.open) dialog.current?.showModal();
+      title.current?.focus();
+      void refresh();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [selection, refresh]);
 
   function showPeople() {
     dialog.current?.showModal();
@@ -130,13 +151,14 @@ export function PlazaPeople({ownerId}: {ownerId: string}) {
             {selected.connectionStatus === 'outgoing' && <p>申請済み</p>}
             {selected.connectionStatus === 'incoming' && <Link href="/friends">受け取った申請を確認する</Link>}
             {selected.connectionStatus === 'friend' && <p>フレンド</p>}
-          </section> : <p role="status">この利用者は広場から退出しました。</p>}
+          </section> : waitingForProfile ? <p role="status">プロフィールを読み込み中…</p>
+            : <p role="status">この利用者は広場から退出しました。</p>}
           {requestMessage && <p role={requestMessage.failed ? 'alert' : 'status'}>{requestMessage.text}</p>}
         </> : <>
           {!people && !presenceError && <p role="status">読み込み中…</p>}
-          {people?.length === 0 && !presenceError && <p>いまはほかの利用者がいません。</p>}
-          {!!people?.length && <ul>
-            {people.map(person => <li key={person.id}>
+          {available?.length === 0 && !presenceError && <p>いまはほかの利用者がいません。</p>}
+          {!!available?.length && <ul>
+            {available.map(person => <li key={person.id}>
               <button type="button" onClick={() => selectPerson(person.id)}>{person.nickname}</button>
             </li>)}
           </ul>}

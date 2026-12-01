@@ -17,6 +17,7 @@ namespace FutureCity
             public bool combatAvailable,combatActive,combatAiming;
             public int combatShots;
             public string roomId,topicId;
+            public PlazaAvatarReceipt[] plazaAvatars;
             public MiraifuAvatarPrototype.MiraifuWebAvatarReceiver.WebChoice avatarChoice;
         }
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -31,7 +32,7 @@ namespace FutureCity
             MelifeWorldInteraction(JsonUtility.ToJson(new WebInteractionSnapshot {
                 panel = panel.ToString(), position = player.transform.position, yaw = player.Yaw,
                 cursorVisible = Cursor.visible, freeLook = PlayerWalker.FreeLook, avatarChoice=player.body.GetComponent<ImportedAvatar>()?.V3Choice,
-                roomId=currentRoom?.id,topicId=currentRoom==null?null:Topics.Current(currentRoom.id)?.id,
+                roomId=currentRoom?.id,topicId=currentRoom==null?null:Topics.Current(currentRoom.id)?.id,plazaAvatars=ReadPlazaAvatars(),
                 combatAvailable=CombatSystem.Instance!=null,combatActive=CombatSystem.Active,combatAiming=CombatSystem.Aiming,combatShots=CombatSystem.Instance==null?0:CombatSystem.Instance.Shots
             }));
 #endif

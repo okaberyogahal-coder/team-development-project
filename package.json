@@ -10,10 +10,10 @@
     "build:unity": "node scripts/build-unity.mjs",
     "build:unity:v3": "node scripts/build-v3-unity.mjs",
     "build:unity:v3-world": "node scripts/build-v3-world.mjs",
-    "dev": "next dev --webpack",
+    "dev": "node --import tsx server/web.ts --dev",
     "build": "prisma generate && next build --webpack",
     "postinstall": "prisma generate",
-    "start": "next start",
+    "start": "node --import tsx server/web.ts",
     "lint": "eslint .",
     "test:plaza": "tsx --test tests/plaza/*.test.ts",
     "test": "npm run test:plaza && npm run test:ai-navi && npm run test:local-demo && npm run test:account && npm run test:avatar-v3 && npm run test:ai-instructor",
@@ -58,6 +58,7 @@
     "react-dom": "19.3.1",
     "server-only": "0.0.1",
     "three": "0.186.1",
+    "tsx": "^4.23.15",
     "ws": "^8.22.0"
   },
   "devDependencies": {
@@ -74,7 +75,6 @@
     "postcss": "^8.4.47",
     "prisma": "7.10.1",
     "tailwindcss": "^3.4.14",
-    "tsx": "^4.23.15",
     "typescript": "^5.6.3"
   }
 }

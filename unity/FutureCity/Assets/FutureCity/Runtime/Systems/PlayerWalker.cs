@@ -17,6 +17,8 @@ namespace FutureCity
         public Camera cam;
         /// <summary>プレイヤーのアバター（見た目）</summary>
         public Transform body;
+        public float BodyYaw => bodyYaw;
+        public float WalkingSpeed => planarVel.magnitude;
 
         [Header("移動")]
         public float walkSpeed = 3.2f;
