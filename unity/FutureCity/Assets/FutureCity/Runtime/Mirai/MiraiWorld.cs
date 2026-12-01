@@ -66,6 +66,7 @@ namespace FutureCity
         MiraiGate nearGate;
         Citizen focus;
         BenchSeat nearSeat;
+        BenchSeat currentSeat;
         readonly System.Collections.Generic.List<BenchSeat> benchSeats = new System.Collections.Generic.List<BenchSeat>();
 
         NaviResult naviResult;
@@ -104,6 +105,7 @@ namespace FutureCity
             player = walker;
             cam = camera;
             campus = c;
+            currentSeat = null;
             RegisterCampusBenchSeats();
             RegisterCampusChairSeats();
             me = MiraiData.Player();
@@ -171,7 +173,17 @@ namespace FutureCity
                 toast = guideLabel = null;
                 guideTarget = null;
                 if (guideMarker != null) guideMarker.SetActive(false);
-                if (player != null) { player.StopAuto(); PlayerWalker.SetFreeLook(false); }
+                if (player != null)
+                {
+                    if (player.IsSitting) StandUpFromSeat();
+                    else if (currentSeat != null)
+                    {
+                        currentSeat.ReleasePlayerReservation();
+                        currentSeat = null;
+                    }
+                    player.StopAuto();
+                    PlayerWalker.SetFreeLook(false);
+                }
                 SetPanel(Panel.Intro);
             }
             ApplyAvatarColor();
@@ -291,6 +303,12 @@ namespace FutureCity
 
             Vector3 pp = player.transform.position;
 
+            if (currentSeat != null && !player.IsSitting && !player.AutoMoving)
+            {
+                currentSeat.ReleasePlayerReservation();
+                currentSeat = null;
+            }
+
             // 交流室：中に入ったら「入室する」を案内、外に出たらロビーへ戻る
             MiraiRoom inside = campus.Rooms.Find(r => r.Contains(pp));
             if (currentRoom != null && inside != currentRoom) LeaveRoom(false);
@@ -388,19 +406,55 @@ namespace FutureCity
 
         void ActivatePrompt()
         {
-            if (player.IsSitting) { player.StandUp(); }
+            if (player.IsSitting) { StandUpFromSeat(); }
+            else if (currentSeat != null)
+            {
+                currentSeat.ReleasePlayerReservation();
+                currentSeat = null;
+                player.StopAuto();
+            }
             else if (focus != null) { personView = focus.profile; SetPanel(Panel.Person); }
             else if (pendingRoom != null) EnterRoom(pendingRoom);
             else if (nearGate != null) OpenFeature(nearGate.feature);
             else if (nearSeat != null)
             {
+                if (!nearSeat.TryReserveByPlayer())
+                {
+                    nearSeat = null;
+                    Toast("この席はすでに使われています。");
+                    return;
+                }
                 Vector3 sitPos = nearSeat.seatPoint;
                 float sitYaw = nearSeat.yaw;
                 Vector3 approach = sitPos + Quaternion.Euler(0f, sitYaw, 0f) * Vector3.back * 0.65f;
+                currentSeat = nearSeat;
                 player.MoveTo(approach, () =>
                 {
                     player.Sit(sitPos, sitYaw, approach);
                 });
+            }
+        }
+
+        void StandUpFromSeat()
+        {
+            player.StandUp();
+            if (currentSeat != null)
+            {
+                currentSeat.ReleasePlayerReservation();
+                currentSeat = null;
+            }
+        }
+
+        public void MarkNpcSeatOccupied(Vector3 seatPoint)
+        {
+            for (int i = 0; i < benchSeats.Count; i++)
+            {
+                var seat = benchSeats[i];
+                if (seat != null && FlatDist(seat.seatPoint, seatPoint) < 0.25f)
+                {
+                    seat.SetNpcOccupied(true);
+                    return;
+                }
             }
         }
 
@@ -472,7 +526,7 @@ namespace FutureCity
         // ---- 交流室
         void EnterRoom(MiraiRoom r)
         {
-            if (player != null && player.IsSitting) player.StandUp();
+            if (player != null && player.IsSitting) StandUpFromSeat();
             currentRoom = r;
             pendingRoom = null;
             mic = false;
@@ -485,6 +539,7 @@ namespace FutureCity
         {
             var r = currentRoom;
             currentRoom = null;
+            if (player != null && player.IsSitting) StandUpFromSeat();
             if(panel==Panel.RoomTopics)SetPanel(Panel.None);
             mic = false;
             camOn = false;
@@ -1633,6 +1688,7 @@ namespace FutureCity
             if (Btn(new Rect(c.x + 320f, y, 340f, 64f), "はじめの場所にもどる"))
             {
                 if (currentRoom != null) LeaveRoom(false);
+                if (player.IsSitting) StandUpFromSeat();
                 player.Teleport(campus.Spawn, campus.SpawnYaw);
                 SetPanel(Panel.None);
             }

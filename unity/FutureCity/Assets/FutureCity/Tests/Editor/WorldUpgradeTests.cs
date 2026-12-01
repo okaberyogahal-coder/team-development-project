@@ -7,6 +7,31 @@ namespace FutureCity.Tests
     public class WorldUpgradeTests
     {
         [Test]
+        public void BenchSeatRejectsSecondPlayerReservationAndNpcReservationIsPreserved()
+        {
+            var go = new GameObject("BenchSeatFixture");
+            try
+            {
+                var seat = go.AddComponent<BenchSeat>();
+                seat.Init(Vector3.zero, 0f);
+
+                Assert.That(seat.TryReserveByPlayer(), Is.True);
+                Assert.That(seat.TryReserveByPlayer(), Is.False);
+
+                seat.ReleasePlayerReservation();
+                Assert.That(seat.occupied, Is.False);
+
+                seat.SetNpcOccupied(true);
+                Assert.That(seat.occupied, Is.True);
+                Assert.That(seat.TryReserveByPlayer(), Is.False);
+
+                seat.SetNpcOccupied(false);
+                Assert.That(seat.occupied, Is.False);
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
+        [Test]
         public void AnimeEdgesUseMsaaWithoutASecondScreenBlurPass()
         {
             var go=new GameObject("AnimeQualityFixture");

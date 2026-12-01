@@ -17,6 +17,9 @@ namespace FutureCity
         [Tooltip("現在この席に座っているか（プレイヤー用の簡易管理）")]
         public bool occupied;
 
+        bool occupiedByNpc;
+        bool occupiedByPlayer;
+
         /// <summary>ワールド座標と向きから席を初期化する。</summary>
         public void Init(Vector3 point, float facingYaw)
         {
@@ -24,6 +27,29 @@ namespace FutureCity
             yaw = facingYaw;
             transform.position = point;
             transform.rotation = Quaternion.Euler(0f, facingYaw, 0f);
+            occupiedByNpc = false;
+            occupiedByPlayer = false;
+            occupied = false;
+        }
+
+        public bool TryReserveByPlayer()
+        {
+            if (occupied) return false;
+            occupiedByPlayer = true;
+            occupied = true;
+            return true;
+        }
+
+        public void ReleasePlayerReservation()
+        {
+            occupiedByPlayer = false;
+            occupied = occupiedByNpc;
+        }
+
+        public void SetNpcOccupied(bool value)
+        {
+            occupiedByNpc = value;
+            occupied = occupiedByNpc || occupiedByPlayer;
         }
 
         void OnDrawGizmosSelected()

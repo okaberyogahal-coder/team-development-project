@@ -277,7 +277,6 @@ namespace FutureCity
             }
             MeshBuilder.AlwaysEmitColors = false;
             if (Atmosphere != null) Atmosphere.player = playerGo.transform;
-            if (ambientPeople) AmbientPeople.Spawn(Library, campus, park, playerGo.transform, transform);
 
             // ---- ミライフ（3D空間の上のパネル・案内・デモ人物）
             var mirai = new GameObject("MiraiLife").AddComponent<MiraiWorld>();
@@ -285,6 +284,7 @@ namespace FutureCity
             MiraiClock.Start(startTime);   // 太陽と講座の時刻を同じ時計にそろえる
             mirai.Init(Library, player, cam, campus);
             mirai.RegisterParkSeats(park);
+            if (ambientPeople) AmbientPeople.Spawn(Library, campus, park, playerGo.transform, transform, mirai);
 
         }
 

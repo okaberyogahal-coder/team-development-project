@@ -16,7 +16,7 @@ namespace FutureCity
             new Color(0.35f, 0.7f, 0.8f), new Color(0.98f, 0.6f, 0.35f), new Color(0.6f, 0.55f, 0.85f)
         };
 
-        public static void Spawn(MaterialLibrary lib, MiraiCampus c, MiraiPark.Result park, Transform player, Transform parent)
+        public static void Spawn(MaterialLibrary lib, MiraiCampus c, MiraiPark.Result park, Transform player, Transform parent, MiraiWorld mirai)
         {
             var root = new GameObject("AmbientPeople").transform;
             root.SetParent(parent, false);
@@ -58,12 +58,12 @@ namespace FutureCity
             for (int i = 0; i < park.cafeSeats.Count; i++)
             {
                 if (rnd.NextDouble() < 0.4) continue;
-                Sitter(lib, root, park.cafeSeats[i], park.cafeYaw[i], rnd, n++);
+                Sitter(lib, root, park.cafeSeats[i], park.cafeYaw[i], rnd, n++, mirai);
             }
             for (int i = 0; i < c.BenchSeats.Count; i++)
             {
                 if (rnd.NextDouble() < 0.55) continue;
-                Sitter(lib, root, c.BenchSeats[i] + Vector3.up * 0.45f, c.BenchYaw[i], rnd, n++);
+                Sitter(lib, root, c.BenchSeats[i] + Vector3.up * 0.45f, c.BenchYaw[i], rnd, n++, mirai);
             }
         }
 
@@ -106,7 +106,7 @@ namespace FutureCity
             return 2;
         }
 
-        static void Sitter(MaterialLibrary lib, Transform root, Vector3 seatTop, float yaw, System.Random rnd, int idx)
+        static void Sitter(MaterialLibrary lib, Transform root, Vector3 seatTop, float yaw, System.Random rnd, int idx, MiraiWorld mirai)
         {
             int age = RandomAge(rnd);
             if (age < 10) age += 30;
@@ -115,6 +115,7 @@ namespace FutureCity
             go.transform.position = seatTop + Vector3.up * (0.06f - 0.84f * sc);
             go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
             go.GetComponent<PersonAnimator>().sitting = true;
+            if (mirai != null) mirai.MarkNpcSeatOccupied(seatTop);
         }
     }
 
