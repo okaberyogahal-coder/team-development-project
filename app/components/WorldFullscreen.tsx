@@ -3,6 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 import {Logo} from "./Logo";
 import {PlazaPeople} from "./PlazaPeople";
+import {usePlazaWorld} from './usePlazaWorld';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 
 type SessionHeader={authenticated:boolean;ownerId:string|null;state:string;status:string;avatarId:string|null;busy:boolean;canRetry:boolean;error:string};
@@ -18,6 +19,7 @@ export function WorldFullscreen({children}:{children:ReactNode}) {
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
  const [session,setSession]=useState(initialHeader);
+ const world = usePlazaWorld(session.ownerId, viewer);
  function sessionCommand(action:'logout'|'retry'){
   viewer.current?.querySelector('iframe')?.contentWindow?.postMessage({type:'melife:host-session-command',action},window.location.origin);
  }
@@ -85,6 +87,7 @@ export function WorldFullscreen({children}:{children:ReactNode}) {
   {session.error&&<div className="world-session-error"><p role="alert">{session.error}</p>{session.canRetry&&<button type="button" onClick={()=>sessionCommand('retry')}>再確認</button>}</div>}
   {error&&<p className="unity-error" role="alert">{error}</p>}
   {children}
-  {session.ownerId&&<PlazaPeople key={session.ownerId} ownerId={session.ownerId}/>}
+  {world?.status && <div className="world-session-error"><p role="status">{world.status}</p></div>}
+  {session.ownerId&&<PlazaPeople key={session.ownerId} ownerId={session.ownerId} liveIds={world?.ids} selection={world?.selection}/>}
  </div>;
 }
