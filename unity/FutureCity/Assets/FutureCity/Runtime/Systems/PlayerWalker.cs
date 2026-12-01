@@ -128,7 +128,7 @@ namespace FutureCity
             onArrive = null;
         }
 
-        /// <summary>ベンチに座る。seatWorldPos は座る基準位置、seatYaw は座ったときに向く方向（度）。</summary>
+        /// <summary>ベンチに座る。seatWorldPos は足元の床面座標、seatYaw は座ったときに向く方向（度）。座面の高さではなく床面を渡す。</summary>
         public void Sit(Vector3 seatWorldPos, float seatYaw, Vector3? standWorldPos = null)
         {
             if (isSitting) StandUp();

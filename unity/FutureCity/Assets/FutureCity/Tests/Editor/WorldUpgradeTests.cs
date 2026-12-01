@@ -14,6 +14,7 @@ namespace FutureCity.Tests
             {
                 var seat = go.AddComponent<BenchSeat>();
                 seat.Init(Vector3.zero, 0f);
+                Assert.That(seat.seatPoint.y, Is.EqualTo(0f), "The sitting root is the floor/foot position.");
 
                 Assert.That(seat.TryReserveByPlayer(), Is.True);
                 Assert.That(seat.TryReserveByPlayer(), Is.False);

@@ -42,7 +42,7 @@ namespace FutureCity
         public readonly List<MiraiGate> Gates = new List<MiraiGate>();
         public readonly List<MiraiRoom> Rooms = new List<MiraiRoom>();
         public readonly List<Vector3> Seats = new List<Vector3>();
-        /// <summary>ベンチの座面の位置と向き（座っている人を置くため）</summary>
+        /// <summary>ベンチの足元床面位置と向き（座っている人を置くため）</summary>
         public readonly List<Vector3> BenchSeats = new List<Vector3>();
         public readonly List<float> BenchYaw = new List<float>();
         /// <summary>室内の椅子・ソファなど、プレイヤーが座れる場所</summary>
@@ -474,6 +474,7 @@ namespace FutureCity
 
         void RegisterChairSeat(Vector3 point, float yaw)
         {
+            point.y = DeckTop;
             ChairSeats.Add(point);
             ChairYaw.Add(yaw);
         }

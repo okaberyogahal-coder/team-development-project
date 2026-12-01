@@ -8,7 +8,7 @@ namespace FutureCity
     /// </summary>
     public class BenchSeat : MonoBehaviour
     {
-        [Tooltip("座る基準位置（ワールド座標）。通常は座面の位置")]
+        [Tooltip("座るキャラクターの足元基準位置（床面のワールド座標）")]
         public Vector3 seatPoint;
 
         [Tooltip("座ったときに向く方向（Y軸回転・度）")]

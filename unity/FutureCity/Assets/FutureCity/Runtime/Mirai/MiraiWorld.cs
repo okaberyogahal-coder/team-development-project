@@ -1703,7 +1703,8 @@ namespace FutureCity
                 var go = new GameObject("BenchSeat_" + i);
                 go.transform.SetParent(transform, false);
                 var seat = go.AddComponent<BenchSeat>();
-                Vector3 pos = campus.BenchSeats[i] + Vector3.up * 0.45f;
+                Vector3 pos = campus.BenchSeats[i];
+                pos.y = MiraiCampus.DeckTop;
                 float yaw = i < campus.BenchYaw.Count ? campus.BenchYaw[i] : 0f;
                 seat.Init(pos, yaw);
                 benchSeats.Add(seat);
@@ -1734,7 +1735,9 @@ namespace FutureCity
                 go.transform.SetParent(transform, false);
                 var seat = go.AddComponent<BenchSeat>();
                 float yaw = i < park.cafeYaw.Count ? park.cafeYaw[i] : 0f;
-                seat.Init(park.cafeSeats[i], yaw);
+                Vector3 footPoint = park.cafeSeats[i];
+                footPoint.y = MiraiCampus.DeckTop;
+                seat.Init(footPoint, yaw);
                 benchSeats.Add(seat);
             }
         }
