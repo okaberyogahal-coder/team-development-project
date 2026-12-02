@@ -44,6 +44,7 @@ namespace FutureCity
         float camYaw, camPitch = 15f;          // 実際のカメラの向き（なめらかに追従）
         float bodyYaw, stride, strideAmount, camDist, smoothDistance;
         Vector3 planarVel, smoothPivot;
+        Vector2 seatCameraOffset;
         bool pivotInit;
         Animator bodyAnimator;
         bool hasVertParam, hasIsJumpParam, hasSittingParam;
@@ -51,7 +52,7 @@ namespace FutureCity
         Transform cachedBody;
         PersonAnimator bodyPersonAnimator;
         bool isSitting;
-        Vector3 sitStandPos;
+        Vector3? sitStandPos;
         float sitStandYaw;
         float? sitSurfaceY;
 
@@ -111,6 +112,7 @@ namespace FutureCity
             vy = 0f;
             planarVel = Vector3.zero;
             pivotInit = false;
+            seatCameraOffset = Vector2.zero;
             StopAuto();
         }
 
@@ -137,16 +139,16 @@ namespace FutureCity
             StopAuto();
             if (cc == null) cc = GetComponent<CharacterController>();
             cc.enabled = false;
-            transform.position = seatWorldPos;
+            MoveBetweenSeatPositions(seatWorldPos);
             cc.enabled = true;
 
             isSitting = true;
             sitSurfaceY = surfaceY;
-            sitStandPos = standWorldPos ?? (seatWorldPos + Quaternion.Euler(0f, seatYaw, 0f) * Vector3.forward * 0.75f);
+            sitStandPos = standWorldPos;
             sitStandYaw = seatYaw;
             planarVel = Vector3.zero;
             vy = 0f;
-            bodyYaw = yaw = camYaw = seatYaw;
+            bodyYaw = seatYaw;
             strideAmount = 0f;
             ApplySittingState(true);
         }
@@ -159,12 +161,50 @@ namespace FutureCity
             ApplySittingState(false);
             if (cc == null) cc = GetComponent<CharacterController>();
             cc.enabled = false;
-            transform.position = sitStandPos + Vector3.up * 0.05f;
+            Vector3 standPosition = sitStandPos.HasValue
+                ? sitStandPos.Value + Vector3.up * 0.05f
+                : FindSeatExit();
+            MoveBetweenSeatPositions(standPosition);
             cc.enabled = true;
             planarVel = Vector3.zero;
             vy = -2f;
-            yaw = camYaw = bodyYaw = sitStandYaw;
-            pivotInit = false;
+        }
+
+        static readonly Vector3[] SeatExitOffsets =
+        {
+            new Vector3(0f, 0f, 0.75f),
+            new Vector3(-0.75f, 0f, 0.45f),
+            new Vector3(0.75f, 0f, 0.45f),
+            new Vector3(-1.05f, 0f, 0.25f),
+            new Vector3(1.05f, 0f, 0.25f),
+        };
+
+        Vector3 FindSeatExit()
+        {
+            Vector3 seat = transform.position + Vector3.up * 0.05f;
+            var facing = Quaternion.Euler(0f, sitStandYaw, 0f);
+            Vector3 halfSegment = Vector3.up * Mathf.Max(0f, cc.height * 0.5f - cc.radius);
+            float radius = Mathf.Max(0.01f, cc.radius - cc.skinWidth);
+            int mask = ~(1 << PeopleLayer);
+            foreach (var offset in SeatExitOffsets)
+            {
+                Vector3 candidate = seat + facing * offset;
+                Vector3 center = candidate + cc.center;
+                if (!Physics.CheckCapsule(center - halfSegment, center + halfSegment, radius, mask, QueryTriggerInteraction.Ignore))
+                    return candidate;
+            }
+
+            return seat;
+        }
+
+        void MoveBetweenSeatPositions(Vector3 position)
+        {
+            if (pivotInit)
+            {
+                Vector3 shift = transform.position - position;
+                seatCameraOffset += new Vector2(shift.x, shift.z);
+            }
+            transform.position = position;
         }
 
         void ApplySittingState(bool sitting)
@@ -445,12 +485,14 @@ namespace FutureCity
             camPitch = Mathf.Lerp(camPitch, pitch, lk);
             smoothDistance = Mathf.Lerp(smoothDistance, cameraDistance, 1f - Mathf.Exp(-8f * dt));
 
-            // 注視点：水平はぴったり、高さは段差でガクッとしないようになめらかに
+            // 水平は歩行に追従し、着席・起立時の位置の差と段差の高さはなめらかに吸収する。
             Vector3 rawPivot = transform.position + Vector3.up * pivotHeight;
             if (!pivotInit) { smoothPivot = rawPivot; pivotInit = true; }
-            smoothPivot.x = rawPivot.x;
-            smoothPivot.z = rawPivot.z;
-            smoothPivot.y = Mathf.Lerp(smoothPivot.y, rawPivot.y, 1f - Mathf.Exp(-12f * dt));
+            float pivotFollow = 1f - Mathf.Exp(-12f * dt);
+            smoothPivot.x = rawPivot.x + seatCameraOffset.x;
+            smoothPivot.z = rawPivot.z + seatCameraOffset.y;
+            smoothPivot.y = Mathf.Lerp(smoothPivot.y, rawPivot.y, pivotFollow);
+            seatCameraOffset = Vector2.Lerp(seatCameraOffset, Vector2.zero, pivotFollow);
 
             var rot = Quaternion.Euler(camPitch, camYaw, 0f);
             Vector3 dir = rot * Vector3.back;

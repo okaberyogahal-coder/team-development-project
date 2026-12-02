@@ -432,7 +432,7 @@ namespace FutureCity
                 currentSeat = nearSeat;
                 player.MoveTo(approach, () =>
                 {
-                    player.Sit(sitPos, sitYaw, approach, surfaceY);
+                    player.Sit(sitPos, sitYaw, surfaceY: surfaceY);
                 });
             }
         }
