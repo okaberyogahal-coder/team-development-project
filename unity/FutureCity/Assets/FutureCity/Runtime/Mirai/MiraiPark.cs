@@ -19,6 +19,8 @@ namespace FutureCity
         static readonly Vector2 T = new Vector2(4f, 4f);
         static int S(Mat m) => (int)m;
 
+        public const float CafeSeatHeight = 0.45f;
+
         public class Result
         {
             public List<Vector3> skywalk;      // 空中回廊の歩行面（歩く人の経路）
@@ -259,8 +261,8 @@ namespace FutureCity
                 {
                     float a = (k * 90f + 45f) * Mathf.Deg2Rad;
                     Vector3 st = t0 + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 1.05f;
-                    if (!model) s.AddExtrusion(st, MeshBuilder.Circle(0.21f, 16), MeshBuilder.Circle(0.19f, 16), 0.45f, 0f, S(Mat.Wood), S(Mat.Wood), T, true, true);
-                    res.cafeSeats.Add(st + Up * 0.45f);
+                    if (!model) s.AddExtrusion(st, MeshBuilder.Circle(0.21f, 16), MeshBuilder.Circle(0.19f, 16), CafeSeatHeight, 0f, S(Mat.Wood), S(Mat.Wood), T, true, true);
+                    res.cafeSeats.Add(st + Up * CafeSeatHeight);
                     Vector3 face = t0 - st;
                     res.cafeYaw.Add(Mathf.Atan2(face.x, face.z) * Mathf.Rad2Deg);
                 }

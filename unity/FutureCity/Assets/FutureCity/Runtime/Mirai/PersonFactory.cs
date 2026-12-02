@@ -298,6 +298,9 @@ namespace FutureCity
     {
         public int age = 40;
         public bool sitting;
+        public float? SeatSurfaceY { get; set; }
+        Animator seatedAnimator;
+
         /// <summary>動いている人物の一覧（パンチの相手さがしなど）</summary>
         public static readonly List<PersonAnimator> All = new List<PersonAnimator>();
 
@@ -344,6 +347,11 @@ namespace FutureCity
             {
                 var controller=GetComponentInParent<CharacterController>();
                 imported.UpdateMotion(speed, sitting,controller!=null&&!controller.isGrounded&&Mathf.Abs(controller.velocity.y)>.5f);
+                if (sitting && SeatSurfaceY.HasValue)
+                {
+                    if (seatedAnimator == null) seatedAnimator = GetComponentInChildren<Animator>();
+                    BenchSeat.AlignVisual(transform, seatedAnimator, SeatSurfaceY.Value);
+                }
                 return;
             }
 

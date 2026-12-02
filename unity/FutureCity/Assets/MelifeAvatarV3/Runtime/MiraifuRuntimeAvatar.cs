@@ -6,7 +6,7 @@ using UnityEngine.Animations;
 using UnityEngine.Playables;
 namespace MiraifuAvatarPrototype
 {
-    public enum AvatarMotion { Idle, Walk, Jump }
+    public enum AvatarMotion { Idle, Walk, Jump, Sit }
     public sealed class MiraifuRuntimeAvatar : MonoBehaviour
     {
         public MiraifuRuntimeAvatarModel model;
@@ -62,7 +62,15 @@ namespace MiraifuAvatarPrototype
         public void SetMotion(AvatarMotion motion)
         {
             if(!Enum.IsDefined(typeof(AvatarMotion),motion))throw new ArgumentOutOfRangeException(nameof(motion));
-            if(graph.IsValid())graph.Destroy();Motion=motion;AnimationClip clip=motion==AvatarMotion.Walk?model.walk:motion==AvatarMotion.Jump?model.jump:model.idle;
+            AnimationClip clip = motion switch
+            {
+                AvatarMotion.Walk => model.walk,
+                AvatarMotion.Jump => model.jump,
+                AvatarMotion.Sit => Resources.Load<AnimationClip>("FutureCityAvatars/SitIdle"),
+                _ => model.idle,
+            };
+            if(graph.IsValid())graph.Destroy();
+            Motion = motion;
             graph=PlayableGraph.Create("Runtime Avatar Prototype");graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);playable=AnimationClipPlayable.Create(graph,clip);playable.SetApplyFootIK(false);var output=AnimationPlayableOutput.Create(graph,"Avatar",animator);output.SetSourcePlayable(playable);graph.Play();
         }
         void LateUpdate()

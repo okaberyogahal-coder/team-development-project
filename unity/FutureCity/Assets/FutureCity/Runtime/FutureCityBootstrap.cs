@@ -277,13 +277,14 @@ namespace FutureCity
             }
             MeshBuilder.AlwaysEmitColors = false;
             if (Atmosphere != null) Atmosphere.player = playerGo.transform;
-            if (ambientPeople) AmbientPeople.Spawn(Library, campus, park, playerGo.transform, transform);
 
             // ---- ミライフ（3D空間の上のパネル・案内・デモ人物）
             var mirai = new GameObject("MiraiLife").AddComponent<MiraiWorld>();
             mirai.transform.SetParent(transform, false);
             MiraiClock.Start(startTime);   // 太陽と講座の時刻を同じ時計にそろえる
             mirai.Init(Library, player, cam, campus);
+            mirai.RegisterParkSeats(park);
+            if (ambientPeople) AmbientPeople.Spawn(Library, campus, park, playerGo.transform, transform, mirai);
 
             // ---- 戦闘モード（F で切りかえ）。広場の人はシールドに守られていて、当たるとよろけ・倒れ・起き上がる
             playerGo.AddComponent<CombatSystem>().Init(player, cam, Library);

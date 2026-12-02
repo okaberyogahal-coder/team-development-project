@@ -46,11 +46,18 @@ namespace FutureCity
         float camYaw, camPitch = 15f;          // 実際のカメラの向き（なめらかに追従）
         float bodyYaw, stride, strideAmount, camDist, smoothDistance;
         Vector3 planarVel, smoothPivot;
+        Vector2 seatCameraOffset;
         bool pivotInit;
         Animator bodyAnimator;
         ImportedAvatar importedBody;
-        bool hasVertParam, hasIsJumpParam;
+        bool hasVertParam, hasIsJumpParam, hasSittingParam;
+        RuntimeAnimatorController standingController;
         Transform cachedBody;
+        PersonAnimator bodyPersonAnimator;
+        bool isSitting;
+        Vector3? sitStandPos;
+        float sitStandYaw;
+        float? sitSurfaceY;
 
         // ドラッグで見回す
         bool pressing, dragging;
@@ -75,6 +82,8 @@ namespace FutureCity
 
         public bool AutoMoving => autoTarget.HasValue;
         public float Yaw => yaw;
+        /// <summary>ベンチなどに座っているか</summary>
+        public bool IsSitting => isSitting;
 
         void Awake()
         {
@@ -98,6 +107,11 @@ namespace FutureCity
 
         public void Teleport(Vector3 pos, float yawDeg)
         {
+            if (isSitting)
+            {
+                isSitting = false;
+                ApplySittingState(false);
+            }
             if (cc == null) cc = GetComponent<CharacterController>();
             cc.enabled = false;
             transform.position = pos;
@@ -107,12 +121,14 @@ namespace FutureCity
             vy = 0f;
             planarVel = Vector3.zero;
             pivotInit = false;
+            seatCameraOffset = Vector2.zero;
             StopAuto();
         }
 
         /// <summary>指定した場所まで歩く。着いたら onArrived を呼ぶ。</summary>
         public void MoveTo(Vector3 target, System.Action onArrived = null)
         {
+            if (isSitting) StandUp();
             autoTarget = target;
             onArrive = onArrived;
             autoStuck = 0f;
@@ -123,6 +139,127 @@ namespace FutureCity
         {
             autoTarget = null;
             onArrive = null;
+        }
+
+        /// <summary>ベンチに座る。seatWorldPos は足元の床面座標、seatYaw は座ったときに向く方向（度）。座面の高さではなく床面を渡す。</summary>
+        public void Sit(Vector3 seatWorldPos, float seatYaw, Vector3? standWorldPos = null, float? surfaceY = null)
+        {
+            if (isSitting) StandUp();
+            StopAuto();
+            if (cc == null) cc = GetComponent<CharacterController>();
+            cc.enabled = false;
+            MoveBetweenSeatPositions(seatWorldPos);
+            cc.enabled = true;
+
+            isSitting = true;
+            sitSurfaceY = surfaceY;
+            sitStandPos = standWorldPos;
+            sitStandYaw = seatYaw;
+            planarVel = Vector3.zero;
+            vy = 0f;
+            bodyYaw = seatYaw;
+            strideAmount = 0f;
+            ApplySittingState(true);
+        }
+
+        /// <summary>ベンチから立ち上がる。</summary>
+        public void StandUp()
+        {
+            if (!isSitting) return;
+            isSitting = false;
+            ApplySittingState(false);
+            if (cc == null) cc = GetComponent<CharacterController>();
+            cc.enabled = false;
+            Vector3 standPosition = sitStandPos.HasValue
+                ? sitStandPos.Value + Vector3.up * 0.05f
+                : FindSeatExit();
+            MoveBetweenSeatPositions(standPosition);
+            cc.enabled = true;
+            planarVel = Vector3.zero;
+            vy = -2f;
+        }
+
+        static readonly Vector3[] SeatExitOffsets =
+        {
+            new Vector3(0f, 0f, 0.75f),
+            new Vector3(-0.75f, 0f, 0.45f),
+            new Vector3(0.75f, 0f, 0.45f),
+            new Vector3(-1.05f, 0f, 0.25f),
+            new Vector3(1.05f, 0f, 0.25f),
+        };
+
+        Vector3 FindSeatExit()
+        {
+            Vector3 seat = transform.position + Vector3.up * 0.05f;
+            var facing = Quaternion.Euler(0f, sitStandYaw, 0f);
+            Vector3 halfSegment = Vector3.up * Mathf.Max(0f, cc.height * 0.5f - cc.radius);
+            float radius = Mathf.Max(0.01f, cc.radius - cc.skinWidth);
+            int mask = ~(1 << PeopleLayer);
+            foreach (var offset in SeatExitOffsets)
+            {
+                Vector3 candidate = seat + facing * offset;
+                Vector3 center = candidate + cc.center;
+                if (!Physics.CheckCapsule(center - halfSegment, center + halfSegment, radius, mask, QueryTriggerInteraction.Ignore))
+                    return candidate;
+            }
+
+            return seat;
+        }
+
+        void MoveBetweenSeatPositions(Vector3 position)
+        {
+            if (pivotInit)
+            {
+                Vector3 shift = transform.position - position;
+                seatCameraOffset += new Vector2(shift.x, shift.z);
+            }
+            transform.position = position;
+        }
+
+        void ApplySittingState(bool sitting)
+        {
+            SyncBodyAnimator();
+            SetBodySitting(sitting);
+            if (!sitting && body != null) body.localPosition = Vector3.zero;
+        }
+
+        void SetBodySitting(bool sitting)
+        {
+            if (bodyPersonAnimator != null) bodyPersonAnimator.sitting = sitting;
+            if (importedBody != null)
+            {
+                importedBody.UpdateMotion(planarVel.magnitude, sitting, !sitting && !cc.isGrounded);
+                return;
+            }
+            if (bodyAnimator == null) return;
+
+            if (!sitting && standingController != null)
+            {
+                RestoreStandingController();
+                return;
+            }
+
+            if (hasSittingParam)
+            {
+                bodyAnimator.SetBool("Sitting", sitting);
+                return;
+            }
+
+            if (!sitting || standingController != null || !bodyAnimator.isHuman || bodyAnimator.runtimeAnimatorController == null) return;
+            var seatedController = Resources.Load<RuntimeAnimatorController>("FutureCityAvatars/WorldAvatar");
+            if (seatedController == null) return;
+
+            standingController = bodyAnimator.runtimeAnimatorController;
+            bodyAnimator.runtimeAnimatorController = seatedController;
+            bodyAnimator.SetBool("Sitting", true);
+            bodyAnimator.Play("Base Layer.Sit", 0, 0f);
+        }
+
+        void RestoreStandingController()
+        {
+            if (standingController == null) return;
+            if (bodyAnimator != null) bodyAnimator.runtimeAnimatorController = standingController;
+            standingController = null;
         }
 
         /// <summary>視点をもとに戻す（自分の後ろから少し見下ろす）</summary>
@@ -205,67 +342,81 @@ namespace FutureCity
                 cameraDistance = Mathf.Clamp(cameraDistance - sc * 0.7f, minDistance, maxDistance);
             if (InputBridge.Down(FKey.R)) ResetView();
 
-            // ---- 移動：キー（カメラの向き基準）
-            var flatRot = Quaternion.Euler(0f, camYaw, 0f);
-            Vector3 fwd = flatRot * Vector3.forward, right = flatRot * Vector3.right;
-            Vector3 input = Vector3.zero;
-            if (InputBridge.Held(FKey.W) || InputBridge.Held(FKey.Up)) input += fwd;
-            if (InputBridge.Held(FKey.S) || InputBridge.Held(FKey.Down)) input -= fwd;
-            if (InputBridge.Held(FKey.D) || InputBridge.Held(FKey.Right)) input += right;
-            if (InputBridge.Held(FKey.A) || InputBridge.Held(FKey.Left)) input -= right;
-
-            if (input.sqrMagnitude > 0.01f) StopAuto();
-            else if (autoTarget.HasValue)
+            if (isSitting)
             {
-                Vector3 to = autoTarget.Value - transform.position;
-                to.y = 0f;
-                if (to.magnitude < 0.6f)
+                bool standIntent = InputBridge.Held(FKey.W) || InputBridge.Held(FKey.Up) ||
+                                   InputBridge.Held(FKey.S) || InputBridge.Held(FKey.Down) ||
+                                   InputBridge.Held(FKey.A) || InputBridge.Held(FKey.Left) ||
+                                   InputBridge.Held(FKey.D) || InputBridge.Held(FKey.Right) ||
+                                   InputBridge.Down(FKey.Space);
+                if (standIntent) StandUp();
+            }
+
+            if (!isSitting)
+            {
+                // ---- 移動：キー（カメラの向き基準）
+                var flatRot = Quaternion.Euler(0f, camYaw, 0f);
+                Vector3 fwd = flatRot * Vector3.forward, right = flatRot * Vector3.right;
+                Vector3 input = Vector3.zero;
+                if (InputBridge.Held(FKey.W) || InputBridge.Held(FKey.Up)) input += fwd;
+                if (InputBridge.Held(FKey.S) || InputBridge.Held(FKey.Down)) input -= fwd;
+                if (InputBridge.Held(FKey.D) || InputBridge.Held(FKey.Right)) input += right;
+                if (InputBridge.Held(FKey.A) || InputBridge.Held(FKey.Left)) input -= right;
+
+                if (input.sqrMagnitude > 0.01f) StopAuto();
+                else if (autoTarget.HasValue)
                 {
-                    var cb = onArrive;
-                    StopAuto();
-                    cb?.Invoke();
+                    Vector3 to = autoTarget.Value - transform.position;
+                    to.y = 0f;
+                    if (to.magnitude < 0.6f)
+                    {
+                        var cb = onArrive;
+                        StopAuto();
+                        cb?.Invoke();
+                        if (isSitting) return;
+                    }
+                    else
+                    {
+                        input = to.normalized;
+                        // 近づいたら減速して、ぴたっと止まる
+                        if (to.magnitude < 1.5f) input *= Mathf.Clamp01(to.magnitude / 1.5f) + 0.25f;
+                        if ((transform.position - lastPos).sqrMagnitude < 0.0004f) autoStuck += dt; else autoStuck = 0f;
+                        lastPos = transform.position;
+                        if (autoStuck > 1.5f) StopAuto();
+                    }
                 }
-                else
+
+                float speed = InputBridge.Held(FKey.Shift) ? runSpeed : walkSpeed;
+                if (CombatSystem.Aiming) speed = walkSpeed * 0.6f;   // ねらっている間はゆっくり
+                Vector3 target = input.sqrMagnitude > 0.0001f ? Vector3.ClampMagnitude(input, 1f) * speed : Vector3.zero;
+                if (input.sqrMagnitude > 1.01f) target = input.normalized * speed;
+                // 加速・減速をなめらかに（指数補間）
+                float k = 1f - Mathf.Exp(-(cc.isGrounded ? 10f : 2.5f) * dt);
+                planarVel = Vector3.Lerp(planarVel, target, k);
+
+                if (cc.isGrounded)
                 {
-                    input = to.normalized;
-                    // 近づいたら減速して、ぴたっと止まる
-                    if (to.magnitude < 1.5f) input *= Mathf.Clamp01(to.magnitude / 1.5f) + 0.25f;
-                    if ((transform.position - lastPos).sqrMagnitude < 0.0004f) autoStuck += dt; else autoStuck = 0f;
-                    lastPos = transform.position;
-                    if (autoStuck > 1.5f) StopAuto();
+                    if (vy < 0f) vy = -2f;
+                    if (InputBridge.Down(FKey.Space)) vy = Mathf.Sqrt(jumpHeight * -2f * gravity);
                 }
+                vy += gravity * dt;
+                cc.Move((planarVel + Vector3.up * vy) * dt);
+
+                // 戦闘モードでは照準の方向、通常は進む方向へなめらかに回す
+                float sp = planarVel.magnitude;
+                if (CombatSystem.Active)
+                    bodyYaw = Mathf.LerpAngle(bodyYaw, camYaw, 1f - Mathf.Exp(-14f * dt));
+                else if (sp > 0.3f)
+                {
+                    float want = Mathf.Atan2(planarVel.x, planarVel.z) * Mathf.Rad2Deg;
+                    bodyYaw = Mathf.LerpAngle(bodyYaw, want, 1f - Mathf.Exp(-10f * dt));
+                }
+                bool moving = cc.isGrounded && sp > 0.4f;
+                strideAmount = Mathf.Lerp(strideAmount, moving ? 1f : 0f, 1f - Mathf.Exp(-6f * dt));
+                if (moving) stride += dt * sp * 2.4f;
+
+                if (transform.position.y < -20f) Teleport(spawnPos, spawnYaw);
             }
-
-            float speed = InputBridge.Held(FKey.Shift) ? runSpeed : walkSpeed;
-            if (CombatSystem.Aiming) speed = walkSpeed * 0.6f;   // ねらっている間はゆっくり
-            Vector3 target = input.sqrMagnitude > 0.0001f ? Vector3.ClampMagnitude(input, 1f) * speed : Vector3.zero;
-            if (input.sqrMagnitude > 1.01f) target = input.normalized * speed;
-            // 加速・減速をなめらかに（指数補間）
-            float k = 1f - Mathf.Exp(-(cc.isGrounded ? 10f : 2.5f) * dt);
-            planarVel = Vector3.Lerp(planarVel, target, k);
-
-            if (cc.isGrounded)
-            {
-                if (vy < 0f) vy = -2f;
-                if (InputBridge.Down(FKey.Space)) vy = Mathf.Sqrt(jumpHeight * -2f * gravity);
-            }
-            vy += gravity * dt;
-            cc.Move((planarVel + Vector3.up * vy) * dt);
-
-            // 体を進む方向へ（なめらかに回す）。戦闘モードでは、いつも視点の向き（照準の方）を向く
-            float sp = planarVel.magnitude;
-            if (CombatSystem.Active)
-                bodyYaw = Mathf.LerpAngle(bodyYaw, camYaw, 1f - Mathf.Exp(-14f * dt));
-            else if (sp > 0.3f)
-            {
-                float want = Mathf.Atan2(planarVel.x, planarVel.z) * Mathf.Rad2Deg;
-                bodyYaw = Mathf.LerpAngle(bodyYaw, want, 1f - Mathf.Exp(-10f * dt));
-            }
-            bool moving = cc.isGrounded && sp > 0.4f;
-            strideAmount = Mathf.Lerp(strideAmount, moving ? 1f : 0f, 1f - Mathf.Exp(-6f * dt));
-            if (moving) stride += dt * sp * 2.4f;
-
-            if (transform.position.y < -20f) Teleport(spawnPos, spawnYaw);
         }
 
         void Look(Vector2 md)
@@ -277,12 +428,15 @@ namespace FutureCity
 
         void SyncBodyAnimator()
         {
-            if (body == cachedBody) return;
+            if (body == cachedBody && (bodyAnimator == null || bodyAnimator.isActiveAndEnabled)) return;
+            RestoreStandingController();
             cachedBody = body;
             importedBody = body != null ? body.GetComponent<ImportedAvatar>() : null;
-            bodyAnimator = body != null ? body.GetComponentInChildren<Animator>(true) : null;
+            bodyAnimator = body != null ? body.GetComponentInChildren<Animator>() : null;
+            bodyPersonAnimator = body != null ? body.GetComponentInChildren<PersonAnimator>(true) : null;
             hasVertParam = false;
             hasIsJumpParam = false;
+            hasSittingParam = false;
             if (bodyAnimator != null)
             {
                 bodyAnimator.applyRootMotion = false;
@@ -290,8 +444,10 @@ namespace FutureCity
                 {
                     if (p.name == "Vert" && p.type == AnimatorControllerParameterType.Float) hasVertParam = true;
                     if (p.name == "IsJump" && p.type == AnimatorControllerParameterType.Bool) hasIsJumpParam = true;
+                    if (p.name == "Sitting" && p.type == AnimatorControllerParameterType.Bool) hasSittingParam = true;
                 }
             }
+            SetBodySitting(isSitting);
         }
 
         void LateUpdate()
@@ -306,7 +462,9 @@ namespace FutureCity
                 {
                     body.localPosition = Vector3.zero;
                     body.rotation = Quaternion.Euler(0f, bodyYaw, 0f);
-                    importedBody.UpdateMotion(planarVel.magnitude, false, !cc.isGrounded);
+                    importedBody.UpdateMotion(planarVel.magnitude, isSitting, !isSitting && !cc.isGrounded);
+                    if (isSitting && sitSurfaceY.HasValue)
+                        BenchSeat.AlignVisual(body, bodyAnimator, sitSurfaceY.Value);
                 }
                 else if (bodyAnimator != null)
                 {
@@ -316,21 +474,36 @@ namespace FutureCity
                     body.rotation = Quaternion.Euler(0f, bodyYaw, 0f);
 
                     float sp = planarVel.magnitude;
-                    if (hasVertParam)
+                    if (hasVertParam && standingController == null)
                     {
                         float normSpeed = walkSpeed > 0.01f ? sp / walkSpeed : sp / 3.2f;
-                        bodyAnimator.SetFloat("Vert", sp > 0.05f ? Mathf.Clamp01(normSpeed) : 0f, 0.12f, dt);
+                        bodyAnimator.SetFloat("Vert", sp > 0.05f && !isSitting ? Mathf.Clamp01(normSpeed) : 0f, 0.12f, dt);
                     }
-                    if (hasIsJumpParam)
+                    if (hasIsJumpParam && standingController == null)
                     {
-                        bodyAnimator.SetBool("IsJump", !cc.isGrounded);
+                        bodyAnimator.SetBool("IsJump", !cc.isGrounded && !isSitting);
                     }
+                    if (hasSittingParam)
+                    {
+                        bodyAnimator.SetBool("Sitting", isSitting);
+                    }
+                    if (bodyPersonAnimator != null) bodyPersonAnimator.sitting = isSitting;
+                    if (isSitting && sitSurfaceY.HasValue && (hasSittingParam || standingController != null || bodyPersonAnimator != null))
+                        BenchSeat.AlignVisual(body, bodyAnimator, sitSurfaceY.Value);
                 }
                 else
                 {
-                    float lean = Mathf.Clamp(planarVel.magnitude * 1.2f, 0f, 8f);
-                    body.localPosition = Vector3.up * (Mathf.Abs(Mathf.Sin(stride)) * 0.05f * strideAmount);
-                    body.rotation = Quaternion.Euler(lean, bodyYaw, Mathf.Sin(stride) * 2f * strideAmount);
+                    if (isSitting)
+                    {
+                        body.localPosition = Vector3.zero;
+                        body.rotation = Quaternion.Euler(0f, bodyYaw, 0f);
+                    }
+                    else
+                    {
+                        float lean = Mathf.Clamp(planarVel.magnitude * 1.2f, 0f, 8f);
+                        body.localPosition = Vector3.up * (Mathf.Abs(Mathf.Sin(stride)) * 0.05f * strideAmount);
+                        body.rotation = Quaternion.Euler(lean, bodyYaw, Mathf.Sin(stride) * 2f * strideAmount);
+                    }
                 }
             }
 
@@ -349,12 +522,14 @@ namespace FutureCity
             if (combat || Mathf.Abs(cam.fieldOfView - baseFov) > 0.01f)
                 cam.fieldOfView = Mathf.Abs(cam.fieldOfView - wantFov) < 0.02f ? wantFov : Mathf.Lerp(cam.fieldOfView, wantFov, 1f - Mathf.Exp(-10f * dt));
 
-            // 注視点：水平はぴったり、高さは段差でガクッとしないようになめらかに
+            // 水平は歩行に追従し、着席・起立時の位置の差と段差の高さはなめらかに吸収する。
             Vector3 rawPivot = transform.position + Vector3.up * pivotHeight;
             if (!pivotInit) { smoothPivot = rawPivot; pivotInit = true; }
-            smoothPivot.x = rawPivot.x;
-            smoothPivot.z = rawPivot.z;
-            smoothPivot.y = Mathf.Lerp(smoothPivot.y, rawPivot.y, 1f - Mathf.Exp(-12f * dt));
+            float pivotFollow = 1f - Mathf.Exp(-12f * dt);
+            smoothPivot.x = rawPivot.x + seatCameraOffset.x;
+            smoothPivot.z = rawPivot.z + seatCameraOffset.y;
+            smoothPivot.y = Mathf.Lerp(smoothPivot.y, rawPivot.y, pivotFollow);
+            seatCameraOffset = Vector2.Lerp(seatCameraOffset, Vector2.zero, pivotFollow);
 
             var rot = Quaternion.Euler(camPitch, camYaw, 0f);
             Vector3 dir = rot * Vector3.back;

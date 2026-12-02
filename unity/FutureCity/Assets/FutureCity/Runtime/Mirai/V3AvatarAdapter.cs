@@ -40,10 +40,10 @@ namespace FutureCity
             }
             catch(Exception exception){if(next!=null)Remove(next);error=exception.Message;return false;}
         }
-        public void SetMotion(float speed,bool jumping)
+        public void SetMotion(float speed, bool jumping, bool sitting = false)
         {
             if(lab==null||lab.Actor==null)return;
-            var motion=jumping?AvatarMotion.Jump:speed>.2f?AvatarMotion.Walk:AvatarMotion.Idle;
+            var motion = sitting ? AvatarMotion.Sit : jumping ? AvatarMotion.Jump : speed > .2f ? AvatarMotion.Walk : AvatarMotion.Idle;
             if(lab.Actor.Motion!=motion)lab.SetMotion(motion);
         }
         public void Clear(){if(runtime!=null){runtime.SetActive(false);Remove(runtime);}runtime=null;lab=null;applied=null;}
