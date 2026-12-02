@@ -10,6 +10,7 @@ namespace FutureCity
     {
         [Tooltip("座るキャラクターの足元基準位置（床面のワールド座標）")]
         public Vector3 seatPoint;
+        public float? SurfaceY { get; private set; }
 
         [Tooltip("座ったときに向く方向（Y軸回転・度）")]
         public float yaw;
@@ -21,15 +22,29 @@ namespace FutureCity
         bool occupiedByPlayer;
 
         /// <summary>ワールド座標と向きから席を初期化する。</summary>
-        public void Init(Vector3 point, float facingYaw)
+        public void Init(Vector3 point, float facingYaw, float? surfaceY = null)
         {
             seatPoint = point;
+            SurfaceY = surfaceY;
             yaw = facingYaw;
             transform.position = point;
             transform.rotation = Quaternion.Euler(0f, facingYaw, 0f);
             occupiedByNpc = false;
             occupiedByPlayer = false;
             occupied = false;
+        }
+
+        public static void AlignVisual(Transform visual, Animator animator, float surfaceY)
+        {
+            if (animator == null || !animator.isHuman) return;
+            var leftHip = animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+            var rightHip = animator.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+            if (leftHip == null || rightHip == null) return;
+
+            // The thigh-joint centers sit above the contact patch on the clothing.
+            float jointHeight = (leftHip.position.y + rightHip.position.y) * 0.5f;
+            float clearance = 0.08f * animator.humanScale * Mathf.Abs(animator.transform.lossyScale.y);
+            visual.position += Vector3.up * (surfaceY + clearance - jointHeight);
         }
 
         public bool TryReserveByPlayer()

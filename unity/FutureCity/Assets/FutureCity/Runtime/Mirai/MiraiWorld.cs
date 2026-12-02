@@ -17,9 +17,10 @@ namespace FutureCity
     /// 点滅なし・マウスだけで操作できる（クリック移動と画面下のボタン）。
     /// </summary>
     [DefaultExecutionOrder(100)]
-    public class MiraiWorld : MonoBehaviour
+    public partial class MiraiWorld : MonoBehaviour
     {
         public static bool UIOpen { get; private set; }
+        public static string AgeBadgeLabel(int age) => age < 18 || age > 130 ? "未設定" : age < 30 ? "ユース" : age < 50 ? "ミドル" : age < 60 ? "ミドルシニア" : "シニア";
         public static bool IntroShowing => instance != null && instance.panel == Panel.Intro;
         public static bool PointerOverUI { get; private set; }
         public static bool PromptVisible { get; private set; }
@@ -427,10 +428,11 @@ namespace FutureCity
                 Vector3 sitPos = nearSeat.seatPoint;
                 float sitYaw = nearSeat.yaw;
                 Vector3 approach = sitPos + Quaternion.Euler(0f, sitYaw, 0f) * Vector3.back * 0.65f;
+                float? surfaceY = nearSeat.SurfaceY;
                 currentSeat = nearSeat;
                 player.MoveTo(approach, () =>
                 {
-                    player.Sit(sitPos, sitYaw, approach);
+                    player.Sit(sitPos, sitYaw, surfaceY: surfaceY);
                 });
             }
         }
@@ -1693,8 +1695,6 @@ namespace FutureCity
                 SetPanel(Panel.None);
             }
         }
-    }
-
         void RegisterCampusBenchSeats()
         {
             if (campus == null) return;
@@ -1703,10 +1703,9 @@ namespace FutureCity
                 var go = new GameObject("BenchSeat_" + i);
                 go.transform.SetParent(transform, false);
                 var seat = go.AddComponent<BenchSeat>();
-                Vector3 pos = campus.BenchSeats[i];
-                pos.y = MiraiCampus.DeckTop;
+                Vector3 floor = campus.BenchSeats[i];
                 float yaw = i < campus.BenchYaw.Count ? campus.BenchYaw[i] : 0f;
-                seat.Init(pos, yaw);
+                seat.Init(floor, yaw, floor.y + MiraiCampus.BenchSeatHeight);
                 benchSeats.Add(seat);
             }
         }
@@ -1719,8 +1718,8 @@ namespace FutureCity
                 var go = new GameObject("ChairSeat_" + i);
                 go.transform.SetParent(transform, false);
                 var seat = go.AddComponent<BenchSeat>();
-                float yaw = i < campus.ChairYaw.Count ? campus.ChairYaw[i] : 0f;
-                seat.Init(campus.ChairSeats[i], yaw);
+                var chair = campus.ChairSeats[i];
+                seat.Init(chair.floor, chair.yaw, chair.surfaceY);
                 benchSeats.Add(seat);
             }
         }
@@ -1735,9 +1734,8 @@ namespace FutureCity
                 go.transform.SetParent(transform, false);
                 var seat = go.AddComponent<BenchSeat>();
                 float yaw = i < park.cafeYaw.Count ? park.cafeYaw[i] : 0f;
-                Vector3 footPoint = park.cafeSeats[i];
-                footPoint.y = MiraiCampus.DeckTop;
-                seat.Init(footPoint, yaw);
+                Vector3 surface = park.cafeSeats[i];
+                seat.Init(surface - Vector3.up * MiraiPark.CafeSeatHeight, yaw, surface.y);
                 benchSeats.Add(seat);
             }
         }

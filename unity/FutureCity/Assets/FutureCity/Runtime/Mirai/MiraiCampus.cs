@@ -35,6 +35,7 @@ namespace FutureCity
     public class MiraiCampus
     {
         public const float DeckTop = 0.3f;
+        public const float BenchSeatHeight = 0.45f;
         public Vector3 Center;
         public float Half;
         public Vector3 Spawn;
@@ -46,8 +47,7 @@ namespace FutureCity
         public readonly List<Vector3> BenchSeats = new List<Vector3>();
         public readonly List<float> BenchYaw = new List<float>();
         /// <summary>室内の椅子・ソファなど、プレイヤーが座れる場所</summary>
-        public readonly List<Vector3> ChairSeats = new List<Vector3>();
-        public readonly List<float> ChairYaw = new List<float>();
+        public readonly List<(Vector3 floor, float surfaceY, float yaw)> ChairSeats = new();
 
         static readonly Vector3 Up = Vector3.up;
         static readonly Vector2 T = new Vector2(4f, 4f);
@@ -287,7 +287,7 @@ namespace FutureCity
                         Vector3 sofa = F + dir * 3.4f;
                         float sofaYaw = ang + 180f;
                         Sofa(s, sofa, sofaYaw);
-                        RegisterChairSeat(sofa + Up * 0.45f, sofaYaw);
+                        RegisterChairSeat(sofa, 0.45f, sofaYaw);
                     }
                     s.AddExtrusion(F, MeshBuilder.Circle(1f, 24), MeshBuilder.Circle(1f, 24), 0.45f, 0f, S(Mat.Wood), S(Mat.Wood), T, true, true);
                     PropFactory.Shrub(s, F + new Vector3(-7.5f, 0f, zBack - sz * 1.2f), 1.3f, Mat.FlowerPurple);
@@ -369,9 +369,8 @@ namespace FutureCity
                     {
                         Vector3 desk = F + new Vector3(col * 4f, 0f, zBack - sz * (3.6f + r * 2.8f));
                         AnimeProps.Add("StudyDesk", desk, yaw, 1f, 1);
-                        var rot = Quaternion.Euler(0f, yaw, 0f);
                         foreach (float side in new[] { -1f, 1f })
-                            RegisterChairSeat(desk + rot * new Vector3(side * 0.6f, 0.46f, -0.85f), yaw);
+                            RegisterChairSeat(desk + rot * new Vector3(side * 0.6f, 0f, -0.85f), 0.46f, yaw);
                     }
                     PropFactory.Shrub(s, F + new Vector3(-7.6f, 0f, zBack - sz * 1.0f), 1.1f, Mat.Greenery);
                     PropFactory.Shrub(s, F + new Vector3(7.6f, 0f, zBack - sz * 1.0f), 1.1f, Mat.FlowerYellow);
@@ -385,7 +384,7 @@ namespace FutureCity
                         Vector3 sofa = F + dir * 3.4f;
                         float sofaYaw = ang + 180f;
                         AnimeProps.Add("LoungeSofa", sofa, sofaYaw, 1f, 1);
-                        RegisterChairSeat(sofa + Up * 0.45f, sofaYaw);
+                        RegisterChairSeat(sofa, 0.45f, sofaYaw);
                     }
                     AnimeProps.Add("CoffeeTable", F, 0f, 1f, 1);
                     PropFactory.Shrub(s, F + new Vector3(-7.5f, 0f, zBack - sz * 1.2f), 1.3f, Mat.FlowerPurple);
@@ -428,7 +427,7 @@ namespace FutureCity
                 var cp = p + dir * 1.15f;
                 s.AddBox(cp, new Vector3(0.5f, 0.46f, 0.5f), k * 120f, S(Mat.Wood), S(Mat.Canvas), T);
                 s.AddBox(cp + dir * 0.22f + Up * 0.46f, new Vector3(0.5f, 0.5f, 0.06f), k * 120f, S(Mat.Wood), S(Mat.Wood), T);
-                RegisterChairSeat(cp + Up * 0.46f, Mathf.Atan2(-dir.x, -dir.z) * Mathf.Rad2Deg);
+                RegisterChairSeat(cp, 0.46f, Mathf.Atan2(-dir.x, -dir.z) * Mathf.Rad2Deg);
             }
         }
 
@@ -437,14 +436,14 @@ namespace FutureCity
             var rot = Quaternion.Euler(0f, yaw, 0f);
             foreach (var localSeat in new[]
                      {
-                         new Vector3(-0.97f, 0.45f, -0.56f),
-                         new Vector3(0.97f, 0.45f, -0.56f),
-                         new Vector3(0f, 0.45f, 1.12f)
+                         new Vector3(-0.97f, 0f, -0.56f),
+                         new Vector3(0.97f, 0f, -0.56f),
+                         new Vector3(0f, 0f, 1.12f)
                      })
             {
                 Vector3 seat = table + rot * localSeat;
                 Vector3 towardTable = table - seat;
-                RegisterChairSeat(seat, Mathf.Atan2(towardTable.x, towardTable.z) * Mathf.Rad2Deg);
+                RegisterChairSeat(seat, 0.45f, Mathf.Atan2(towardTable.x, towardTable.z) * Mathf.Rad2Deg);
             }
         }
 
@@ -456,7 +455,7 @@ namespace FutureCity
                 Vector3 seatBase = table + new Vector3(along * 1.1f, 0f, side * 1.25f);
                 float yaw = side < 0 ? 0f : 180f;
                 AddChair(s, seatBase, yaw);
-                RegisterChairSeat(seatBase + Up * 0.5f, yaw);
+                RegisterChairSeat(seatBase, 0.5f, yaw);
             }
         }
 
@@ -472,11 +471,9 @@ namespace FutureCity
                      yaw, S(Mat.Wood), S(Mat.Wood), T);
         }
 
-        void RegisterChairSeat(Vector3 point, float yaw)
+        void RegisterChairSeat(Vector3 floor, float seatHeight, float yaw)
         {
-            point.y = DeckTop;
-            ChairSeats.Add(point);
-            ChairYaw.Add(yaw);
+            ChairSeats.Add((floor, floor.y + seatHeight, yaw));
         }
 
         void Desk(MeshBuilder s, Vector3 p, float yaw)
@@ -490,7 +487,7 @@ namespace FutureCity
                 s.AddBox(cp, new Vector3(0.5f, 0.46f, 0.5f), yaw, S(Mat.Wood), S(Mat.Canvas), T);
                 s.AddBox(cp + back * 0.22f + Up * 0.46f, new Vector3(0.5f, 0.5f, 0.08f),
                          yaw, S(Mat.Wood), S(Mat.Wood), T);
-                RegisterChairSeat(cp + Up * 0.46f, yaw);
+                RegisterChairSeat(cp, 0.46f, yaw);
             }
         }
 
