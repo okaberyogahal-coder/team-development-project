@@ -66,6 +66,9 @@ namespace FutureCity
         bool mic, camOn;
         MiraiGate nearGate;
         Citizen focus;
+        const float ProfilePromptRange = 3.2f;
+        readonly HashSet<Citizen> dismissedProfilePrompts = new HashSet<Citizen>();
+        bool CanDismissProfilePrompt => !player.IsSitting && focus != null && !dismissedProfilePrompts.Contains(focus);
         BenchSeat nearSeat;
         BenchSeat currentSeat;
         readonly System.Collections.Generic.List<BenchSeat> benchSeats = new System.Collections.Generic.List<BenchSeat>();
@@ -337,10 +340,11 @@ namespace FutureCity
                     if (FlatDist(g.pos, pp) < 5.5f) { nearGate = g; break; }
 
             focus = null;
-            float best = 3.2f;
+            float best = ProfilePromptRange;
             foreach (var c in citizens)
             {
                 float d = FlatDist(c.transform.position, pp);
+                if (d >= ProfilePromptRange) dismissedProfilePrompts.Remove(c);
                 if (d < best) { best = d; focus = c; }
             }
 
@@ -357,7 +361,8 @@ namespace FutureCity
             }
             PromptVisible = player.IsSitting || focus != null || pendingRoom != null || nearGate != null || nearSeat != null;
 
-            if ((InputBridge.Down(FKey.E) && !CombatSystem.Active) || InputBridge.Down(FKey.Enter)) ActivatePrompt();
+            if (InputBridge.Down(FKey.Escape) && CanDismissProfilePrompt) dismissedProfilePrompts.Add(focus);
+            else if ((InputBridge.Down(FKey.E) && !CombatSystem.Active) || InputBridge.Down(FKey.Enter)) ActivatePrompt();
             else if (MenuKeys()) { }
             else if (InputBridge.Down(FKey.N)) OpenFeature(MiraiFeature.Navi);
             else if (InputBridge.Down(FKey.P)) SetPanel(Panel.Profile);
@@ -953,6 +958,7 @@ namespace FutureCity
         void DrawPrompt()
         {
             string title = null, sub = null, button = null;
+            bool profilePrompt = CanDismissProfilePrompt;
             Color col = new Color(0.25f, 0.55f, 0.35f);
             if (player.IsSitting)
             {
@@ -963,6 +969,7 @@ namespace FutureCity
             }
             else if (focus != null)
             {
+                if (!profilePrompt) return;
                 title = $"{focus.profile.name}さん（{focus.profile.age}歳）";
                 sub = "プロフィールを見ることができます（デモ人物）";
                 button = $"プロフィールを見る（{ActKey}）";
@@ -991,10 +998,14 @@ namespace FutureCity
             if (title == null) return;
             float w = Mathf.Min(900f, W - 40f);
             var r = new Rect((W - w) * 0.5f, H - 120f - 118f, w, 104f);
+            float actionInset = profilePrompt ? 78f : 24f;
+            float actionWidth = profilePrompt ? Mathf.Min(240f, w * 0.36f) : 240f;
+            float labelWidth = w - actionInset - actionWidth - 36f;
             Box(r, sPanel);
-            GUI.Label(new Rect(r.x + 24f, r.y + 12f, w - 300f, 40f), $"<b><color={Hex(col)}>{title}</color></b>", sH2);
-            GUI.Label(new Rect(r.x + 24f, r.y + 52f, w - 300f, 50f), sub, sSmall);
-            if (Btn(new Rect(r.xMax - 264f, r.y + 22f, 240f, 60f), button, col)) ActivatePrompt();
+            GUI.Label(new Rect(r.x + 24f, r.y + 12f, labelWidth, 40f), $"<b><color={Hex(col)}>{title}</color></b>", sH2);
+            GUI.Label(new Rect(r.x + 24f, r.y + 52f, labelWidth, 50f), sub, sSmall);
+            if (Btn(new Rect(r.xMax - actionInset - actionWidth, r.y + 22f, actionWidth, 60f), button, col)) ActivatePrompt();
+            if (profilePrompt && Btn(new Rect(r.xMax - 68f, r.y + 10f, 56f, 56f), "×")) dismissedProfilePrompts.Add(focus);
         }
         void DrawBottomBar()
         {

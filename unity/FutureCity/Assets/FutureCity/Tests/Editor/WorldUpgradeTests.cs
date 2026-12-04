@@ -1,4 +1,6 @@
 using System.Collections;
+using Melife.AvatarV3;
+using MiraifuAvatarPrototype;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -100,6 +102,7 @@ namespace FutureCity.Tests
             var animator = player.body.GetComponentInChildren<Animator>();
 
             yield return AdvanceSimulation(0.2f);
+            var controller = root.GetComponent<CharacterController>();
             Vector3 startPosition = root.transform.position;
             player.MoveTo(startPosition + Vector3.forward * 5f);
             yield return AdvanceSimulation(0.35f);
@@ -115,13 +118,24 @@ namespace FutureCity.Tests
             player.MoveTo(standPosition + Vector3.forward * 5f);
             yield return AdvanceSimulation(0.35f);
             bool walkedAfterStanding = PlaysLocomotionClip(animator);
+            // Dropping from above the floor must not trigger the jump animator.
             player.Teleport(root.transform.position + Vector3.up, 0f);
-            bool playedJumpAfterStanding = false;
-            float deadline = Time.time + 0.3f;
+            bool playedJumpDuringFall = false;
+            float deadline = Time.time + 1f;
             do
             {
-                playedJumpAfterStanding |= animator.GetCurrentAnimatorStateInfo(0).IsName("Movement Layer.Jump")
-                    || animator.GetNextAnimatorStateInfo(0).IsName("Movement Layer.Jump");
+                playedJumpDuringFall |= PlaysJump(animator);
+                yield return null;
+            } while (!controller.isGrounded && Time.time < deadline);
+            bool groundedAfterFall = controller.isGrounded;
+            float floorHeight = root.transform.position.y;
+
+            bool playedJumpAfterStanding = false;
+            player.TryJump();
+            deadline = Time.time + 0.45f;
+            do
+            {
+                playedJumpAfterStanding |= PlaysJump(animator);
                 yield return null;
             } while (Time.time < deadline);
 
@@ -130,8 +144,79 @@ namespace FutureCity.Tests
             yield return new ExitPlayMode();
 
             Assert.That(walkedBeforeSitting, Is.True, "The fixture must play a locomotion clip before taking a seat.");
+            Assert.That(groundedAfterFall, Is.True, $"The fixture must land before jumping again (y = {floorHeight}).");
+            Assert.That(playedJumpDuringFall, Is.False, "A passive fall must not start a jump clip.");
             Assert.That((walkedAfterStanding, playedJumpAfterStanding), Is.EqualTo((true, true)),
                 "After standing, both the locomotion clip and the airborne jump state must play.");
+        }
+
+        [UnityTest]
+        public IEnumerator V3PlayerKeepsJumpPlayingThroughTheApex()
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            yield return new EnterPlayMode();
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floor.transform.position = Vector3.down * 0.5f;
+            floor.transform.localScale = new Vector3(50f, 1f, 50f);
+            var root = new GameObject("V3JumpFixture");
+            var player = root.AddComponent<PlayerWalker>();
+            var cameraObject = new GameObject("Camera");
+            cameraObject.transform.SetParent(root.transform);
+            player.cam = cameraObject.AddComponent<Camera>();
+            player.body = ImportedAvatar.TryBuild(root.transform, "PlayerAvatar", 1f, 40, false).transform;
+            var imported = player.body.GetComponent<ImportedAvatar>();
+            var library = Resources.Load<V3AvatarLibrary>(V3AvatarLibrary.ResourcePath);
+            Assert.That(imported.TryApplyV3(library.catalog.models[0].defaults, out var error), Is.True, error);
+            var avatar = player.body.GetComponentInChildren<MiraifuRuntimeAvatar>();
+            var controller = root.GetComponent<CharacterController>();
+            player.Teleport(Vector3.up * 0.6f, 0f);
+
+            bool playedJumpDuringFall = false;
+            float deadline = Time.time + 1f;
+            do
+            {
+                playedJumpDuringFall |= avatar.Motion == AvatarMotion.Jump;
+                yield return null;
+            } while (!controller.isGrounded && Time.time < deadline);
+            bool groundedAfterFall = controller.isGrounded;
+            float floorHeight = root.transform.position.y;
+
+            int jumpFrames = 0;
+            float lastMotionTime = 0f;
+            bool restartedInAir = false;
+            bool touchedDown = false;
+            player.TryJump();
+            deadline = Time.time + 1.2f;
+            do
+            {
+                if (!controller.isGrounded && avatar.Motion == AvatarMotion.Jump)
+                {
+                    jumpFrames++;
+                    restartedInAir |= avatar.MotionTime < lastMotionTime;
+                    lastMotionTime = avatar.MotionTime;
+                }
+                else if (jumpFrames > 0 && controller.isGrounded) touchedDown = true;
+                else if (jumpFrames > 0 && !touchedDown) restartedInAir = true;
+                yield return null;
+            } while (Time.time < deadline);
+
+            var finalMotion = avatar.Motion;
+            Object.Destroy(root);
+            Object.Destroy(floor);
+            yield return new ExitPlayMode();
+
+            Assert.That(playedJumpDuringFall, Is.False, "A passive fall must leave the V3 jump clip inactive.");
+            Assert.That(groundedAfterFall, Is.True, $"The fixture must land before jumping again (y = {floorHeight}).");
+            Assert.That(jumpFrames, Is.GreaterThan(2), "A player-initiated jump must play a sustained jump clip.");
+            Assert.That(restartedInAir, Is.False, "The jump clip must keep its playback progress until landing.");
+            Assert.That(touchedDown, Is.True);
+            Assert.That(finalMotion, Is.EqualTo(AvatarMotion.Idle));
+        }
+
+        static bool PlaysJump(Animator animator)
+        {
+            return animator.GetCurrentAnimatorStateInfo(0).IsName("Movement Layer.Jump")
+                || animator.GetNextAnimatorStateInfo(0).IsName("Movement Layer.Jump");
         }
 
         static bool PlaysLocomotionClip(Animator animator)
