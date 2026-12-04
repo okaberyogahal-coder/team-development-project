@@ -55,6 +55,7 @@ namespace FutureCity
         Transform cachedBody;
         PersonAnimator bodyPersonAnimator;
         bool isSitting;
+        bool isJumping;
         Vector3? sitStandPos;
         float sitStandYaw;
         float? sitSurfaceY;
@@ -107,6 +108,7 @@ namespace FutureCity
 
         public void Teleport(Vector3 pos, float yawDeg)
         {
+            isJumping = false;
             if (isSitting)
             {
                 isSitting = false;
@@ -141,6 +143,14 @@ namespace FutureCity
             onArrive = null;
         }
 
+        /// <summary>地面に立っているときにジャンプを始める。</summary>
+        public void TryJump()
+        {
+            if (isSitting || !cc.isGrounded) return;
+            vy = Mathf.Sqrt(jumpHeight * -2f * gravity);
+            isJumping = true;
+        }
+
         /// <summary>ベンチに座る。seatWorldPos は足元の床面座標、seatYaw は座ったときに向く方向（度）。座面の高さではなく床面を渡す。</summary>
         public void Sit(Vector3 seatWorldPos, float seatYaw, Vector3? standWorldPos = null, float? surfaceY = null)
         {
@@ -152,6 +162,7 @@ namespace FutureCity
             cc.enabled = true;
 
             isSitting = true;
+            isJumping = false;
             sitSurfaceY = surfaceY;
             sitStandPos = standWorldPos;
             sitStandYaw = seatYaw;
@@ -228,7 +239,7 @@ namespace FutureCity
             if (bodyPersonAnimator != null) bodyPersonAnimator.sitting = sitting;
             if (importedBody != null)
             {
-                importedBody.UpdateMotion(planarVel.magnitude, sitting, !sitting && !cc.isGrounded);
+                importedBody.UpdateMotion(planarVel.magnitude, sitting, isJumping);
                 return;
             }
             if (bodyAnimator == null) return;
@@ -394,13 +405,11 @@ namespace FutureCity
                 float k = 1f - Mathf.Exp(-(cc.isGrounded ? 10f : 2.5f) * dt);
                 planarVel = Vector3.Lerp(planarVel, target, k);
 
-                if (cc.isGrounded)
-                {
-                    if (vy < 0f) vy = -2f;
-                    if (InputBridge.Down(FKey.Space)) vy = Mathf.Sqrt(jumpHeight * -2f * gravity);
-                }
+                if (cc.isGrounded && vy < 0f) vy = -2f;
+                if (InputBridge.Down(FKey.Space)) TryJump();
                 vy += gravity * dt;
                 cc.Move((planarVel + Vector3.up * vy) * dt);
+                if (vy <= 0f && cc.isGrounded) isJumping = false;
 
                 // 戦闘モードでは照準の方向、通常は進む方向へなめらかに回す
                 float sp = planarVel.magnitude;
@@ -462,7 +471,7 @@ namespace FutureCity
                 {
                     body.localPosition = Vector3.zero;
                     body.rotation = Quaternion.Euler(0f, bodyYaw, 0f);
-                    importedBody.UpdateMotion(planarVel.magnitude, isSitting, !isSitting && !cc.isGrounded);
+                    importedBody.UpdateMotion(planarVel.magnitude, isSitting, isJumping);
                     if (isSitting && sitSurfaceY.HasValue)
                         BenchSeat.AlignVisual(body, bodyAnimator, sitSurfaceY.Value);
                 }
@@ -481,7 +490,7 @@ namespace FutureCity
                     }
                     if (hasIsJumpParam && standingController == null)
                     {
-                        bodyAnimator.SetBool("IsJump", !cc.isGrounded && !isSitting);
+                        bodyAnimator.SetBool("IsJump", isJumping);
                     }
                     if (hasSittingParam)
                     {

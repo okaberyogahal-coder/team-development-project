@@ -7,7 +7,8 @@ import { WorldFullscreen } from '../components/WorldFullscreen';
 import { UnityExperience } from '../components/UnityExperience';
 export const metadata:Metadata={title:'交流空間 | ミライフ',description:'アバターで集まり、世代を超えておしゃべりするミライフの交流空間。'};
 export default async function PlazaPage(){
- const user=await getCurrentUser();
+ // Keep the public world available while its session endpoint offers a retry.
+ const user=await getCurrentUser().catch(() => null);
  if(user&&(!user.profile?.gender||!ageBadge(user.profile?.age))) redirect('/account/edit');
  return <main className="unity-page world-page">
   <WorldFullscreen><UnityExperience mode="world" /></WorldFullscreen>
