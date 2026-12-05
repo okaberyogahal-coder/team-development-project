@@ -191,7 +191,7 @@ export function NaviContent({loginDestination = 'ai-navi'}: {loginDestination?: 
       <Link href="/account/edit">プロフィールを編集</Link>
     </details>
     {data.configured && hasEvidence ? <>
-      <p id="navi-send-description">実行すると、選んだ質問に必要なデータと公開教材をOpenAIへ送ります。</p>
+      <p id="navi-send-description">実行すると、選んだ質問に必要なデータと公開教材を{data.provider === 'gemini' ? 'Google Gemini' : 'OpenAI'}へ送ります。</p>
       <button className="navi-action" type="button" onClick={() => propose(selected)} disabled={pending} aria-describedby="navi-send-description">
         {pending ? '提案中…' : '同意してナビに聞く'}
       </button>

@@ -2,7 +2,9 @@
 
 ## 通常運用
 
-広場の右下にある「未来ナビ」から、広場内でAI提案を開けます。`/ai-navi` からも同じ機能を利用できます。通常版はBetter Authのログインと、既存のPostgreSQLの学習データを使います。AI提案にはサーバーの `OPENAI_API_KEY` と `OPENAI_MODEL` が必要です。
+広場の右下にある「未来ナビ」から、広場内でAI提案を開けます。`/ai-navi` からも同じ機能を利用できます。通常版はBetter Authのログインと、既存のPostgreSQLの学習データを使います。既定のOpenAI接続にはサーバーの `OPENAI_API_KEY` と `OPENAI_MODEL` を使います。
+
+通常版でGeminiを使う場合は、有料サービスが利用できるGeminiプロジェクトのキーを `GEMINI_API_KEY` に設定し、`AI_NAVI_PROVIDER=gemini` を指定します。同意画面には実際の送信先を表示します。Googleの無料枠を使う場合は、下記のローカル体験版で架空データを使います。[Googleのデータ利用条件](https://ai.google.dev/gemini-api/terms)
 
 - `GET /api/ai-navi` はログイン本人の学習履歴（最新20件）、登録した関心・学びたいこと、公開教材、人気の集計を返します。参照する本人はセッションで確定します。レスポンスには生成の利用可否 `configured` と質問ごとの入力版 `questionRevisions` が含まれます。
 - `POST /api/ai-navi` は同一オリジンから `{"revision":"GETのquestionRevisions.history","consent":true,"question":"history"}` を受け取り、入力をDBから取り直して最大3件の提案を返します。`question` は `discover`（おまかせ・省略時の既定値）、`history`（学習履歴）、`interest`（登録した関心）、`popularity`（人気）のいずれかです。以前のクライアント用にGETの全体版 `revision` も受け付けます。認証なしは401、入力変更は409、質問に対応する根拠が不足している場合は422、利用上限は429です。GETとPOSTのレスポンスはキャッシュしません。
@@ -13,6 +15,10 @@
 データ取得は既存DBへの読み取りです。教材投稿・教材の再生・履歴の登録は、学習機能側で行う必要があります。下記の開発体験版は引き続き専用コマンドで起動できます。
 
 ## 開発体験版の記録
+
+### Geminiの無料枠で試す
+
+`codex/ai-navi` の作業ディレクトリの `.env.local` に `GEMINI_API_KEY` を保存し、`npm run dev:ai-navi` で起動します。モデルの初期設定は `gemini-3.5-flash-lite` で、`GEMINI_MODEL` で変更できます。 `http://localhost:3002/ai-navi` からテストアカウントでログインします。発行したキーはGitに入れないでください。無料枠には架空のデータだけを送ります。
 
 2026-10-26：登録済みテストアカウントのメール・パスワードログインに対応。本番の本人認証・実履歴の保存は未接続。実APIの意味的な提案品質はキー設定後に確認する。
 

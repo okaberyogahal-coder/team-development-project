@@ -23,7 +23,8 @@ export function PlazaAiNavi({openOnLoad = false}: {openOnLoad?: boolean}) {
       <span className="world-navi-label">未来ナビ</span>
     </button>
     <dialog ref={dialog} id="world-navi-panel" className="world-navi-panel" aria-labelledby="world-navi-title"
-      onClose={() => {
+      onClose={event => {
+        if (event.currentTarget.open) return;
         setOpen(false);
         trigger.current?.focus();
       }}>

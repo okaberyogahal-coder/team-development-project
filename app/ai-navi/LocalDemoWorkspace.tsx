@@ -1,10 +1,12 @@
 'use client';
+import Link from 'next/link';
 import {useEffect,useRef,useState,useCallback} from 'react';
 import type {LocalDemoState} from '../../shared/local-demo';
+import type {NaviModelProvider} from '../../server/ai-navi/types';
 import {readLocalState,changeLocalState,LocalClientError} from '../../shared/local-demo-client';
 import {DemoClient} from './DemoClient';
 
-export function LocalDemoWorkspace(){
+export function LocalDemoWorkspace({provider}: {provider: NaviModelProvider}){
   const [state,setState]=useState<LocalDemoState|null>(null);
   const [error,setError]=useState('');const [busy,setBusy]=useState(false);
   const [invalidation,setInvalidation]=useState(0);const pending=useRef(false);
@@ -37,8 +39,8 @@ export function LocalDemoWorkspace(){
       {error&&<p role="alert" className="navi-demo-error">{error}</p>}
     </section>
     {!state&&!error&&<main className="navi-demo"><p role="status">保存したデータを読み込んでいます…</p></main>}
-    {state&&!user&&<main className="navi-demo"><section className="navi-demo-panel"><h1>ログインしてはじめる</h1><p>登録済みのテストアカウントでログインしてください。</p><a className="secondary-button" href="/login">ログイン画面へ</a></section></main>}
-    {state&&profile&&<DemoClient key={`${user!.id}:${state.revision}:${invalidation}`} profile={profile} materials={state.materials} popularity={state.popularity} revision={state.revision} blocked={busy} refreshState={refresh}/>}
+    {state&&!user&&<main className="navi-demo"><section className="navi-demo-panel"><h1>ログインしてはじめる</h1><p>登録済みのテストアカウントでログインしてください。</p><Link className="secondary-button" href="/login?next=ai-navi">ログイン画面へ</Link></section></main>}
+    {state&&profile&&<DemoClient key={`${user!.id}:${state.revision}:${invalidation}`} provider={provider} profile={profile} materials={state.materials} popularity={state.popularity} revision={state.revision} blocked={busy} refreshState={refresh}/>}
     {state&&user&&<section className="local-demo-library"><details><summary>サンプル教材を開いて履歴を記録</summary>
       <p>教材を開くと閲覧をJSONへ保存します。完了は詳細内のボタンで記録します。同じ教材の再閲覧は1件の日時更新となります。</p>
       <ul>{state.materials.map(item=><li key={item.id}><button type="button" disabled={busy} onClick={()=>mutate({action:'record',materialId:item.id,kind:'view'},item.id)}>{item.title}を開く</button></li>)}</ul>

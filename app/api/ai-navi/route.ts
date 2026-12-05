@@ -1,4 +1,5 @@
 import { createNaviHandlers } from '../../../server/ai-navi/handler';
+import { readNaviModelConfig } from '../../../server/ai-navi/model-config';
 import { readNaviData } from '../../../server/ai-navi/store';
 import { allowAuthAttempt } from '../../../server/auth/http';
 import { readAccountSession } from '../../../server/auth/session';
@@ -14,5 +15,5 @@ export const {GET, POST} = createNaviHandlers({
   },
   read: userId => readNaviData(getDatabase(), userId),
   allow: userId => allowAuthAttempt(getDatabase(), 'ai-navi-generate', userId, 3),
-  config: {apiKey: process.env.OPENAI_API_KEY ?? '', model: process.env.OPENAI_MODEL ?? ''},
+  config: readNaviModelConfig('account'),
 });

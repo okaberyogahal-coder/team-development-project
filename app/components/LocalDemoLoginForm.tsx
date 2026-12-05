@@ -6,7 +6,7 @@ import {readLocalState,changeLocalState,LocalClientError} from "../../shared/loc
 import {createDemoProfile,readDemoProfile,saveDemoProfile} from "../../shared/demo-profile";
 import { PasswordField } from "./PasswordField";
 
-export function LocalDemoLoginForm() {
+export function LocalDemoLoginForm({returnToNavi = false}: {returnToNavi?: boolean}) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
@@ -31,7 +31,7 @@ export function LocalDemoLoginForm() {
         const saved=readDemoProfile(window.localStorage);
         saveDemoProfile(window.localStorage,saved?.id===user.id?saved:createDemoProfile(user.nickname,user.id));
       }catch{throw new Error('プロフィールを準備できませんでした。ブラウザの保存設定を確認してください。');}
-      router.push('/avatar');
+      router.push(returnToNavi ? '/ai-navi' : '/avatar');
     }
     catch(error){setMessage(error instanceof Error?error.message:'ログインできませんでした。');}
     finally{setPassword('');pending.current=false;setBusy(false);}

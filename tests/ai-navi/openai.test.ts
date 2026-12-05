@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createDemoContext } from '../../server/ai-navi/demo-data';
-import { generateSuggestions } from '../../server/ai-navi/openai';
+import { generateSuggestions } from '../../server/ai-navi/model';
 const context=createDemoContext('photography',Date.UTC(2026,9,23));
 const config={apiKey:'test-secret',model:'test-model'};
 const suggestion={theme:'季節の花を撮る',reason:'写真と花の教材の履歴をつなげた提案です。',firstStep:'身近な花を窓辺で一枚撮る。',basis:'history',evidenceIds:['complete:natural-light','view:flower-arrange'],relatedMaterialIds:[]};

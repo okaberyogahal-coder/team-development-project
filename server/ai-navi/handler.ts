@@ -1,16 +1,18 @@
 import { createHash } from 'node:crypto';
 import { hasNaviEvidence, isNaviQuestion, naviQuestionIds, type NaviQuestion } from '../../shared/ai-navi-questions';
 import { authJson, checkOrigin, readAuthJson } from '../auth/http';
-import { AiNaviError, generateSuggestions } from './openai';
+import { AiNaviError, generateSuggestions, modelErrorStatus } from './model';
+import type { NaviModelConfig } from './model-config';
 import { buildNaviContext } from './store';
-import type { DiscoveryContext, NaviData, Suggestion } from './types';
+import type { DiscoveryContext, NaviData, NaviModelProvider, Suggestion } from './types';
 
 type Session = {userId: string; sessionId: string};
+type GenerationScope = Session & {provider: NaviModelProvider; model: string};
 type Dependencies = {
   session: (headers: Headers) => Promise<Session | null>;
   read: (userId: string) => Promise<NaviData>;
   allow: (userId: string) => Promise<boolean>;
-  config: {apiKey: string; model: string};
+  config: NaviModelConfig;
   generate?: typeof generateSuggestions;
 };
 
@@ -26,6 +28,7 @@ const messages = {
   STALE: '学習データが更新されました。内容を確認してから再度お試しください。',
   TIMEOUT: '提案に時間がかかっています。もう一度お試しください。',
   UPSTREAM: 'AIに接続できませんでした。時間をおいてお試しください。',
+  UPSTREAM_LIMIT: '接続先のAIの利用枠に達しました。利用枠が回復してからお試しください。',
   INVALID_OUTPUT: '提案の内容を確認できませんでした。もう一度お試しください。',
   REFUSED: '今回は提案を取得できませんでした。',
 };
@@ -35,18 +38,18 @@ function failure(code: keyof typeof messages, status: number) {
     code === 'RATE_LIMIT' ? {...headers, 'Retry-After': '60'} : headers);
 }
 
-function fingerprint(session: Session, data: unknown) {
+function fingerprint(session: GenerationScope, data: unknown) {
   return createHash('sha256').update(JSON.stringify([
-    session.userId, session.sessionId, data,
+    session.userId, session.sessionId, session.provider, session.model, data,
   ])).digest('hex');
 }
 
-function revision(session: Session, {popularity, ...data}: NaviData) {
+function revision(session: GenerationScope, {popularity, ...data}: NaviData) {
   // Exclude the moving window timestamps. A change in the aggregate results still invalidates the revision.
   return fingerprint(session, [data, popularity.activeUsers, popularity.items]);
 }
 
-function questionRevision(session: Session, data: NaviData, context: DiscoveryContext) {
+function questionRevision(session: GenerationScope, data: NaviData, context: DiscoveryContext) {
   const evidence = new Set(context.history.map(item => item.id));
   const candidates = new Set(context.candidates.map(item => item.id));
   return fingerprint(session, [
@@ -76,6 +79,8 @@ function addEvidenceReasons(suggestions: Suggestion[], data: NaviData): Suggesti
 
 export function createNaviHandlers(deps: Dependencies) {
   const configured = Boolean(deps.config.apiKey.trim() && deps.config.model.trim());
+  const provider = deps.config.provider ?? 'openai';
+  const model = deps.config.model;
   const generate = deps.generate ?? generateSuggestions;
   const inFlight = new Set<string>();
 
@@ -86,11 +91,12 @@ export function createNaviHandlers(deps: Dependencies) {
       const data = await deps.read(session.userId);
       const latestSession = await deps.session(request.headers);
       if (latestSession?.sessionId !== session.sessionId) return failure('UNAUTHENTICATED', 401);
+      const scope = {...session, provider, model};
       const questionRevisions = Object.fromEntries(naviQuestionIds.map(question => [
-        question, questionRevision(session, data, buildNaviContext(data, question)),
+        question, questionRevision(scope, data, buildNaviContext(data, question)),
       ])) as Record<NaviQuestion, string>;
       const {history, interests, materials, popularity} = data;
-      return authJson({history, interests, materials, popularity, revision: revision(session, data), questionRevisions, configured}, 200, headers);
+      return authJson({history, interests, materials, popularity, revision: revision(scope, data), questionRevisions, configured, provider}, 200, headers);
     } catch {
       return failure('STORE_FAILED', 503);
     }
@@ -119,10 +125,11 @@ export function createNaviHandlers(deps: Dependencies) {
       if (inFlight.has(session.userId)) return failure('BUSY', 429);
       inFlight.add(session.userId);
       try {
+        const scope = {...session, provider, model};
         const data = await deps.read(session.userId);
         const context = buildNaviContext(data, question);
-        const inputRevision = questionRevision(session, data, context);
-        if (body.revision !== inputRevision && body.revision !== revision(session, data)) return failure('STALE', 409);
+        const inputRevision = questionRevision(scope, data, context);
+        if (body.revision !== inputRevision && body.revision !== revision(scope, data)) return failure('STALE', 409);
         if (!hasNaviEvidence(question, data)) {
           return question === 'discover' ? authJson({suggestions: []}, 200, headers) : failure('NO_EVIDENCE', 422);
         }
@@ -134,12 +141,12 @@ export function createNaviHandlers(deps: Dependencies) {
           suggestions = await generate(context, deps.config);
         } catch (error) {
           const code = error instanceof AiNaviError ? error.code : 'UPSTREAM';
-          return failure(code, code === 'TIMEOUT' ? 504 : code === 'UNCONFIGURED' ? 503 : 502);
+          return failure(code, modelErrorStatus(code));
         }
         const latest = await deps.read(session.userId);
         const latestSession = await deps.session(request.headers);
         if (latestSession?.sessionId !== session.sessionId) return failure('UNAUTHENTICATED', 401);
-        if (inputRevision !== questionRevision(session, latest, buildNaviContext(latest, question))) return failure('STALE', 409);
+        if (inputRevision !== questionRevision(scope, latest, buildNaviContext(latest, question))) return failure('STALE', 409);
         return authJson({suggestions: addEvidenceReasons(suggestions, latest)}, 200, headers);
       } finally {
         inFlight.delete(session.userId);

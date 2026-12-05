@@ -77,7 +77,9 @@ export interface NaviDataResponse extends Omit<NaviData, 'candidateIds'> {
   revision: string;
   questionRevisions: Record<NaviQuestion, string>;
   configured: boolean;
+  provider: NaviModelProvider;
 }
+export type NaviModelProvider = 'openai' | 'gemini';
 export interface Suggestion {
   theme: string;
   reason: string;

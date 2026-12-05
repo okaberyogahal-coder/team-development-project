@@ -1,4 +1,5 @@
-import {AiNaviError,generateSuggestions} from './openai';
+import {AiNaviError,generateSuggestions,modelErrorStatus} from './model';
+import type {NaviModelConfig} from './model-config';
 import {getLocalDemoRepository,type LocalDemoRepository} from '../local-demo/repository';
 import {loadLocalDemoState,buildStoredContext} from '../local-demo/state';
 import {getSessionToken,getLocalSessionStore,type LocalSessionStore} from '../local-demo/session';
@@ -6,9 +7,10 @@ import {LocalHttpError,exactKeys,guardLocalRequest,readLocalJSON,localJSON} from
 export {isLocalDemoUrl} from '../local-demo/http';
 
 const messages:Record<string,string>={
-  UNCONFIGURED:'サーバーの OPENAI_API_KEY と OPENAI_MODEL を設定し、再起動してください。',
+  UNCONFIGURED:'サーバーに GEMINI_API_KEY、または OPENAI_API_KEY と OPENAI_MODEL を設定し、再起動してください。',
   TIMEOUT:'提案に時間がかかっています。少し待ってからもう一度お試しください。',
   UPSTREAM:'AIに接続できませんでした。APIの設定や利用状況を確認してください。',
+  UPSTREAM_LIMIT:'接続先のAIの利用枠に達しました。利用枠が回復してからお試しください。',
   INVALID_OUTPUT:'提案の形式を確認できませんでした。もう一度お試しください。',
   REFUSED:'今回はAIから提案を取得できませんでした。',
   RATE_LIMIT:'実行回数の上限です。60秒ほど待ってからお試しください。',
@@ -22,7 +24,7 @@ function failure(code:string,status:number):Response{
   return localJSON({error:{code,message:messages[code]??'この操作は利用できません。'}},status);
 }
 export function createDemoHandler(options:{
-  sessions?:LocalSessionStore;repo?:LocalDemoRepository;environment:string;enabled?:boolean;config:{apiKey:string;model:string};generate?:typeof generateSuggestions;now?:()=>number;
+  sessions?:LocalSessionStore;repo?:LocalDemoRepository;environment:string;enabled?:boolean;config:NaviModelConfig;generate?:typeof generateSuggestions;now?:()=>number;
 }):(request:Request)=>Promise<Response>{
   const repo=options.repo??getLocalDemoRepository();
   const sessions=options.sessions??getLocalSessionStore();
@@ -49,7 +51,7 @@ export function createDemoHandler(options:{
         requests.push(now);
         let suggestions;
         try{suggestions=await generate(buildStoredContext(state),options.config);}
-        catch(error){const code=error instanceof AiNaviError?error.code:'UPSTREAM';return failure(code,code==='TIMEOUT'?504:code==='UNCONFIGURED'?503:502);}
+        catch(error){const code=error instanceof AiNaviError?error.code:'UPSTREAM';return failure(code,modelErrorStatus(code));}
         if(sessions.resolve(token,clock())!==userId)return failure('UNSELECTED',401);
         const latest=await loadLocalDemoState(repo,userId,clock());
         if(sessions.resolve(token,clock())!==userId)return failure('UNSELECTED',401);
