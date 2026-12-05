@@ -5,7 +5,7 @@ import { PasswordField } from "./PasswordField";
 import { useRouter } from "next/navigation";
 import { notifyAuthChanged } from "../../shared/auth/events";
 
-export function LoginForm() {
+export function LoginForm({destination = "/avatar"}: {destination?: string}) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
@@ -31,7 +31,7 @@ export function LoginForm() {
           if (!response.ok) { setMessage(data.message || "ログインできませんでした。"); return; }
           setPassword("");
           notifyAuthChanged();
-          router.replace("/avatar");
+          router.replace(destination);
           router.refresh();
         } catch { setMessage("接続できませんでした。通信状態を確認してお試しください。"); }
         finally { setPending(false); }

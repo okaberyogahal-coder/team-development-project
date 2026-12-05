@@ -15,7 +15,8 @@ function references(value:unknown, allowed:ReadonlySet<string>, required:boolean
 /** IDs prove recorded evidence exists; free-text semantic claims require model quality evaluation. */
 export function validateSuggestions(
   value:unknown, allowedIds:ReadonlySet<string>,
-  evidence:{historyIds:ReadonlySet<string>;popularMaterialIds:ReadonlySet<string>},
+  evidence:{historyIds:ReadonlySet<string>;interestIds?:ReadonlySet<string>;popularMaterialIds:ReadonlySet<string>},
+  includeReason = true,
 ):Suggestion[]{
   if(!Array.isArray(value) || value.length>3) throw new Error('Invalid suggestions array');
   const themes=new Set<string>();
@@ -25,10 +26,15 @@ export function validateSuggestions(
     const key=theme.normalize('NFKC').toLowerCase();
     if(themes.has(key)) throw new Error('Invalid suggestion duplicate theme');
     themes.add(key);
-    if(item.basis!=='history' && item.basis!=='popularity') throw new Error('Invalid suggestion basis');
+    if(item.basis!=='history' && item.basis!=='interest' && item.basis!=='popularity') throw new Error('Invalid suggestion basis');
+    const evidenceIds = {
+      history: evidence.historyIds,
+      interest: evidence.interestIds ?? new Set<string>(),
+      popularity: evidence.popularMaterialIds,
+    };
     return {
-      theme,reason:text(item.reason),firstStep:text(item.firstStep),basis:item.basis,
-      evidenceIds:references(item.evidenceIds,item.basis==='history'?evidence.historyIds:evidence.popularMaterialIds,true),
+      theme,reason:includeReason ? text(item.reason) : '',firstStep:text(item.firstStep),basis:item.basis,
+      evidenceIds:references(item.evidenceIds,evidenceIds[item.basis as Suggestion['basis']],true),
       relatedMaterialIds:references(item.relatedMaterialIds,allowedIds,false),
     };
   });

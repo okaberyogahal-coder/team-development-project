@@ -1,12 +1,28 @@
 import { headers } from 'next/headers';
-import { notFound } from 'next/navigation';
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound, redirect } from 'next/navigation';
 import { isLocalDemoUrl } from '../../server/ai-navi/demo-handler';
+import { getCurrentUser } from '../../server/auth/server';
 import {LocalDemoWorkspace} from './LocalDemoWorkspace';
+import {NaviContent} from './NaviContent';
 import './demo.css';
 
 export const dynamic='force-dynamic';
-export default async function AiNaviDemoPage(){
-  const host=(await headers()).get('host');
-  if(process.env.NODE_ENV!=='development' || process.env.MILIFE_AI_NAVI_DEMO!=='local' || !host || !isLocalDemoUrl(`http://${host}`)) notFound();
-  return <LocalDemoWorkspace/>;
+export const metadata: Metadata = {title: 'AI未来ナビ | ミライフ', robots: {index: false, follow: false}};
+
+export default async function AiNaviPage() {
+  if (process.env.NODE_ENV === 'development' && process.env.MILIFE_AI_NAVI_DEMO === 'local') {
+    const host = (await headers()).get('host');
+    if (!host || !isLocalDemoUrl(`http://${host}`)) notFound();
+    return <LocalDemoWorkspace />;
+  }
+  if (!await getCurrentUser()) redirect('/login?next=ai-navi');
+  return <main className="navi-page">
+    <div>
+      <Link href="/plaza">← 広場へ</Link>
+      <h1>AI未来ナビ</h1>
+      <NaviContent />
+    </div>
+  </main>;
 }

@@ -81,3 +81,16 @@ test('can suggest a theme without any related material candidates',async()=>{
  const noCatalog={...context,candidates:[]};
  assert.deepEqual(await generateSuggestions(noCatalog,config,async()=>success([suggestion])),[suggestion]);
 });
+
+test('the production schema leaves the factual reason to the server', async () => {
+  const preset = {...context, question: '最近学んだことから、次は何を試せる？'};
+  const fake: typeof fetch = async (_url, init) => {
+    const body = JSON.parse(String(init?.body));
+    const fields = body.text.format.schema.properties.suggestions.items;
+    assert.ok(!Object.hasOwn(fields.properties, 'reason'));
+    assert.ok(!fields.required.includes('reason'));
+    const {theme, firstStep, basis, evidenceIds, relatedMaterialIds} = suggestion;
+    return success([{theme, firstStep, basis, evidenceIds, relatedMaterialIds}]);
+  };
+  assert.deepEqual(await generateSuggestions(preset, config, fake), [{...suggestion, reason: ''}]);
+});

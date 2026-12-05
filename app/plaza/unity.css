@@ -68,3 +68,59 @@
 .world-people-dialog .world-people-primary{background:#0755cf;border-color:#153b78;color:#fff}
 .world-people-dialog .world-people-primary:hover{background:#0645a8}
 .world-people-dialog button:disabled{opacity:.65;cursor:default}
+
+.world-navi-trigger {
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 4px 4px 2px;
+  border-radius: 18px;
+  background: transparent;
+  cursor: pointer;
+}
+.world-navi-mascot {
+  display: block;
+  width: auto;
+  height: clamp(68px, 10vw, 84px);
+  filter: drop-shadow(0 3px 3px #142b4966);
+  transform-origin: 50% 85%;
+}
+.world-navi-label {
+  padding: 3px 10px;
+  border: 1px solid #153b78;
+  border-radius: 999px;
+  color: #153b78;
+  background: #fffef7;
+  box-shadow: 0 2px 0 #153b78;
+  font-size: 12px;
+  font-weight: 800;
+}
+.world-navi-trigger:is(:hover, :focus-visible) .world-navi-label { background: #fff1aa; }
+.world-navi-trigger:focus-visible { outline: 3px solid #ffdf59; outline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .world-navi-mascot { transition: transform 180ms ease-out; }
+  .world-navi-trigger:is(:hover, :focus-visible) .world-navi-mascot { transform: translateY(-5px) rotate(-5deg); }
+}
+.world-navi-panel {
+  position: fixed;
+  inset: auto max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) auto;
+  width: min(420px, calc(100% - 32px));
+  max-height: min(740px, calc(100dvh - 32px));
+  margin: 0;
+  padding: 16px;
+  overflow: auto;
+  border: 1px solid #adc8db;
+  border-radius: 18px;
+  color: #153b78;
+  background: #f5f9fc;
+  box-shadow: 0 12px 36px #10274150;
+}
+.world-navi-panel::backdrop { background: #12314d40; }
+.world-navi-panel > header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
+.world-navi-panel > header h2 { font-size: 20px; font-weight: 900; }
+.world-navi-panel > header button { min-height: 44px; padding: 0 12px; border: 1px solid #adc8db; border-radius: 9px; background: #fff; font-size: 13px; font-weight: 800; }
+.world-navi-panel > header button:focus-visible { outline: 3px solid #0755cf; outline-offset: 2px; }

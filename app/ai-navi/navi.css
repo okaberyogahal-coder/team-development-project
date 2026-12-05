@@ -1,0 +1,53 @@
+.navi-page {
+  min-height: 100dvh;
+  padding: 32px 20px 64px;
+  background: #f1f7fa;
+  color: #163b64;
+}
+.navi-page > div { width: min(100%, 680px); margin: auto; }
+.navi-page h1 { margin: 24px 0 12px; font-size: clamp(26px, 4vw, 38px); font-weight: 900; }
+.navi-page a:not(.navi-action), .navi-content a:not(.navi-action) { text-decoration: underline; text-underline-offset: 3px; }
+.navi-content { display: grid; gap: 14px; color: #163b64; font-size: 14px; line-height: 1.65; overflow-wrap: anywhere; }
+.navi-content h3 { font-size: 16px; font-weight: 800; }
+.navi-content h4 { font-weight: 800; }
+.navi-content summary { cursor: pointer; font-weight: 800; }
+.navi-questions { display: grid; gap: 6px; min-width: 0; }
+.navi-questions legend { margin-bottom: 6px; font-weight: 800; }
+.navi-question {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid #cadae6;
+  border-radius: 10px;
+  background: #fff;
+}
+.navi-question input { flex: none; accent-color: #0755cf; }
+.navi-question small { display: block; color: #485d72; font-size: 12px; }
+.navi-question:has(input:checked) { border-color: #0755cf; background: #edf6ff; font-weight: 700; }
+.navi-question:has(input:enabled) { cursor: pointer; }
+.navi-data, .navi-suggestions article { padding: 14px; border: 1px solid #cadae6; border-radius: 12px; background: #fff; }
+.navi-data h3, .navi-related { margin-top: 12px; }
+.navi-content ul { padding-left: 22px; list-style: disc; }
+.navi-action {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid #153b78;
+  border-radius: 10px;
+  background: #0755cf;
+  color: white;
+  font-weight: 800;
+}
+.navi-action:hover { background: #0645a8; }
+.navi-action:disabled { background: #e6eef5; color: #39526c; cursor: wait; }
+.navi-page :focus-visible, .navi-content :focus-visible { outline: 3px solid #0755cf; outline-offset: 3px; }
+.navi-error { padding: 10px 14px; border-radius: 8px; background: #fff0ee; color: #90282b; }
+.navi-suggestions { display: grid; gap: 12px; }
+.navi-suggestions h3 { margin: 3px 0 5px; font-size: 19px; }
+.navi-basis { color: #315e89; font-size: 12px; font-weight: 800; }
+.navi-first-step { margin: 10px 0; padding: 10px; border-radius: 8px; background: #edf6ff; }
+.navi-first-step strong { display: block; }
