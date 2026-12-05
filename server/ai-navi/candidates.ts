@@ -1,4 +1,4 @@
-import type { Candidate, CandidateSource, Material, PersonalInput, PopularitySummary } from './types';
+import type { Candidate, CandidateSource, DiscoveryPopularity, Material, PersonalInput } from './types';
 
 const normalize = (value: string) => value.normalize('NFKC').trim().toLowerCase();
 function matches(topics: string[], terms: string[]) {
@@ -9,7 +9,7 @@ function matches(topics: string[], terms: string[]) {
 
 /** Candidate retrieval only. Semantic selection and explanations belong to the AI adapter. */
 export function selectCandidates(
-  materials: Material[], personal: PersonalInput, popularity: PopularitySummary,
+  materials: Material[], personal: PersonalInput, popularity: DiscoveryPopularity,
 ): Candidate[] {
   const catalog = new Map(materials.filter(material => material.published).map(material => [material.id, material]));
   const historyTopics = personal.events.flatMap(event => catalog.get(event.materialId)?.topics ?? []);

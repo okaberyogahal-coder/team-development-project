@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createDemoContext } from '../../server/ai-navi/demo-data';
-import { generateSuggestions } from '../../server/ai-navi/openai';
+import { generateSuggestions } from '../../server/ai-navi/model';
 const context=createDemoContext('photography',Date.UTC(2026,9,23));
 const config={apiKey:'test-secret',model:'test-model'};
 const suggestion={theme:'季節の花を撮る',reason:'写真と花の教材の履歴をつなげた提案です。',firstStep:'身近な花を窓辺で一枚撮る。',basis:'history',evidenceIds:['complete:natural-light','view:flower-arrange'],relatedMaterialIds:[]};
@@ -80,4 +80,17 @@ test('rejects fabricated completion evidence and personal-history claims for new
 test('can suggest a theme without any related material candidates',async()=>{
  const noCatalog={...context,candidates:[]};
  assert.deepEqual(await generateSuggestions(noCatalog,config,async()=>success([suggestion])),[suggestion]);
+});
+
+test('the production schema leaves the factual reason to the server', async () => {
+  const preset = {...context, question: '最近学んだことから、次は何を試せる？'};
+  const fake: typeof fetch = async (_url, init) => {
+    const body = JSON.parse(String(init?.body));
+    const fields = body.text.format.schema.properties.suggestions.items;
+    assert.ok(!Object.hasOwn(fields.properties, 'reason'));
+    assert.ok(!fields.required.includes('reason'));
+    const {theme, firstStep, basis, evidenceIds, relatedMaterialIds} = suggestion;
+    return success([{theme, firstStep, basis, evidenceIds, relatedMaterialIds}]);
+  };
+  assert.deepEqual(await generateSuggestions(preset, config, fake), [{...suggestion, reason: ''}]);
 });

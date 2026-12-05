@@ -1,10 +1,10 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import type {LocalDemoState} from '../../shared/local-demo';
-import type { DiscoveryHistory, Material, PopularitySummary, Suggestion } from '../../server/ai-navi/types';
+import type { DiscoveryHistory, Material, NaviModelProvider, PopularitySummary, Suggestion } from '../../server/ai-navi/types';
 
-type Props={profile:{id:string;label:string;description:string;history:DiscoveryHistory[]};materials:Material[];popularity:PopularitySummary;revision:string;blocked:boolean;refreshState:()=>Promise<LocalDemoState>};
-export function DemoClient({profile,materials,popularity,revision,blocked,refreshState}:Props){
+type Props={provider:NaviModelProvider;profile:{id:string;label:string;description:string;history:DiscoveryHistory[]};materials:Material[];popularity:PopularitySummary;revision:string;blocked:boolean;refreshState:()=>Promise<LocalDemoState>};
+export function DemoClient({provider,profile,materials,popularity,revision,blocked,refreshState}:Props){
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState('');
   const [suggestions,setSuggestions]=useState<Suggestion[]|null>(null);
@@ -50,7 +50,7 @@ export function DemoClient({profile,materials,popularity,revision,blocked,refres
       <h1>履歴から見つかる、<br/>新しい楽しみ。</h1>
       <p>これまで見たもの、学んだこと。そのつながりから、<br/>まだ気づいていない趣味やテーマを見つけます。</p>
     </section>
-    <div className="navi-demo-notice"><strong>サンプルの履歴で試す体験版です。</strong> 教材・履歴・人気は架空のデータです。実際の登録情報は使用しません。提案の実行にはOpenAI APIの利用料が発生します。</div>
+    <div className="navi-demo-notice"><strong>サンプルの履歴で試す体験版です。</strong> 実行すると架空の教材・履歴・人気データを{provider==='gemini'?'Google Gemini':'OpenAI'}へ送ります。利用料と上限は接続先のプランに従います。</div>
     <div className="navi-demo-columns">
       <section className="navi-demo-panel">
         <span className="navi-demo-step">01 / これまでの体験</span>
@@ -67,7 +67,7 @@ export function DemoClient({profile,materials,popularity,revision,blocked,refres
         <button className="navi-demo-submit" disabled={loading||blocked} onClick={propose}>{loading?'テーマを考えています…':'履歴からテーマを見つける'}<span aria-hidden="true">↗</span></button>
         <p className="navi-demo-small">1回ずつ、60秒に3回までお試しいただけます。</p>
         {error&&<p className="navi-demo-error" role="alert">{error}</p>}
-        <details className="navi-demo-settings"><summary>はじめて使う方へ：接続の設定</summary><p>サーバーの .env.local に OPENAI_API_KEY と OPENAI_MODEL を設定して、開発サーバーを再起動します。キーはこの画面やチャットに入力しないでください。</p></details>
+        <details className="navi-demo-settings"><summary>はじめて使う方へ：接続の設定</summary><p>サーバーの .env.local に GEMINI_API_KEY、または OPENAI_API_KEY と OPENAI_MODEL を設定して再起動します。キーはこの画面やチャットに入力しないでください。</p></details>
       </section>
       <section className="navi-demo-panel navi-demo-result" aria-live="polite" aria-busy={loading}>
         <span className="navi-demo-step">02 / 見つかる新しい楽しみ</span><h2>こんなテーマはいかがですか？</h2>

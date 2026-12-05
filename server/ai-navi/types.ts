@@ -1,3 +1,5 @@
+import type { NaviQuestion } from '../../shared/ai-navi-questions';
+
 /** Internal server contracts. The repository layer must scope personal events to the authenticated user. */
 export interface Material {
   id: string;
@@ -37,6 +39,9 @@ export interface PopularitySummary {
   activeUsers: number;
   items: PopularityItem[];
 }
+export type DiscoveryPopularity = Omit<PopularitySummary, 'items'> & {
+  items: Omit<PopularityItem, 'completedUsers'>[];
+};
 export type CandidateSource = 'interest' | 'history' | 'feedback' | 'popularity' | 'catalog';
 export interface Candidate {
   materialId: string;
@@ -50,11 +55,36 @@ export interface DiscoveryHistory {
   description: string;
   topics: string[];
 }
+export interface DiscoveryInterest {
+  id: string;
+  label: string;
+}
+export interface DiscoveryContext {
+  question?: string;
+  history: DiscoveryHistory[];
+  interests?: DiscoveryInterest[];
+  candidates: (Material & {sources: CandidateSource[]})[];
+  popularity: DiscoveryPopularity;
+}
+export interface NaviData {
+  history: (DiscoveryHistory & {at: string})[];
+  interests: DiscoveryInterest[];
+  materials: (Material & {version: number})[];
+  popularity: DiscoveryPopularity;
+  candidateIds: Record<NaviQuestion, string[]>;
+}
+export interface NaviDataResponse extends Omit<NaviData, 'candidateIds'> {
+  revision: string;
+  questionRevisions: Record<NaviQuestion, string>;
+  configured: boolean;
+  provider: NaviModelProvider;
+}
+export type NaviModelProvider = 'openai' | 'gemini';
 export interface Suggestion {
   theme: string;
   reason: string;
   firstStep: string;
-  basis: 'history' | 'popularity';
+  basis: 'history' | 'interest' | 'popularity';
   evidenceIds: string[];
   relatedMaterialIds: string[];
 }

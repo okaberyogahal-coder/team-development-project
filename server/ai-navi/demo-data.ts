@@ -1,6 +1,6 @@
 import { aggregatePopularity } from './popularity';
 import { selectCandidates } from './candidates';
-import type { Candidate, DiscoveryHistory, Material, PersonalInput, PopularitySummary } from './types';
+import type { DiscoveryContext, DiscoveryHistory, Material, PersonalInput } from './types';
 
 export const demoMaterials: Material[] = [
   {id:'natural-light',title:'自然光と背景ぼけの基本',description:'窓辺の光と絞りを使った写真の撮り方を学ぶサンプル教材。',topics:['写真','カメラ'],published:true},
@@ -19,12 +19,7 @@ export const demoProfiles = [
   {id:'food-photo',label:'写真 ＋ 料理の履歴',description:'写真の教材を受講完了し、料理の教材を閲覧したケース。興味・目標の申告はありません。',history:[history('natural-light','complete'),history('cooking','view')]},
   {id:'newcomer',label:'まだ履歴がないケース',description:'履歴がまだないため、みらいふ内で人気のテーマを新しい楽しみの入口にします。',history:[]},
 ];
-export interface DemoContext {
-  history: DiscoveryHistory[];
-  candidates: (Material & {sources: Candidate['sources']})[];
-  popularity: PopularitySummary;
-}
-export function createDemoContext(profileId:string,now:number):DemoContext {
+export function createDemoContext(profileId:string,now:number):DiscoveryContext {
   const profile=demoProfiles.find(item=>item.id===profileId);
   if(!profile) throw new Error('Unknown demo profile');
   const personal:PersonalInput={interests:[],goals:[],feedback:[],events:profile.history.map(item=>({userId:'demo-self',materialId:item.materialId,kind:item.kind,at:now-86400000}))};
