@@ -8,6 +8,13 @@ const materialFields = {id: true, title: true, description: true, category: true
 const progressFields = {startedAt: true, completedAt: true, titleSnapshot: true, materialVersion: true, material: {select: materialFields}} satisfies Prisma.MaterialProgressSelect;
 const historyLimit = 20;
 
+export function readNaviMaterial(db: PrismaClient, id: string) {
+  return db.learningMaterial.findFirst({
+    where: {id, ...published},
+    select: {title: true, description: true, category: true, kind: true},
+  });
+}
+
 async function findMatchingMaterialIds(db: Prisma.TransactionClient, topics: string[]) {
   const terms = [...new Set(topics.map(topic => topic.normalize('NFKC').trim().toLowerCase()).filter(Boolean))];
   if (!terms.length) return [];

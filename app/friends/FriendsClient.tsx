@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Logo } from "../components/Logo";
 
 type FriendProfile = { id: string; nickname: string };
@@ -18,11 +18,13 @@ export function FriendsClient({
   initialData,
   apiPath = "/api/friends",
   demoMode = false,
+  focusIncoming = false,
 }: {
   nickname: string;
   initialData: FriendData;
   apiPath?: string;
   demoMode?: boolean;
+  focusIncoming?: boolean;
 }) {
   const [data, setData] = useState<FriendData>(initialData);
   const [searchText, setSearchText] = useState("");
@@ -34,6 +36,11 @@ export function FriendsClient({
   const busy = loading || mutating;
   const minLength = demoMode ? 2 : 1;
   const maxLength = demoMode ? 40 : 20;
+  const incomingHeading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (focusIncoming) incomingHeading.current?.focus();
+  }, [focusIncoming]);
 
   async function loadData(query = "") {
     setLoading(true);
@@ -101,7 +108,7 @@ export function FriendsClient({
             <h1>{nickname}さんのフレンド{demoMode && "（モック）"}</h1>
             <p>{demoMode ? "架空のテストアカウント同士で、申請や承認を試せます。" : "新しいつながりを見つけて、いっしょに楽しみましょう。"}</p>
           </div>
-          <Link className="friends-world-link" href={demoMode ? "/ai-navi" : "/plaza"}>{demoMode ? "AIナビ体験へ" : "ワールドに入る"} <span aria-hidden="true">↗</span></Link>
+          <Link className="friends-world-link" href={demoMode ? "/ai-navi" : "/plaza"}>{demoMode ? "AIナビ体験へ" : "広場に入る"} <span aria-hidden="true">↗</span></Link>
         </div>
 
         {notice && <p className="friends-feedback friends-feedback-success" role="status">{notice}</p>}
@@ -152,7 +159,7 @@ export function FriendsClient({
           <section className="friends-list-card" aria-labelledby="incoming-title">
             <div className="friends-section-heading">
               <span className="friends-section-number friends-number-pink">02</span>
-              <div><h2 id="incoming-title">届いている申請</h2><p>フレンドになりたい人からの申請です。</p></div>
+              <div><h2 id="incoming-title" ref={incomingHeading} tabIndex={-1}>届いている申請</h2><p>フレンドになりたい人からの申請です。</p></div>
               {data.incoming.length > 0 && <span className="friends-count">{data.incoming.length}</span>}
             </div>
             {loading ? <p className="friends-empty">読み込み中…</p> : data.incoming.length === 0

@@ -13,7 +13,7 @@ for(const viewport of [{width:1440,height:900},{width:1024,height:600},{width:39
  await page.getByRole('button',{name:'このアバターで編集へ →'}).click();
  for(const name of ['上着・服','ズボン','髪型','表情','靴','メガネ','小物','色の調整','コスチューム']){
   await page.locator('.avatar-tabs').getByRole('button',{name,exact:true}).click();await fits(page);
-  await expect(page.getByRole('button',{name:'このアバターで街へ行く'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'変更を保存'})).toBeVisible();
  }
  await page.locator('.avatar-tabs').getByRole('button',{name:'小物',exact:true}).click();
  await expect(page.locator('.avatar-option-card:visible')).toHaveCount(3);await page.getByRole('button',{name:'次の小物'}).click();await expect(page.locator('.avatar-option-card:visible')).toHaveCount(3);await fits(page);

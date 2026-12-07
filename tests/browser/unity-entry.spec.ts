@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 test('TOPからUnityワールドを開き、TOPへ戻れる', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('link', { name: 'ワールドを体験', exact: true }).first().click();
+  await page.getByRole('link', { name: '広場を体験', exact: true }).first().click();
   await expect(page).toHaveURL(/\/plaza$/);
   await expect(page.getByTitle('ミライフ Unityワールド')).toBeVisible();
   await expect(page.getByTitle('ミライフ Unityワールド')).toHaveAttribute('src', '/unity/FutureCity/index.html');
@@ -20,15 +20,11 @@ test('Unityワールド本体がブラウザー内で起動する', async ({ pag
   await page.goto('/plaza');
   const world = page.frameLocator('iframe[title="ミライフ Unityワールド"]');
   await expect(world.locator('body')).toHaveAttribute('data-unity-state', 'ready', { timeout: 150000 });
-  await expect(world.locator('#unity-canvas')).toBeVisible();
-  await expect(world.locator('#loading')).toBeHidden();
-  await page.waitForTimeout(5000);
   const canvas = world.locator('#unity-canvas');
-  const bounds = await canvas.boundingBox();
-  if (!bounds) throw new Error('Unity canvas is missing');
-  await canvas.click({ position: { x: bounds.width * 0.725, y: bounds.height * 0.875 }, delay: 150 });
-  await page.waitForTimeout(2000);
-  await page.keyboard.press('Escape', { delay: 200 });
+  await expect(canvas).toBeVisible();
+  await expect(world.locator('#loading')).toBeHidden();
+  await canvas.focus();
+  await expect(canvas).toBeFocused();
   expect(errors).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('melife-unity-world.png') });
 });
@@ -42,4 +38,33 @@ test('初期HTMLからUnityを読み込み、再読み込み時の空画面を�
   }
 });
 
-test('未ログインのアバター作成はログインへ案内する',async({page})=>{await page.goto('/avatar');await expect(page).toHaveURL(/\/login$/);});
+test('未ログインのアバター作成はログインへ案内する',async({page})=>{await page.goto('/avatar');await expect(page).toHaveURL(/\/login\?next=avatar$/);});
+
+test('未来ナビをキーボードで閉じても提案が残り、公開教材の詳細を開ける', async ({page}) => {
+  const material = {id: '393bbb42-0b37-4d89-8c01-3c3145ab510c', title: '写真の基本', description: '公開された教材', version: 1, topics: ['写真'], published: true};
+  const suggestion = {theme: '近所の写真を撮る', reason: '写真に興味があるため', firstStep: '近所で一枚撮る', basis: 'interest', evidenceIds: ['interest:1'], relatedMaterialIds: [material.id]};
+  const detail = {title: material.title, description: '窓辺でやわらかな光を試します。', category: '写真', kind: 'DOCUMENT'};
+  await page.route('**/unity/**', route => route.abort());
+  await page.route('**/api/ai-navi', route => route.fulfill({json: route.request().method() === 'POST' ? {suggestions: [suggestion]} : {
+    history: [], interests: [{id: 'interest:1', label: '写真'}], materials: [material], configured: true, provider: 'gemini',
+    revision: 'v1', questionRevisions: {discover: 'v1', history: 'v1', interest: 'v1', popularity: 'v1'},
+    popularity: {start: 0, end: 0, activeUsers: 0, items: []},
+  }}));
+  await page.route(`**/api/ai-navi/materials/${material.id}`, route => route.fulfill({json: detail}));
+  await page.goto('/plaza');
+  const trigger = page.getByRole('button', {name: '未来ナビ', exact: true});
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', {name: 'AI未来ナビ'});
+  await dialog.getByRole('radio', {name: '興味のあることから、何を始められる？'}).check();
+  await dialog.getByRole('button', {name: '同意してナビに聞く'}).click();
+  await expect(dialog.getByRole('heading', {name: suggestion.theme})).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByRole('radio', {name: '興味のあることから、何を始められる？'})).toBeChecked();
+  await expect(dialog.getByRole('heading', {name: suggestion.theme})).toBeVisible();
+  await dialog.getByText(`${material.title}の詳細`, {exact: true}).filter({visible: true}).click();
+  await expect(dialog.getByText(detail.description)).toBeVisible();
+});

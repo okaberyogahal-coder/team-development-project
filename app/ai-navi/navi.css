@@ -9,7 +9,6 @@
 .navi-page a:not(.navi-action), .navi-content a:not(.navi-action) { text-decoration: underline; text-underline-offset: 3px; }
 .navi-content { display: grid; gap: 14px; color: #163b64; font-size: 14px; line-height: 1.65; overflow-wrap: anywhere; }
 .navi-content h3 { font-size: 16px; font-weight: 800; }
-.navi-content h4 { font-weight: 800; }
 .navi-content summary { cursor: pointer; font-weight: 800; }
 .navi-questions { display: grid; gap: 6px; min-width: 0; }
 .navi-questions legend { margin-bottom: 6px; font-weight: 800; }

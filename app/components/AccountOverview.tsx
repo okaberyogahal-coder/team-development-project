@@ -4,6 +4,7 @@ import {LogoutButton} from './LogoutButton';
 import {AccountAvatarPreview} from './AccountAvatarPreview';
 import {accountAvatarForProfile} from '../../server/account/avatar-store';
 import {ageBadge} from '../../shared/profile-demographics';
+import {accountDestinationHref} from '../../shared/account-navigation';
 import '../account/account.css';
 
 export type AccountOverviewUser = {
@@ -16,15 +17,25 @@ function Topics({items,tone}:{items:string[];tone:string}) {
  return items.length ? <span className={`account-topics account-topics-${tone}`}>{items.map((item,index)=><span key={`${item}-${index}`}>{item}</span>)}</span> : <span className="account-unset">未設定</span>;
 }
 
-export function AccountOverview({user,updated=false}:{user:AccountOverviewUser;updated?:boolean}) {
+export function AccountOverview({user,updated=false,avatarUpdated=false,incoming=null}:{
+ user:AccountOverviewUser;updated?:boolean;avatarUpdated?:boolean;incoming?:number|null;
+}) {
  const nickname = user.profile?.nickname || '利用者';
  const badge = ageBadge(user.profile?.age);
  const accountAvatar = accountAvatarForProfile(user.id,user.profile);
  return <main className="account-page">
   <header className="account-header"><Logo priority/><span className="account-header-caption">世代をこえて、学び合う未来へ。</span><Link className="account-home-link" href="/" aria-label="トップページへ">← トップページへ</Link></header>
   <div className="account-page-body">
-   <div className="account-page-heading"><div><p className="account-eyebrow">マイページ</p><h1>こんにちは、{nickname}さん。</h1><p>あなたの「好き」の続きを、ここから。</p></div><div className="account-page-actions"><Link className="secondary-button account-friends-link" href="/friends">フレンドを探す <span aria-hidden="true">→</span></Link><Link className="primary-button account-world-link" href="/plaza">ワールドに入る <span aria-hidden="true">↗</span></Link></div></div>
+   <div className="account-page-heading">
+    <div><p className="account-eyebrow">マイページ</p><h1>こんにちは、{nickname}さん。</h1><p>あなたの「好き」の続きを、ここから。</p></div>
+    <nav className="account-page-actions" aria-label="ミライフの機能">
+     <Link className="secondary-button" href="/ai-navi">未来ナビを開く</Link>
+     <Link className="secondary-button" href={accountDestinationHref(incoming ? 'friend-requests' : 'friends')}>フレンド{incoming ? `（申請 ${incoming}件）` : ''}</Link>
+     <Link className="primary-button account-world-link" href="/plaza">広場に入る <span aria-hidden="true">↗</span></Link>
+    </nav>
+   </div>
    {updated&&<p role="status" className="account-notice">✓ プロフィールを保存しました。</p>}
+   {avatarUpdated&&<p role="status" className="account-notice">✓ アバターを保存しました。</p>}
    {(!user.profile?.gender||!badge)&&<p role="status" className="account-notice account-notice-warning">性別・年齢の登録が必要です。<Link href="/account/edit">プロフィールを編集してください →</Link></p>}
    <div className="account-grid">
     <aside className="account-avatar-card" aria-label="あなたのアバター">

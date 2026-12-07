@@ -27,7 +27,7 @@ test('スマホではメニューを開けて、リンク選択後に閉じら�
   await expect(page).toHaveURL(/#community$/);
   await expect(menuButton).toHaveAttribute('aria-expanded', 'false');
   await expect(menu).toBeHidden();
-  await expect(page.locator('.home-header').getByRole('link', { name: 'ワールドに入る' })).toBeVisible();
+  await expect(page.locator('.home-header').getByRole('link', { name: '広場に入る' })).toBeVisible();
   const community = page.locator('#community');
   await expect.poll(() => community.evaluate(element => {
     const header = document.querySelector('.home-header')!.getBoundingClientRect();

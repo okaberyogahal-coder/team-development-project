@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import {useCallback, useEffect, useId, useRef, useState} from 'react';
 import {plazaHeartbeatMs, type PlazaPerson} from '../../shared/plaza-people';
+import {accountDestinationHref} from '../../shared/account-navigation';
 
 export function PlazaPeople({ownerId, liveIds, selection}: {
   ownerId: string;
@@ -149,7 +150,7 @@ export function PlazaPeople({ownerId, liveIds, selection}: {
                 {sending ? '送信中…' : 'フレンド申請を送る'}
               </button>}
             {selected.connectionStatus === 'outgoing' && <p>申請済み</p>}
-            {selected.connectionStatus === 'incoming' && <Link href="/friends">受け取った申請を確認する</Link>}
+            {selected.connectionStatus === 'incoming' && <Link href={accountDestinationHref('friend-requests')}>届いた申請を確認する</Link>}
             {selected.connectionStatus === 'friend' && <p>フレンド</p>}
           </section> : waitingForProfile ? <p role="status">プロフィールを読み込み中…</p>
             : <p role="status">この利用者は広場から退出しました。</p>}

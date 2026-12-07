@@ -124,7 +124,7 @@
 .home-navi-character > span { display: grid; place-items: center; width: 70px; height: 70px; border: 1.5px solid #3c6fa6; border-radius: 35% 45% 38% 44%; color: #1b5ba6; font-size: 50px; line-height: 1; background: #fff1a0; box-shadow: 3px 4px 0 #a4d9df; transform: rotate(-7deg); }
 .home-navi-copy h2 { margin-top: 16px; font-size: clamp(27px, 2.8vw, 38px); }
 .home-navi-copy > p:not(.home-sticker) { margin-top: 18px; color: #567086; font-size: 13px; line-height: 1.9; }
-.home-navi-copy .home-navi-caption { color: #315e89 !important; font-weight: 800; }
+.home-navi-cta { margin-top: 18px; }
 .home-navi-conversation { position: relative; border: 1.5px solid #315687; border-radius: 26px; background: #fffef9; padding: 27px; box-shadow: 6px 7px 0 #b6dfe8; }
 .home-navi-conversation::before { content: ""; position: absolute; top: -9px; right: 29px; height: 17px; width: 66px; background: #ffe16cce; transform: rotate(5deg); border-left: 1.5px dashed #e0be4c; border-right: 1.5px dashed #e0be4c; }
 .home-navi-message { padding-bottom: 18px; }

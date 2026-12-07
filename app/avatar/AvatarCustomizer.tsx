@@ -40,6 +40,7 @@ export function AvatarCustomizer({
   genderState = { status: 'unconnected' },
   assets = LEGACY_AVATAR_ASSETS,
   allCandidatesMode = false,
+  saveToAccount = false,
   ownerId, accountAvatar = null,
 }: {
   ownerId:string;
@@ -47,7 +48,9 @@ export function AvatarCustomizer({
   genderState?: AvatarGenderState;
   assets?: AvatarAssetProfile;
   allCandidatesMode?: boolean;
+  saveToAccount?: boolean;
 }) {
+  const saveLabel = saveToAccount ? '変更を保存' : '保存して広場に入る';
   const candidates = allCandidatesMode ? getAllAvatarCandidates() : getAvatarCandidates(genderState);
   const initialCandidateId = candidates[0]?.id;
   const initialDefaultPending = useRef(assets.id !== 'legacy');
@@ -101,7 +104,7 @@ export function AvatarCustomizer({
       } catch { setSaveError(true); }
       const restored = draft ?? (isV3Appearance(previous) ? previous.choice : null);
       if(restored){initialDefaultPending.current=false;setChoice(restored);setStep(2);}
-      else if(previous) setNotice('以前のアバターは保存されています。新しい外見は「このアバターで街へ行く」で確定します。');
+      else if(previous) setNotice('以前のアバターは保存されています。新しい外見は保存すると反映されます。');
       setHydrated(true);
     },0);
     fetch(assets.previewSrc,{method:'HEAD'}).then(res=>setHasPreviewBuild(res.ok)).catch(()=>setHasPreviewBuild(false));
@@ -136,7 +139,7 @@ export function AvatarCustomizer({
 
   const updateChoice = (updates:Partial<AvatarChoice>) => {setAck(null);setChoice(prev=>({...prev,...updates}));};
   const changeStep = (next:1|2) => {setStep(next);requestAnimationFrame(()=>document.getElementById('avatar-step-title')?.focus());};
-  const handleGoToCity = async () => {
+  const handleSave = async () => {
     if(!confirmed||savingRef.current)return;
     const submitted={...current.current,epoch:frameEpoch.current,generation:lifecycle.current.generation};savingRef.current=true;setSaving(true);
     try{
@@ -150,7 +153,7 @@ export function AvatarCustomizer({
       if(!lifecycle.current.active)return;
       setAccountVersion(saved.version);
       if(submitted.generation!==lifecycle.current.generation||lifecycle.current.identityChanged)throw new Error('外見は保存されました。ログイン状態を確認してから、もう一度開いてください。');
-      router.push('/plaza');
+      router.push(saveToAccount ? '/account?avatarUpdated=1' : '/plaza');
       router.refresh();
     }catch(error){if(lifecycle.current.active){setNotice(error instanceof Error?error.message:'保存できませんでした。もう一度お試しください。');setSaving(false);}}
     finally{savingRef.current=false;}
@@ -208,7 +211,7 @@ export function AvatarCustomizer({
         <span aria-hidden="true">→</span>
         <span aria-current={step === 2 ? 'step' : undefined}>STEP 2 · 着せ替え</span>
         <span aria-hidden="true">→</span>
-        <span>STEP 3 · ワールドへ</span>
+        <span>STEP 3 · 保存</span>
       </nav>
       {/* 左側：3Dアバタープレビュー枠 */}
       <section className="avatar-preview-section">
@@ -676,9 +679,9 @@ export function AvatarCustomizer({
               type="button"
               className="avatar-go-btn"
               disabled={!hydrated || !confirmed || saving || unsupportedModel || unsupportedParts}
-              onClick={handleGoToCity}
+              onClick={handleSave}
             >
-              <span>{saving?'保存しています…':'このアバターで街へ行く'}</span>
+              <span>{saving?'保存しています…':saveLabel}</span>
               <span style={{ fontSize: '20px' }}>→</span>
             </button>
           </div>

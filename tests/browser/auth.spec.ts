@@ -31,10 +31,12 @@ test('登録の入力確認と戻る操作、アカウント作成まで進め�
   await page.getByLabel('パスワード（確認）', { exact: true }).fill('test-password-12345');
   await page.getByRole('button', { name: '次へ' }).click();
   await page.getByLabel('ニックネーム').fill('みらい');
-  await page.getByRole('button', { name: '次へ' }).click();
   await page.getByRole('button', { name: '戻る', exact: true }).click();
-  await expect(page.getByLabel('ニックネーム')).toHaveValue('みらい');
+  await expect(page.getByLabel('メールアドレス', {exact: true})).toHaveValue(registrationEmail);
   await page.getByRole('button', { name: '次へ' }).click();
+  await expect(page.getByLabel('ニックネーム')).toHaveValue('みらい');
+  await page.getByLabel('性別（必須）').selectOption('male');
+  await page.getByLabel('年齢（必須・本人のみ）').fill('30');
   await page.getByRole('button', { name: 'アカウントを作成' }).click();
   await expect(page.getByRole('heading', { name: 'ミライフへようこそ！' })).toBeVisible();
   await expect(page.getByText('アカウントを作成しました。', { exact: true })).toBeVisible();
@@ -97,6 +99,7 @@ for (const viewport of [{ width: 1366, height: 768 }, { width: 1024, height: 600
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
       expect(await panel.boundingBox()).toEqual(initial);
     }
+    await page.goto('/signup');
     await page.getByLabel('メールアドレス', { exact: true }).fill('hello@example.com');
     await page.getByLabel('パスワード', { exact: true }).fill('test-password-12345');
     await page.getByLabel('パスワード（確認）', { exact: true }).fill('test-password-12345');
@@ -135,14 +138,9 @@ for (const viewport of [{ width: 1366, height: 768 }, { width: 1440, height: 900
     await page.getByLabel('開発版の利用条件を確認しました').check();
     await page.getByLabel('アカウント情報の保存に同意します').check();
     await next.click();
-    expect((await next.boundingBox())!.y).toBeCloseTo(bounds!.y, 0);
-    await page.screenshot({ path: `test-results/pop-profile-${viewport.width}.png` });
-    await assertNoFormScroll();
-    await page.getByLabel('ニックネーム').fill('みらい');
-    await next.click();
     const finish = page.getByRole('button', { name: 'アカウントを作成' });
     expect((await finish.boundingBox())!.y).toBeCloseTo(bounds!.y, 0);
-    await page.screenshot({ path: `test-results/pop-interests-${viewport.width}.png` });
+    await page.screenshot({ path: `test-results/pop-profile-${viewport.width}.png` });
     await assertNoFormScroll();
     await page.goto('/login');
     await expect(page.getByRole('button', { name: 'ログイン', exact: true })).toBeInViewport();

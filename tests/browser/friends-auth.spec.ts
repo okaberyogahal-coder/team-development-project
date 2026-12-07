@@ -28,7 +28,7 @@ async function register(page: Page, origin: string, nickname: string, emails: st
 
 async function openFriends(page: Page) {
   await page.goto("/account");
-  await page.getByRole("link", { name: "フレンドを探す" }).click();
+  await page.getByRole("link", { name: "フレンド", exact: true }).click();
   await expect(page).toHaveURL(/\/friends$/);
 }
 
@@ -37,7 +37,7 @@ test("two signed-in users can find each other, decline, resend, accept and remov
   const recipientContext = await browser.newContext({ baseURL });
   try {
     await page.goto("/friends");
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(/\/login\?next=friends$/);
     const origin = new URL(page.url()).origin;
     expect((await page.request.get("/api/friends")).status()).toBe(401);
 
@@ -62,7 +62,10 @@ test("two signed-in users can find each other, decline, resend, accept and remov
     await page.getByRole("button", { name: "申請する" }).click();
     await expect(sent).toContainText(recipientName);
 
-    await recipientPage.reload();
+    await recipientPage.goto('/account');
+    await recipientPage.getByRole('link', {name: 'フレンド（申請 1件）', exact: true}).click();
+    await expect(recipientPage).toHaveURL(/\/friends\?section=incoming#incoming-title$/);
+    await expect(recipientPage.getByRole('heading', {name: '届いている申請'})).toBeFocused();
     await expect(receive).toContainText(senderName);
     await receive.getByRole("button", { name: "見送る" }).click();
     await expect(receive).toContainText("届いている申請はありません");

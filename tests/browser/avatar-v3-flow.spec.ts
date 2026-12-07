@@ -5,7 +5,7 @@ import {DEFAULT_AVATAR_CHOICE} from '../../shared/avatar-types';
 test('real six-model wardrobe applies the same appearance in existing city and read-only My Page',async({page})=>{
  test.setTimeout(300000);await avatarUser(page);
  const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
- await page.goto('/avatar');
+ await page.goto('/avatar?next=plaza');
  const preview=page.frameLocator('iframe[title="3Dアバタープレビュー"]');
  await expect(preview.locator('body')).toHaveAttribute('data-unity-state','ready',{timeout:150000});
  for(let index=0;index<6;index++){
@@ -16,7 +16,7 @@ test('real six-model wardrobe applies the same appearance in existing city and r
  await page.getByRole('button',{name:'シック',exact:true}).click();
  await page.locator('.avatar-tabs').getByRole('button',{name:'小物',exact:true}).click();await page.getByRole('button',{name:'次の小物'}).click();await page.locator('.avatar-option-card').last().click();
  await page.locator('.avatar-tabs').getByRole('button',{name:'メガネ',exact:true}).click();await page.locator('.avatar-option-card').last().click();
- const complete=page.getByRole('button',{name:'このアバターで街へ行く'});await expect(complete).toBeEnabled();
+ const complete=page.getByRole('button',{name:'保存して広場に入る'});await expect(complete).toBeEnabled();
  const applied=await preview.locator('body').evaluate(()=>(window as unknown as {miraifuFaceSeedState:{choice:unknown}}).miraifuFaceSeedState.choice);
  await page.screenshot({path:test.info().outputPath('real-member-wardrobe.png')});
  await complete.click();await expect(page).toHaveURL(/\/plaza$/);

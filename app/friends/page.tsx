@@ -4,6 +4,7 @@ import { getCurrentUser } from "../../server/auth/server";
 import { getDatabase } from "../../server/db/client";
 import { readFriendPage } from "../../server/friends/store";
 import { FriendsClient } from "./FriendsClient";
+import { accountFlowHref } from "../../shared/account-navigation";
 import "./friends.css";
 
 export const metadata: Metadata = {
@@ -11,9 +12,10 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function FriendsPage() {
+export default async function FriendsPage({searchParams}: {searchParams: Promise<Record<string, string | string[] | undefined>>}) {
+  const focusIncoming = (await searchParams).section === 'incoming';
   const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  if (!user) redirect(accountFlowHref('/login', focusIncoming ? 'friend-requests' : 'friends'));
   const friends = await readFriendPage(getDatabase(), user.id);
-  return <FriendsClient nickname={user.profile?.nickname || "利用者"} initialData={{ ...friends, matches: [] }} />;
+  return <FriendsClient nickname={user.profile?.nickname || "利用者"} initialData={{ ...friends, matches: [] }} focusIncoming={focusIncoming} />;
 }

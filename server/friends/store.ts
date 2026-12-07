@@ -37,6 +37,12 @@ const connectionUser = {
   profile: { select: { nickname: true } },
 } satisfies Prisma.UserSelect;
 
+export function countIncomingFriendRequests(database: Database, userId: string) {
+  return database.friendConnection.count({
+    where: { status: "PENDING", requestedById: { not: userId }, OR: [{ userAId: userId }, { userBId: userId }] },
+  });
+}
+
 export async function readFriendPage(database: Database, userId: string) {
   const connections = await database.friendConnection.findMany({
     where: { status: { in: ["PENDING", "ACCEPTED"] }, OR: [{ userAId: userId }, { userBId: userId }] },
