@@ -76,6 +76,41 @@ function geminiText(data: object) {
   return parts.map(part => !part?.thought && typeof part?.text === 'string' ? part.text : '').join('');
 }
 
+async function isGeminiKeyError(response: Response): Promise<boolean> {
+  if (response.status === 401) return true;
+  if (response.status !== 400 && response.status !== 403) return false;
+
+  let data: {error?: {details?: unknown; message?: unknown}} | null;
+  try {
+    data = await response.json();
+  } catch (error) {
+    if (error instanceof SyntaxError) return false;
+    throw error;
+  }
+  const {details, message} = data?.error ?? {};
+  return (Array.isArray(details) && details.some(detail =>
+    detail?.['@type'] === 'type.googleapis.com/google.rpc.ErrorInfo' &&
+    typeof detail.reason === 'string' && detail.reason.startsWith('API_KEY_'),
+  )) || (typeof message === 'string' &&
+    /^(?:API key not valid\.|Your API key was reported as leaked\.)/i.test(message));
+}
+
+async function requestGemini(
+  config: NaviModelConfig, body: string, signal: AbortSignal, fetcher: typeof fetch,
+): Promise<Response> {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(config.model)}:generateContent`;
+  const request = (apiKey: string) => fetcher(url, {
+    method: 'POST', signal, body,
+    headers: {'x-goog-api-key': apiKey, 'Content-Type': 'application/json'},
+  });
+  const response = await request(config.apiKey);
+  const backup = config.backupApiKey;
+  if (!backup || backup === config.apiKey || !(await isGeminiKeyError(response))) return response;
+  if (!response.bodyUsed) await response.body?.cancel();
+  signal.throwIfAborted();
+  return request(backup);
+}
+
 export async function generateSuggestions(
   context: DiscoveryContext, config: NaviModelConfig, fetcher: typeof fetch = fetch,
 ): Promise<Suggestion[]> {
@@ -88,17 +123,11 @@ export async function generateSuggestions(
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),20000);
   try {
-    const response = config.provider === 'gemini' ? await fetcher(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(config.model)}:generateContent`, {
-        method: 'POST', signal: controller.signal,
-        headers: {'x-goog-api-key': config.apiKey, 'Content-Type': 'application/json'},
-        body: JSON.stringify({
-          systemInstruction: {parts: [{text: prompt}]},
-          contents: [{role: 'user', parts: [{text: input}]}],
-          generationConfig: {responseMimeType: 'application/json', responseJsonSchema: schema, maxOutputTokens: 4096},
-        }),
-      },
-    ) : await fetcher('https://api.openai.com/v1/responses',{
+    const response = config.provider === 'gemini' ? await requestGemini(config, JSON.stringify({
+      systemInstruction: {parts: [{text: prompt}]},
+      contents: [{role: 'user', parts: [{text: input}]}],
+      generationConfig: {responseMimeType: 'application/json', responseJsonSchema: schema, maxOutputTokens: 4096},
+    }), controller.signal, fetcher) : await fetcher('https://api.openai.com/v1/responses',{
       method:'POST',signal:controller.signal,
       headers:{Authorization:`Bearer ${config.apiKey}`,'Content-Type':'application/json'},
       body:JSON.stringify({

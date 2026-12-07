@@ -23,6 +23,15 @@ test('a Gemini key enables the demo and the account route defaults to OpenAI', (
   assert.deepEqual(readNaviModelConfig('account', {...env, AI_NAVI_PROVIDER: 'gemini'}), config);
 });
 
+test('reads a distinct Gemini backup and uses it if the primary is unset', () => {
+  const env = {AI_NAVI_PROVIDER: 'gemini', GEMINI_API_KEY: ' fixture-key ', GEMINI_API_KEY_BACKUP: ' backup-key '};
+  for (const mode of ['account', 'demo'] as const) {
+    assert.deepEqual(readNaviModelConfig(mode, env), {...config, backupApiKey: 'backup-key'});
+    assert.deepEqual(readNaviModelConfig(mode, {...env, GEMINI_API_KEY: ' '}), {...config, apiKey: 'backup-key'});
+    assert.deepEqual(readNaviModelConfig(mode, {...env, GEMINI_API_KEY_BACKUP: ' fixture-key '}), config);
+  }
+});
+
 test('requests Gemini JSON Schema output and validates evidence locally', async () => {
   const fetcher: typeof fetch = async (url, init) => {
     assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent');
@@ -50,4 +59,54 @@ test('rejects Gemini blocked or truncated output and reports upstream quota limi
   await assert.rejects(generateSuggestions(context, config, async () => new Response('secret body', {status: 429})), {
     code: 'UPSTREAM_LIMIT',
   });
+});
+
+test('retries Gemini once with the backup key on credential errors', async () => {
+  const primaryFailures = [
+    new Response(null, {status: 401}),
+    Response.json({error: {details: [{
+      '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason: 'API_KEY_INVALID',
+    }]}}, {status: 400}),
+    Response.json({error: {message: 'Your API key was reported as leaked. Please use another API key.'}}, {status: 403}),
+  ];
+  for (const failure of primaryFailures) {
+    const requests: RequestInit[] = [];
+    const result = await generateSuggestions(context, {...config, backupApiKey: 'backup-key'}, async (_url, init) => {
+      requests.push(init!);
+      return requests.length === 1 ? failure : reply(suggestion);
+    });
+    assert.deepEqual(result, [suggestion]);
+    assert.deepEqual(requests.map(request => new Headers(request.headers).get('x-goog-api-key')), ['fixture-key', 'backup-key']);
+    assert.equal(requests[0].body, requests[1].body);
+    assert.equal(requests[0].signal, requests[1].signal);
+  }
+});
+
+test('does not switch Gemini keys for a successful response, quota, or unrelated request errors', async () => {
+  const cases = [
+    {response: reply(suggestion)},
+    {response: new Response(null, {status: 429}), code: 'UPSTREAM_LIMIT'},
+    {response: Response.json({error: {message: 'Invalid generationConfig'}}, {status: 400}), code: 'UPSTREAM'},
+    {response: Response.json({error: {message: 'Project is suspended'}}, {status: 403}), code: 'UPSTREAM'},
+    {response: Response.json({promptFeedback: {blockReason: 'SAFETY'}}), code: 'REFUSED'},
+  ];
+  for (const {response, code} of cases) {
+    const keys: (string | null)[] = [];
+    const result = generateSuggestions(context, {...config, backupApiKey: 'backup-key'}, async (_url, init) => {
+      keys.push(new Headers(init?.headers).get('x-goog-api-key'));
+      return response;
+    });
+    if (code) await assert.rejects(result, {code});
+    else assert.deepEqual(await result, [suggestion]);
+    assert.deepEqual(keys, ['fixture-key']);
+  }
+});
+
+test('reports the existing upstream error when both Gemini keys are rejected', async () => {
+  const keys: (string | null)[] = [];
+  await assert.rejects(generateSuggestions(context, {...config, backupApiKey: 'backup-key'}, async (_url, init) => {
+    keys.push(new Headers(init?.headers).get('x-goog-api-key'));
+    return new Response(null, {status: 401});
+  }), {code: 'UPSTREAM'});
+  assert.deepEqual(keys, ['fixture-key', 'backup-key']);
 });
