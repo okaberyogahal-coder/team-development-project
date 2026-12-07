@@ -45,6 +45,7 @@ namespace FutureCity
         [DllImport("__Internal")] static extern void MelifeBridgeReady();
         [DllImport("__Internal")] static extern void MelifeSessionApplied(string json);
         [DllImport("__Internal")] static extern void MelifeOpenAccount(int authenticated);
+        [DllImport("__Internal")] static extern void MelifeOpenMaterials(int manage);
 #endif
 
         public static void Attach(MiraiWorld world)
@@ -92,6 +93,13 @@ namespace FutureCity
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
             MelifeOpenAccount(authenticated ? 1 : 0);
+#endif
+        }
+
+        public static void OpenMaterials(bool manage)
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            MelifeOpenMaterials(manage ? 1 : 0);
 #endif
         }
 

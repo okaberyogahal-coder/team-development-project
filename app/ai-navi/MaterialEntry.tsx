@@ -43,6 +43,7 @@ function MaterialDetails({id, loginHref}: {id: string; loginHref: string}) {
     <p><strong>{detail.title}</strong></p>
     <p>{detail.category} · {detail.kind === 'VIDEO' ? '動画' : '資料'}</p>
     <p>{detail.description}</p>
+    <p><Link href={`/materials/${encodeURIComponent(id)}`}>教材を開く</Link></p>
   </div>;
 }
 

@@ -19,5 +19,10 @@ mergeInto(LibraryManager.library, {
     var path = authenticated ? '/account' : '/login';
     try { window.top.location.assign(path); }
     catch (error) { window.location.assign(path); }
+  },
+  MelifeOpenMaterials: function (manage) {
+    var path = manage ? '/materials/manage' : '/materials';
+    try { window.top.location.assign(path); }
+    catch (error) { window.location.assign(path); }
   }
 });

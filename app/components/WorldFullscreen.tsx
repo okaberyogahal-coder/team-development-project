@@ -80,6 +80,8 @@ export function WorldFullscreen({children}:{children:ReactNode}) {
    </div>
    <nav aria-label="ワールドの操作">
     {session.authenticated&&<button type="button" className="world-header-control" disabled={session.busy} onClick={()=>sessionCommand('logout')}>{session.busy?'ログアウト中…':'ログアウト'}</button>}
+    <Link className="world-header-control" href="/materials">教材</Link>
+    <Link className="world-header-control" href="/materials/manage">教える</Link>
     <Link className="world-header-control" href="/">TOPへ戻る</Link>
     <Link className="world-header-control" href={session.authenticated?'/account':accountFlowHref('/login', 'plaza')}>{session.authenticated?'マイページ':'ログインする'}</Link>
     <button className="world-header-control world-fullscreen-control" ref={button} type="button" onClick={toggle} disabled={busy} aria-pressed={fullscreen} title={fullscreen?'全画面表示を解除（Escでも解除できます）':'ワールドを全画面で表示'}>{fullscreen?'元に戻す':'全画面表示'}</button>
