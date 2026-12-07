@@ -10,4 +10,5 @@ export interface ConversationView {
  conversationId:string; sequence:number; materialId:string; materialVersion:number;
  messages:TutorMessage[]; results:Record<string,QuizResult>; remaining:number; historyTruncated:boolean;
 }
-export interface InstructorBootstrap {lesson:PublicLesson;questions:PublicQuestion[];aiConfigured:boolean}
+export type InstructorProvider = 'gemini' | 'openai';
+export interface InstructorBootstrap {lesson:PublicLesson;questions:PublicQuestion[];aiConfigured:boolean;provider:InstructorProvider}

@@ -1,6 +1,7 @@
 import type { DiscoveryContext, Suggestion } from './types';
 import type { NaviModelConfig } from './model-config';
 import { validateSuggestions } from './output';
+import { GeminiOutputError, readGeminiText, requestGemini } from '../ai/gemini';
 
 export type AiNaviErrorCode = 'UNCONFIGURED' | 'TIMEOUT' | 'UPSTREAM' | 'UPSTREAM_LIMIT' | 'INVALID_OUTPUT' | 'REFUSED';
 export class AiNaviError extends Error {
@@ -59,58 +60,6 @@ function openAiText(data: object) {
   return parts[0];
 }
 
-function geminiText(data: object) {
-  const result = data as {
-    promptFeedback?: {blockReason?: string};
-    candidates?: {finishReason?: string; content?: {parts?: {text?: string; thought?: boolean}[]}}[];
-  };
-  const block = result.promptFeedback?.blockReason;
-  if (block && block !== 'BLOCK_REASON_UNSPECIFIED') throw new AiNaviError('REFUSED');
-  const candidate = Array.isArray(result.candidates) ? result.candidates[0] : undefined;
-  const finish = candidate?.finishReason;
-  if (finish && ['SAFETY', 'RECITATION', 'BLOCKLIST', 'PROHIBITED_CONTENT', 'SPII', 'MODEL_ARMOR'].includes(finish)) {
-    throw new AiNaviError('REFUSED');
-  }
-  const parts = candidate?.content?.parts;
-  if (finish !== 'STOP' || !Array.isArray(parts)) throw new AiNaviError('INVALID_OUTPUT');
-  return parts.map(part => !part?.thought && typeof part?.text === 'string' ? part.text : '').join('');
-}
-
-async function isGeminiKeyError(response: Response): Promise<boolean> {
-  if (response.status === 401) return true;
-  if (response.status !== 400 && response.status !== 403) return false;
-
-  let data: {error?: {details?: unknown; message?: unknown}} | null;
-  try {
-    data = await response.json();
-  } catch (error) {
-    if (error instanceof SyntaxError) return false;
-    throw error;
-  }
-  const {details, message} = data?.error ?? {};
-  return (Array.isArray(details) && details.some(detail =>
-    detail?.['@type'] === 'type.googleapis.com/google.rpc.ErrorInfo' &&
-    typeof detail.reason === 'string' && detail.reason.startsWith('API_KEY_'),
-  )) || (typeof message === 'string' &&
-    /^(?:API key not valid\.|Your API key was reported as leaked\.)/i.test(message));
-}
-
-async function requestGemini(
-  config: NaviModelConfig, body: string, signal: AbortSignal, fetcher: typeof fetch,
-): Promise<Response> {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(config.model)}:generateContent`;
-  const request = (apiKey: string) => fetcher(url, {
-    method: 'POST', signal, body,
-    headers: {'x-goog-api-key': apiKey, 'Content-Type': 'application/json'},
-  });
-  const response = await request(config.apiKey);
-  const backup = config.backupApiKey;
-  if (!backup || backup === config.apiKey || !(await isGeminiKeyError(response))) return response;
-  if (!response.bodyUsed) await response.body?.cancel();
-  signal.throwIfAborted();
-  return request(backup);
-}
-
 export async function generateSuggestions(
   context: DiscoveryContext, config: NaviModelConfig, fetcher: typeof fetch = fetch,
 ): Promise<Suggestion[]> {
@@ -123,11 +72,9 @@ export async function generateSuggestions(
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),20000);
   try {
-    const response = config.provider === 'gemini' ? await requestGemini(config, JSON.stringify({
-      systemInstruction: {parts: [{text: prompt}]},
-      contents: [{role: 'user', parts: [{text: input}]}],
-      generationConfig: {responseMimeType: 'application/json', responseJsonSchema: schema, maxOutputTokens: 4096},
-    }), controller.signal, fetcher) : await fetcher('https://api.openai.com/v1/responses',{
+    const response = config.provider === 'gemini' ? await requestGemini(
+      config, {instructions: prompt, input, schema, maxOutputTokens: 4096}, controller.signal, fetcher,
+    ) : await fetcher('https://api.openai.com/v1/responses',{
       method:'POST',signal:controller.signal,
       headers:{Authorization:`Bearer ${config.apiKey}`,'Content-Type':'application/json'},
       body:JSON.stringify({
@@ -142,7 +89,7 @@ export async function generateSuggestions(
     if (!response.ok) throw new AiNaviError('UPSTREAM');
     const data:unknown=await response.json();
     if (!data || typeof data!=='object') throw new AiNaviError('INVALID_OUTPUT');
-    const parsed:unknown=JSON.parse(config.provider === 'gemini' ? geminiText(data) : openAiText(data));
+    const parsed:unknown=JSON.parse(config.provider === 'gemini' ? readGeminiText(data) : openAiText(data));
     if (!parsed || typeof parsed!=='object' || !('suggestions' in parsed)) throw new AiNaviError('INVALID_OUTPUT');
     return validateSuggestions(parsed.suggestions,new Set(context.candidates.filter(item=>item.published).map(item=>item.id)),{
       historyIds:new Set(context.history.map(item=>item.id)),
@@ -151,6 +98,7 @@ export async function generateSuggestions(
     }, includeReason);
   } catch(error) {
     if (error instanceof AiNaviError) throw error;
+    if (error instanceof GeminiOutputError) throw new AiNaviError(error.code);
     if (controller.signal.aborted || (error instanceof Error && error.name==='AbortError')) throw new AiNaviError('TIMEOUT');
     if (error instanceof SyntaxError) throw new AiNaviError('INVALID_OUTPUT');
     if (error instanceof Error && error.message.startsWith('Invalid suggestion')) throw new AiNaviError('INVALID_OUTPUT');

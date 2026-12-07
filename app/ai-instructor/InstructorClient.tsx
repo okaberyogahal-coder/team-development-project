@@ -1,7 +1,7 @@
 'use client';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
-import type {ConversationView,InstructorBootstrap} from '../../shared/ai-instructor';
+import type {ConversationView,InstructorBootstrap,InstructorProvider} from '../../shared/ai-instructor';
 
 class RequestError extends Error {constructor(public code:string,message:string){super(message);}}
 async function callAPI<T>(body?:unknown,signal?:AbortSignal,conversationId?:string):Promise<T>{
@@ -16,7 +16,7 @@ async function callAPI<T>(body?:unknown,signal?:AbortSignal,conversationId?:stri
 export function InstructorClient(){
  const [bootstrap,setBootstrap]=useState<InstructorBootstrap|null>(null);
  const [conversation,setConversation]=useState<ConversationView|null>(null);
- const [consent,setConsent]=useState(false),[question,setQuestion]=useState(''),[sectionId,setSectionId]=useState('window-light');
+ const [consent,setConsent]=useState<InstructorProvider|null>(null),[question,setQuestion]=useState(''),[sectionId,setSectionId]=useState('window-light');
  const [choices,setChoices]=useState<Record<string,number>>({});
  const [error,setError]=useState(''),[loginRequired,setLoginRequired]=useState(false),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
  const current=useRef<ConversationView|null>(null),epoch=useRef(0),controller=useRef<AbortController|null>(null),pending=useRef(false);
@@ -25,7 +25,7 @@ export function InstructorClient(){
   if(e instanceof Error&&e.name==='AbortError')return;
   if(e instanceof RequestError&&['UNSELECTED','NOT_FOUND','EXPIRED','STALE'].includes(e.code)){
    publish(null);setChoices({});setQuestion('');
-   if(e.code==='UNSELECTED'){setBootstrap(null);setConsent(false);setLoginRequired(true);}
+   if(e.code==='UNSELECTED'){setBootstrap(null);setConsent(null);setLoginRequired(true);}
   }
   setError(e instanceof RequestError?e.message:'通信に失敗しました。接続を確認して、もう一度お試しください。');
  },[publish]);
@@ -70,6 +70,11 @@ export function InstructorClient(){
    // Recheck ownership before each operation. Start has no conversation to validate yet.
    const before=await callAPI<InstructorBootstrap&{conversation?:ConversationView}>(undefined,abort.signal,current.current?.conversationId);
    if(generation!==epoch.current)return;
+   if(!reset&&before.provider!==bootstrap?.provider){
+    setBootstrap(before);setConsent(null);publish(null);setChoices({});setQuestion('');
+    setError('AIの送信先が変わりました。送信先を確認してから学習を始めてください。');
+    return;
+   }
    // The authoritative sequence can advance after a transport interruption.
    // Reconcile it before sending the next question or quiz submission.
    const prepared=before.conversation&&body&&typeof body==='object'&&'sequence' in body?{...body,sequence:before.conversation.sequence}:body;
@@ -100,19 +105,21 @@ export function InstructorClient(){
   void mutate({action:'question',conversationId:conversation.conversationId,sequence:conversation.sequence,sectionId,mode,question:mode==='question'?question:''});
  }
  const lesson=bootstrap?.lesson;
- const aiDisabled=busy||!bootstrap?.aiConfigured||!conversation||conversation.remaining===0;
+ const providerName=bootstrap?.provider==='gemini'?'Google Gemini':'OpenAI';
+ const hasConsent=consent===bootstrap?.provider;
+ const aiDisabled=busy||!bootstrap?.aiConfigured||!hasConsent||!conversation||conversation.remaining===0;
  return <main className="instructor-shell">
   <header className="instructor-header"><Link href="/">みらいふ</Link><nav aria-label="学習ナビゲーション"><Link href="/ai-navi">未来ナビへ</Link><span>AI講師・ローカル検証版</span></nav></header>
   <div className="instructor-intro"><p className="instructor-eyebrow">いっしょに、ひとつずつ。</p><h1>読む。聞く。<br/>わかるを、少しずつ。</h1><p>身近な教材から、自分のペースで。<br/>気になったことはAI講師に聞いてみましょう。</p><span className="instructor-badge">文字チャットで学ぶ サンプル教材</span></div>
   {loading&&<p role="status">教材を読み込んでいます…</p>}
   {error&&<p className="instructor-error" role="alert">{error}</p>}
-  {loginRequired&&<section className="instructor-card"><h2>ログインして学習を始めましょう</h2><p>既存の開発用ユーザーでログイン後、このページを開いてください。</p><a className="instructor-link" href="/login">ローカルログインへ</a></section>}
+  {loginRequired&&<section className="instructor-card"><h2>ログインして学習を始めましょう</h2><p>既存の開発用ユーザーでログインすると、このページに戻ります。</p><a className="instructor-link" href="/login?next=ai-instructor">ローカルログインへ</a></section>}
   {!loading&&!lesson&&!loginRequired&&<button type="button" onClick={()=>void refresh()}>もう一度読み込む</button>}
   {lesson&&<>
    <section className="instructor-lesson-title"><div><p className="instructor-eyebrow">写真のきほん / はじめての一歩</p><h2>{lesson.title}</h2><p>新規作成した試験用の本文です。正式な配信教材ではありません。</p></div><ul>{lesson.goals.map(goal=><li key={goal}>{goal}</li>)}</ul></section>
    <div className="instructor-grid"><div className="instructor-reading">
     <section className="instructor-card" aria-label="教材本文"><p className="instructor-eyebrow">LESSON / 教材を読む</p>{lesson.sections.map(section=><article key={section.id} id={section.id} tabIndex={-1} className={sectionId===section.id?'instructor-section is-selected':'instructor-section'}><h3>{section.title}</h3><p>{section.body}</p><button type="button" aria-pressed={sectionId===section.id} onClick={()=>setSectionId(section.id)}>この節について聞く</button></article>)}</section>
-    {!conversation&&<section className="instructor-card instructor-start"><h2>準備ができたら、学習を始めましょう</h2><p>AI講師を使うと、教材本文・質問・直近の会話をOpenAIへ送ります。質問には個人情報を入力しないでください。</p><p>会話は一時保存です。30分間の無操作・ログアウト・学習終了・再開始・サーバー再起動で消えます。ページ再読込後の自動復元はありません。</p><label className="instructor-consent"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/>教材本文と質問をOpenAIへ送信することを確認しました</label><button className="instructor-primary" type="button" disabled={!consent||busy} onClick={()=>void mutate({action:'start',materialId:lesson.id})}>{busy?'準備しています…':'学習を始める'}</button><p className="instructor-caption">本文だけ読む場合は、学習開始の操作は不要です。</p></section>}
+    {!conversation&&<section className="instructor-card instructor-start"><h2>準備ができたら、学習を始めましょう</h2><p>AI講師を使うと、教材本文・質問・直近の会話を{providerName}へ送ります。質問には個人情報を入力しないでください。</p><p>会話は一時保存です。30分間の無操作・ログアウト・学習終了・再開始・サーバー再起動で消えます。ページ再読込後の自動復元はありません。</p><label className="instructor-consent"><input type="checkbox" checked={hasConsent} onChange={e=>setConsent(e.target.checked?bootstrap.provider:null)}/>教材本文と質問を{providerName}へ送信することを確認しました</label><button className="instructor-primary" type="button" disabled={!hasConsent||busy} onClick={()=>void mutate({action:'start',materialId:lesson.id})}>{busy?'準備しています…':'学習を始める'}</button><p className="instructor-caption">本文だけ読む場合は、学習開始の操作は不要です。</p></section>}
     {conversation&&<section className="instructor-card" aria-label="確認問題"><p className="instructor-eyebrow">CHECK / 確かめてみよう</p><h2>学んだことを、3問でおさらい</h2><p>AIの判定を使わない固定問題です。</p>{bootstrap.questions.map((q,index)=>{
      const result=conversation.results[q.id];
      return <fieldset key={q.id} data-testid={`quiz-${q.id}`} className="instructor-quiz"><legend>{index+1}. {q.prompt}</legend>{q.choices.map((choice,i)=><label key={choice}><input type="radio" name={q.id} value={i} checked={choices[q.id]===i} disabled={busy||!!result} onChange={()=>setChoices(previous=>({...previous,[q.id]:i}))}/>{choice}</label>)}{result?<div className="instructor-feedback"><strong>{result.correct?'正解です':'もう一度、教材を見てみましょう'}</strong><p>{result.explanation}</p><button type="button" onClick={()=>review(result.sectionId)}>教材を復習する</button></div>:<button type="button" disabled={busy||choices[q.id]===undefined} onClick={()=>void mutate({action:'answer',conversationId:conversation.conversationId,sequence:conversation.sequence,questionId:q.id,choice:choices[q.id]})}>回答する</button>}</fieldset>;

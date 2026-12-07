@@ -23,6 +23,25 @@ export type EditableMaterial = {
 
 export const materialIdPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
+export type MaterialSource = 'navi' | 'plaza';
+export type MaterialDestination = {id: string; section?: string; from?: MaterialSource};
+
+export function materialDestination(id: unknown, section: unknown, from: unknown): MaterialDestination | undefined {
+  if (typeof id !== 'string' || !materialIdPattern.test(id)) return;
+  return {
+    id: id.toLowerCase(),
+    section: typeof section === 'string' && /^[a-z][a-z0-9-]{0,63}$/.test(section) ? section : undefined,
+    from: from === 'navi' || from === 'plaza' ? from : undefined,
+  };
+}
+
+export function materialHref({id, section, from}: MaterialDestination) {
+  const query = new URLSearchParams();
+  if (section) query.set('section', section);
+  if (from) query.set('from', from);
+  return `/materials/${encodeURIComponent(id)}${query.size ? `?${query}` : ''}`;
+}
+
 export function materialFileHref(id: string, mediaId: string) {
   return `/api/materials/${id}/file?asset=${mediaId}`;
 }

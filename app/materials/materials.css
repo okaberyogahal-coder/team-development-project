@@ -6,6 +6,39 @@
 .materials-header nav a,.materials-filters a{padding:9px 6px;font-weight:700}
 .materials-main{max-width:1160px;margin-inline:auto;padding:32px 20px 72px}
 .materials-main h1{margin-block:0 22px;border-inline-start:6px solid #a6470d;padding-inline-start:16px;font-size:clamp(26px,4vw,38px);font-weight:850;overflow-wrap:anywhere}
+
+.material-study{display:grid;gap:28px;margin-block-start:24px}
+.material-study-open{grid-template-columns:minmax(0,1fr) minmax(290px,340px);align-items:start}
+.material-study-reading,.material-study-tutor{min-width:0}
+.material-study-sections,.material-study-actions,.material-study-tutor-header{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.material-study-sections{margin-block:20px 0}
+.material-study-section{padding-block:22px;border-bottom:1px solid #e1ddd2}
+.material-study-section h2{margin:0;font-size:clamp(19px,2vw,24px);scroll-margin-top:20px}
+.material-study-section p{line-height:1.85}
+.material-study button{padding:7px 12px;border:1px solid #a9a091;border-radius:8px;background:#fff;color:#272629;font-weight:650;min-height:36px}
+.material-study button:hover:not(:disabled),.material-study button[aria-current]{background:#f3e5d8;border-color:#a6470d}
+.material-study button:disabled{opacity:.64}
+.material-study :is(button,input,textarea,h2):focus-visible{outline:2px solid #164d94;outline-offset:3px}
+.material-study-quiz{margin-block-start:16px;padding:14px;border:1px solid #e1ddd2;border-radius:10px;background:#fff}
+.material-study-quiz fieldset{border:0;padding:0;margin:0;min-inline-size:0}
+.material-study-quiz legend{font-weight:750}
+.material-study-quiz label,.material-study-consent{display:flex;align-items:baseline;gap:8px;padding-block:6px}
+.material-study-quiz input,.material-study-consent input{flex:none;accent-color:#a6470d}
+.material-study-tutor{position:sticky;top:18px;max-height:calc(100dvh - 36px);overflow:auto;padding:18px;background:#fff;border:1px solid #ded6c8;border-radius:14px}
+.material-study-tutor-header{justify-content:space-between}
+.material-study-tutor-header h2{margin:0;font-size:21px}
+.material-study-status{min-height:1.5em;margin-block:6px;color:#5a544a;font-size:.9rem}
+.material-study-log:empty{display:none}
+.material-study-log{max-height:32dvh;overflow:auto;overscroll-behavior:contain;margin-block:14px}
+.material-study-log>div{padding:10px;background:#f4efe7;border-radius:8px;margin-block:0 8px;overflow-wrap:anywhere}
+.material-study-log p{margin-block:4px 8px;white-space:pre-wrap}
+.material-study-reference{display:block;font-size:.85rem;font-weight:500}
+.material-study-tutor form{margin-block-start:12px}
+.material-study-tutor textarea{box-sizing:border-box;display:block;width:100%;margin-block:5px 8px;padding:8px;border:1px solid #a9a091;border-radius:8px}
+@media(max-width:800px){
+  .material-study-open{grid-template-columns:minmax(0,1fr)}
+  .material-study-tutor{position:static;max-height:none;grid-row:1}
+}
 .materials-heading{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:12px 20px}
 .materials-heading h1{margin:0}.materials-heading h2,.materials-panel h2,.materials-list h2{font-size:clamp(19px,2vw,24px);font-weight:800;overflow-wrap:anywhere}
 .materials-filters,.materials-management{margin-block:16px 24px}
@@ -16,6 +49,7 @@
 .materials-status{background:#f2ede2;border-radius:99px;padding:5px 11px}
 .materials-excerpt{margin-top:12px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere}
 .materials-detail{max-width:850px}.materials-detail .materials-meta{margin-top:20px}
+.materials-with-study{max-width:none}.material-study-reading{max-width:850px}
 .materials-description{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;margin-block:20px}
 .materials-video{display:block;width:100%;max-height:65vh;background:#161617;border-radius:8px;margin-block:16px}
 .materials-pdf{margin-top:16px}

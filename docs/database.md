@@ -41,6 +41,7 @@ erDiagram
 | Qualification / PolicyConsent | 自己申告の資格、同意した規約の識別子と版。資格は運営認定を意味しない |
 | MediaAsset / LearningMaterial | ファイル本体はオブジェクトストレージ。DB には保存キー・種別・状態・サイズと教材情報を保持。署名付き URL は永続保存しない |
 | MaterialProgress | 本人による受講完了と時刻・参照版・題名スナップショット。教材の論理削除後も履歴を残し、完了を自動判定しない |
+| MaterialStudyProgress、MaterialStudyAnswer | AI講師の対象教材で最後に選択した節と固定問題への初回回答を本人・教材・教材版ごとに保存する |
 | Lecture / LectureSession / LectureBooking | 講座内容・開催日時・予約を分離。予約不要の動画教材と混同しない。開催回の定員は受講者数で、広場の同時接続枠とは別 |
 
 日時は `timestamptz` で保持し、表示時に日本時間などへ変換する。メールは空白を除いて小文字化した値だけを保存できる。ユーザーは既定で `PENDING`。開発版のログイン・マイページ利用と、予約等の `ACTIVE` を要する権限は分け、自動で `ACTIVE` にしない。保護者確認の採否は再検討中。

@@ -5,11 +5,12 @@
 ## 起動と利用
 
 1. `npm run dev:ai-instructor` を実行します。専用サーバーは `127.0.0.1:3004` で起動します。追加引数によるホスト変更は受け付けません。
-2. `http://localhost:3004/login` で既存の開発用ユーザーにログインします。アカウントは `data/local-demo/README.md` を参照してください。
-3. 同じブラウザ・ホストの `http://localhost:3004/ai-instructor` を開きます。
-4. 本文と送信先の説明を確認して「学習を始める」を選びます。本文だけ読む場合は開始不要です。
+2. `http://localhost:3004/ai-instructor` を開き、既存の開発用ユーザーでログインします。アカウントは `data/local-demo/README.md` を参照してください。ログイン後は教材画面に戻ります。
+3. 本文と送信先の説明を確認して「学習を始める」を選びます。本文だけ読む場合は開始不要です。
 
-文字チャットを使う場合は、サーバー用の `.env.local` に `OPENAI_API_KEY` と `OPENAI_MODEL` を設定して再起動します。構造化出力に対応した利用可能なモデルIDを指定してください。モデルは自動選択しません。設定がない場合も本文と固定問題を利用できます。
+文字チャットにGeminiを使う場合は、`.env.local` に `GEMINI_API_KEY` を設定して再起動します。既定モデルは `gemini-3.5-flash-lite` で、`GEMINI_MODEL` で変更できます。`GEMINI_API_KEY_BACKUP` も設定すると、通常キーが無効と判定されたときに予備キーで一度試します。
+
+Geminiキーが未設定なら、`OPENAI_API_KEY` と `OPENAI_MODEL` でOpenAIを利用できます。構造化出力に対応したモデルIDを指定してください。AIへの接続設定がない場合も本文と固定問題は利用できます。
 
 AIには教材本文・現在の質問・直近の会話だけを送ります。質問に個人情報を入力しないでください。アプリから氏名・メール・年齢・他教材の履歴は追加しません。APIキーはブラウザへ渡しません。
 
@@ -30,6 +31,15 @@ AIの根拠IDが実在することは検証しますが、文章が正しいこ�
 
 ブラウザ試験のAI成功経路は通信を置換したUI検証です。実AIは別途、教材内の質問、教材外の質問、命令変更を求める質問を送り、教材との整合性を人が確認します。
 
-接続実装の参照：[OpenAI Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs?api-mode=responses)。Responses APIの構造化出力と `store:false` を使用します。提供先側のデータ取扱いはアプリ内のメモリ保持方針とは別です。
+GeminiとOpenAIはそれぞれの構造化出力を使います。OpenAIにはResponses APIで `store:false` を指定します。提供先側のデータ取扱いはアプリ内のメモリ保持方針とは別です。[Gemini Structured Outputs](https://ai.google.dev/gemini-api/docs/structured-output) [OpenAI Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs?api-mode=responses)
 
-既存の未来ナビの推薦処理とDBスキーマは変更しません。初期版の学習入口は上記URLで、推薦結果からの自動導線は後続の範囲です。
+## 会員向けの写真教材
+
+会員は教材一覧または未来ナビから通常の教材詳細を開き、本文の「この節について聞く」から右側のAI講師へ進みます。マイページの「学習を再開」は最後に選択した節を開きます。保存するのは本人の教材版、最後に選択した節、固定問題で最初に選んだ回答です。AIとの会話は稼働中のプロセスに一時保持します。
+
+1. 通常の教材管理で監修済みの「自然光と背景ぼけの基本」を投稿し、ファイルを添付して公開します。
+2. `202612080001_material_study` のマイグレーションを適用し、制限されたアプリ用DBロールの権限を確認します。
+3. 対象教材のUUIDを `AI_INSTRUCTOR_PILOT_MATERIAL_ID` に、監修した公開版の版番号を `AI_INSTRUCTOR_PILOT_MATERIAL_VERSION` に設定します。この版の本文と固定問題には、リポジトリで管理する写真サンプルを使用します。
+4. 利用条件を確認したサーバー用AI接続を設定し、`AI_INSTRUCTOR_PROVIDER` に `gemini` または `openai` を指定します。Geminiは通常キーの認証に失敗した場合に予備キーで一度再試行します。
+
+教材の編集やファイルの差し替えで公開版の番号が変わると、その版を監修して設定を更新するまでAI講師への接続は休止します。教材のファイルは公開状態に従って閲覧できます。 [本実装方針](superpowers/specs/2026-12-07-ai-instructor-production-design.md) [DBの移行とアプリ権限](database.md)

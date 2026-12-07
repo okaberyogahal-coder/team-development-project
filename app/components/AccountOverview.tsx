@@ -5,6 +5,7 @@ import {AccountAvatarPreview} from './AccountAvatarPreview';
 import {accountAvatarForProfile} from '../../server/account/avatar-store';
 import {ageBadge} from '../../shared/profile-demographics';
 import {accountDestinationHref} from '../../shared/account-navigation';
+import {materialHref} from '../../shared/materials';
 import '../account/account.css';
 
 export type AccountOverviewUser = {
@@ -17,8 +18,9 @@ function Topics({items,tone}:{items:string[];tone:string}) {
  return items.length ? <span className={`account-topics account-topics-${tone}`}>{items.map((item,index)=><span key={`${item}-${index}`}>{item}</span>)}</span> : <span className="account-unset">未設定</span>;
 }
 
-export function AccountOverview({user,updated=false,avatarUpdated=false,incoming=null}:{
+export function AccountOverview({user,updated=false,avatarUpdated=false,incoming=null,resume=null}:{
  user:AccountOverviewUser;updated?:boolean;avatarUpdated?:boolean;incoming?:number|null;
+ resume?:{materialId:string;title:string;sectionId:string;sectionTitle:string}|null;
 }) {
  const nickname = user.profile?.nickname || '利用者';
  const badge = ageBadge(user.profile?.age);
@@ -30,10 +32,15 @@ export function AccountOverview({user,updated=false,avatarUpdated=false,incoming
     <div><p className="account-eyebrow">マイページ</p><h1>こんにちは、{nickname}さん。</h1><p>あなたの「好き」の続きを、ここから。</p></div>
     <nav className="account-page-actions" aria-label="ミライフの機能">
      <Link className="secondary-button" href="/ai-navi">未来ナビを開く</Link>
+     <Link className="secondary-button" href="/materials">教材を探す</Link>
      <Link className="secondary-button" href={accountDestinationHref(incoming ? 'friend-requests' : 'friends')}>フレンド{incoming ? `（申請 ${incoming}件）` : ''}</Link>
      <Link className="primary-button account-world-link" href="/plaza">広場に入る <span aria-hidden="true">↗</span></Link>
     </nav>
    </div>
+   {resume&&<section className="account-info-card" aria-label="学習を再開">
+    <h2><Link href={materialHref({id:resume.materialId,section:resume.sectionId})}>学習を再開</Link></h2>
+    <p>{resume.title} · {resume.sectionTitle}</p>
+   </section>}
    {updated&&<p role="status" className="account-notice">✓ プロフィールを保存しました。</p>}
    {avatarUpdated&&<p role="status" className="account-notice">✓ アバターを保存しました。</p>}
    {(!user.profile?.gender||!badge)&&<p role="status" className="account-notice account-notice-warning">性別・年齢の登録が必要です。<Link href="/account/edit">プロフィールを編集してください →</Link></p>}
