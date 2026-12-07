@@ -47,6 +47,12 @@ erDiagram
 
 認証追加で `User` に認証用項目を追加し、`AuthAccount` / `AuthSession` / `AuthVerification` / `AuthRateLimit` を加えた。フレンド機能は `FriendConnection` を追加し、全17テーブル構成になった。資格情報のハッシュとセッショントークンは専用テーブルでサーバー側だけが扱う。`User` / `AuthIdentity` に平文パスワードを保存しない。
 
+## 教材ファイル
+
+本番では Supabase Storage に非公開バケットを作り、`MATERIAL_SUPABASE_URL`、`MATERIAL_SUPABASE_BUCKET`、`MATERIAL_SUPABASE_SERVICE_ROLE_KEY` を Web サーバーの環境変数に設定する。キーにはサーバー専用の `service_role` JWT を使う。バケットで `application/pdf` と `video/mp4` を許可し、容量制限は動画の上限 40MiB 以上にする。アプリは PDF を 20MiB、MP4 を 40MiB まで受け付ける。MP4 はブラウザーが対応するコーデックで作成する。
+
+ローカルデータベースを使う開発環境では、バケット設定を省略するとファイルは `data/material-uploads` に保存される。`MATERIAL_STORAGE_DIR` で開発用ディレクトリを指定できる。配信は会員認証と教材の公開状態をリクエストごとに確認する。教材の削除は論理削除とし、差し替え前のファイルと削除済み教材のファイルは非公開の保存先に保持する。
+
 ## ローカルの初回起動
 
 Supabaseのアプリ用接続文字列とCA証明書のパスを `.env.local` に設定する。詳細は [起動手順](./supabase.md#start) を参照。

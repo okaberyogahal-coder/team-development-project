@@ -40,6 +40,38 @@ test('初期HTMLからUnityを読み込み、再読み込み時の空画面を�
 
 test('未ログインのアバター作成はログインへ案内する',async({page})=>{await page.goto('/avatar');await expect(page).toHaveURL(/\/login\?next=avatar$/);});
 
+test('広場の「教える」から本人用の教材管理を開ける', async ({page}) => {
+  test.setTimeout(180_000);
+  await page.goto('/plaza');
+  const world = page.frameLocator('iframe[title="ミライフ Unityワールド"]');
+  await expect(world.locator('body')).toHaveAttribute('data-unity-state', 'ready', {timeout: 150_000});
+  await expect(world.locator('#loading')).toBeHidden();
+  const canvas = world.locator('#unity-canvas');
+  const currentPanel = () => canvas.evaluate(() => {
+    const app = window as unknown as {
+      unityInstance: {SendMessage: (object: string, method: string) => void};
+      melifeWorldInteraction?: {panel: string};
+    };
+    app.unityInstance.SendMessage('MiraiLife', 'ReportWebInteraction');
+    return app.melifeWorldInteraction?.panel;
+  });
+  const panelClick = async (width: number, height: number, x: (width: number) => number, y: (height: number) => number) => {
+    const bounds = await canvas.boundingBox();
+    if (!bounds) throw new Error('Unity canvas is missing');
+    const scale = Math.max(0.6, bounds.height / 1080) * 1.15;
+    const w = Math.min(width, bounds.width / scale - 30);
+    const h = Math.min(height, bounds.height / scale - 30);
+    await canvas.click({position: {x: (bounds.width - w * scale) / 2 + x(w) * scale,
+      y: (bounds.height - h * scale) / 2 + y(h) * scale}, delay: 150});
+  };
+  await panelClick(1180, 860, w => w - 216, h => h - 76);
+  await expect.poll(currentPanel).toBe('None');
+  await page.keyboard.press('2', {delay: 150});
+  await expect.poll(currentPanel).toBe('Teach');
+  await panelClick(1240, 860, () => 220, () => 208);
+  await expect(page).toHaveURL(/\/login\?next=materials-manage$/);
+});
+
 test('未来ナビをキーボードで閉じても提案が残り、公開教材の詳細を開ける', async ({page}) => {
   const material = {id: '393bbb42-0b37-4d89-8c01-3c3145ab510c', title: '写真の基本', description: '公開された教材', version: 1, topics: ['写真'], published: true};
   const suggestion = {theme: '近所の写真を撮る', reason: '写真に興味があるため', firstStep: '近所で一枚撮る', basis: 'interest', evidenceIds: ['interest:1'], relatedMaterialIds: [material.id]};

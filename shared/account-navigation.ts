@@ -4,6 +4,8 @@ const destinations = {
   plaza: '/plaza',
   'plaza-navi': '/plaza?navi=1',
   'ai-navi': '/ai-navi',
+  materials: '/materials',
+  'materials-manage': '/materials/manage',
   friends: '/friends',
   'friend-requests': '/friends?section=incoming#incoming-title',
   avatar: '/avatar',
@@ -46,6 +48,8 @@ export function accountDestinationLabel(next: AccountDestination) {
     case 'plaza': return '広場に入る';
     case 'plaza-navi':
     case 'ai-navi': return '未来ナビを開く';
+    case 'materials': return '教材を探す';
+    case 'materials-manage': return '自分の教材を管理する';
     case 'friends': return 'フレンドを開く';
     case 'friend-requests': return '届いた申請を確認する';
     case 'avatar':

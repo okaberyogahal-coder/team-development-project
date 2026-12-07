@@ -1,9 +1,9 @@
 import type { Prisma, PrismaClient } from '../../generated/prisma/client';
 import { naviQuestions, type NaviQuestion } from '../../shared/ai-navi-questions';
 import { selectCandidates } from './candidates';
+import {publishedMaterial as published} from '../materials/store';
 import type { DiscoveryContext, LearningEvent, NaviData } from './types';
 
-const published = {status: 'PUBLISHED', deletedAt: null, media: {is: {status: 'READY'}}} satisfies Prisma.LearningMaterialWhereInput;
 const materialFields = {id: true, title: true, description: true, category: true, tags: true, version: true} satisfies Prisma.LearningMaterialSelect;
 const progressFields = {startedAt: true, completedAt: true, titleSnapshot: true, materialVersion: true, material: {select: materialFields}} satisfies Prisma.MaterialProgressSelect;
 const historyLimit = 20;

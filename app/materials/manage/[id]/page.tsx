@@ -1,0 +1,24 @@
+import Link from 'next/link';
+import {notFound, redirect} from 'next/navigation';
+import {accountFlowHref} from '../../../../shared/account-navigation';
+import {materialIdPattern} from '../../../../shared/materials';
+import {getCurrentUser} from '../../../../server/auth/server';
+import {getDatabase} from '../../../../server/db/client';
+import {editableMaterial, readOwnedMaterial} from '../../../../server/materials/store';
+import {MaterialEditor} from '../MaterialEditor';
+
+export default async function EditMaterialPage({params, searchParams}: {
+  params: Promise<{id: string}>; searchParams: Promise<{saved?: string}>;
+}) {
+  const user = await getCurrentUser();
+  if (!user) redirect(accountFlowHref('/login', 'materials-manage'));
+  const {id} = await params;
+  const creating = id === 'new';
+  const existing = materialIdPattern.test(id) ? await readOwnedMaterial(getDatabase(), user.id, id) : null;
+  if (!creating && !existing) notFound();
+  return <>
+    <Link href="/materials/manage">← 自分の教材</Link>
+    <h1>{creating ? '新しい教材' : '教材を編集'}</h1>
+    <MaterialEditor key={id} initial={existing && editableMaterial(existing)} created={(await searchParams).saved === '1'} />
+  </>;
+}

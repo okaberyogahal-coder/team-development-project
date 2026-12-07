@@ -11,7 +11,7 @@ namespace FutureCity
     /// 仕様 v0.17 の Unity 側の責務（3D描画・入力・視点・参加者表示・案内の選択）に加えて、
     /// 本来 Web パネルが担う画面（教材・講座予約・投稿・未来ナビ・プロフィール）を
     /// 「流れを確かめるためのデモ画面」として Unity 内に用意している。
-    /// Webのログイン・プロフィールを反映。保存・実AI・通話・アップロードはデモ。
+    /// Webのログイン・プロフィールを反映し、オンデマンド教材の管理と閲覧はWeb画面を開く。
     ///
     /// シニアの利用を前提に：明るい配色・大きな文字（本文22px相当以上）・大きなボタン（高さ56px以上）・
     /// 点滅なし・マウスだけで操作できる（クリック移動と画面下のボタン）。
@@ -1113,9 +1113,14 @@ namespace FutureCity
                     : "見学中の操作やお試しデータは保存されません。", sSmall);
             }
             y += 84f;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            const string featureNote = "教材の投稿と閲覧にはログインが必要です。";
+#else
+            const string featureNote = "※ 教材・予約・AI・通話は体験用のデモです。操作した内容は保存されません。";
+#endif
             GUI.Label(new Rect(x, y, iw - 380f, 100f),
                 "マウスを動かすだけで見回せます（ボタンは不要）。W A S D で歩き、1〜6 キーで下のメニューを開けます。\n" +
-                "※ 教材・予約・AI・通話は体験用のデモです。操作した内容は保存されません。", sSmall);
+                featureNote, sSmall);
             float btnY = r.yMax - 34f - 84f;
             bool authed = webSession != null && webSession.authenticated;
             if (Btn(new Rect(r.xMax - 46f - 340f - 240f - 16f, btnY, 240f, 84f), authed ? "<size=22>マイページ</size>" : "<size=22>ログインする</size>", new Color(0.25f, 0.45f, 0.65f)))
@@ -1141,6 +1146,9 @@ namespace FutureCity
 
         void DrawCourseList(Rect body, Color acc)
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if (Btn(new Rect(body.x, body.y, 360f, 64f), "公開教材を探す", acc)) WebSessionBridge.OpenMaterials(false);
+#else
             var cats = new List<string> { "すべて" };
             cats.AddRange(MiraiData.Categories);
             float cw = 176f;
@@ -1165,6 +1173,7 @@ namespace FutureCity
                 y += rowH + 10f;
             }
             GUI.EndScrollView();
+#endif
         }
 
         void DrawSessionList(Rect body, Color acc)
@@ -1295,6 +1304,9 @@ namespace FutureCity
 
         void DrawMyMaterials(Rect body, Color acc)
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if (Btn(new Rect(body.x, body.y, 380f, 64f), "自分の教材を管理する", acc)) WebSessionBridge.OpenMaterials(true);
+#else
             if (Btn(new Rect(body.x, body.y, 380f, 64f), "<size=24>＋ 新しい教材をつくる</size>", acc)) StartEdit(null);
             GUI.Label(new Rect(body.x + 400f, body.y + 14f, body.width - 400f, 40f), "動画や資料のファイルを送って、みんなに公開できます。", sSmall);
             var mine = courses.FindAll(x => x.mine);
@@ -1326,6 +1338,7 @@ namespace FutureCity
                 y += 124f;
             }
             if (mine.Count == 0) GUI.Label(new Rect(body.x, y, body.width, 40f), "まだ教材はありません。", sBody);
+#endif
         }
 
         void DrawEditCourse()
