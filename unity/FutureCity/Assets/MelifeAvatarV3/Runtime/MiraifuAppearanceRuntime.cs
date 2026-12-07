@@ -12,8 +12,15 @@ namespace MiraifuAppearancePrototype
         readonly List<Mesh> transient=new List<Mesh>();readonly List<GameObject> visuals=new List<GameObject>();
         public AppearanceState Current=>lab.Actor==null?null:Get(lab.Actor.model.modelId).Copy();
         public SkinnedMeshRenderer[] EquipmentRenderers=>visuals.Where(g=>g!=null).Select(g=>g.GetComponent<SkinnedMeshRenderer>()).ToArray();
-        void OnEnable(){lab.Changed+=Changed;}
-        void OnDisable(){lab.Changed-=Changed;Clear();}
+        void OnEnable()
+        {
+            if(lab==null)return;
+            lab.Changed+=Changed;
+            // Rebuild cleared visuals from the saved choices when the camera shows the avatar again.
+            // On first activation the lab may not have initialized its actor yet; its Changed event handles that.
+            if(lab.Actor!=null&&lab.Actor.Current!=null)Changed(lab.Actor.Current);
+        }
+        void OnDisable(){if(lab!=null)lab.Changed-=Changed;Clear();}
         AppearanceState Get(string id)
         {
             if(!memory.TryGetValue(id,out var state)){var set=Find(id);set.Validate();state=set.defaults.Copy();memory.Add(id,state);}return state;
