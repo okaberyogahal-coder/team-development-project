@@ -5,7 +5,7 @@ test.beforeEach(async({page,baseURL})=>{
  if(!check.ok())throw new Error(`Fixture endpoint: ${check.status()} ${(await check.text()).slice(0,800)}`);
  await resetSharedFixture(page);await selectUser(page,'photography',baseURL!);
 });
-test('learns from the sample and completes fixed questions without an AI key',async({page})=>{
+test('learns from the sample and completes fixed questions without an AI key',async({page},testInfo)=>{
  await page.goto('/ai-instructor');
  await expect(page.getByRole('heading',{name:'自然光と背景ぼけの基本',exact:true})).toBeVisible();
  await expect(page.getByText('AIへの接続設定がありません。',{exact:false})).toBeVisible();
@@ -23,15 +23,15 @@ test('learns from the sample and completes fixed questions without an AI key',as
  await expect(page.getByRole('status').filter({hasText:'確認問題を終了しました'})).toContainText('2 / 3');
  await page.getByTestId('quiz-light').getByRole('button',{name:'教材を復習する'}).click();
  await expect(page.locator('#window-light')).toBeFocused();
- await page.screenshot({path:'/private/tmp/ai-instructor-desktop.png',fullPage:true});
+ await page.screenshot({path:testInfo.outputPath('ai-instructor-desktop.png'),fullPage:true});
  await page.setViewportSize({width:320,height:740});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
- await page.screenshot({path:'/private/tmp/ai-instructor-mobile.png',fullPage:true});
+ await page.screenshot({path:testInfo.outputPath('ai-instructor-mobile.png'),fullPage:true});
 });
 test('renders AI plain text and navigates to its evidence with a mocked external response',async({page})=>{
  await page.route('**/api/ai-instructor*',async route=>{
   if(route.request().method()==='GET'){
-   const r=await route.fetch(),json=await r.json();return route.fulfill({response:r,json:{...json,aiConfigured:true}});
+   const r=await route.fetch(),json=await r.json();return route.fulfill({response:r,json:{...json,aiConfigured:true,provider:'gemini'}});
   }
   const body=route.request().postDataJSON();
   if(body.action!=='question')return route.continue();
@@ -39,10 +39,10 @@ test('renders AI plain text and navigates to its evidence with a mocked external
   const state=await(await page.request.get(`/api/ai-instructor?conversationId=${body.conversationId}`)).json();
   const next={...state.conversation,sequence:1,messages:[{role:'user',content:body.question},{role:'assistant',content:'<b>窓辺の光を比べましょう。</b>',sectionIds:['window-light']}]};
   // The client confirms ownership with GET before displaying, so supply that same public view.
-  await page.route(`**/api/ai-instructor?conversationId=${body.conversationId}`,r=>r.fulfill({json:{...state,aiConfigured:true,conversation:next}}));
+  await page.route(`**/api/ai-instructor?conversationId=${body.conversationId}`,r=>r.fulfill({json:{...state,aiConfigured:true,provider:'gemini',conversation:next}}));
   return route.fulfill({json:next});
  });
- await page.goto('/ai-instructor');await page.getByLabel('教材本文と質問をOpenAIへ送信することを確認しました').check();
+ await page.goto('/ai-instructor');await page.getByLabel('教材本文と質問をGoogle Geminiへ送信することを確認しました').check();
  await page.getByRole('button',{name:'学習を始める',exact:true}).click();
  await page.getByLabel('AI講師への質問').fill('光をやわらかくするには？');await page.getByRole('button',{name:'質問する',exact:true}).click();
  const log=page.getByRole('log');await expect(log).toContainText('<b>窓辺の光を比べましょう。</b>');await expect(log.locator('b')).toHaveCount(0);

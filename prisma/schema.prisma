@@ -90,6 +90,7 @@ model User {
   media       MediaAsset[]
   materials   LearningMaterial[]
   progress    MaterialProgress[]
+  studyProgress MaterialStudyProgress[]
   lectures    Lecture[]
   bookings    LectureBooking[]
   authAccounts AuthAccount[]
@@ -310,6 +311,7 @@ model LearningMaterial {
   author       User               @relation(fields: [authorId], references: [id], onDelete: Restrict)
   media        MediaAsset?        @relation(fields: [mediaAssetId, authorId], references: [id, ownerId], onDelete: Restrict)
   progress     MaterialProgress[]
+  studyProgress MaterialStudyProgress[]
 
   @@index([status, deletedAt, createdAt])
   @@index([authorId, createdAt])
@@ -333,6 +335,34 @@ model MaterialProgress {
   @@index([userId, completedAt])
   @@index([materialId])
   @@map("material_progress")
+  @@schema("app")
+}
+
+model MaterialStudyProgress {
+  userId          String                 @map("user_id") @db.Uuid
+  materialId      String                 @map("material_id") @db.Uuid
+  materialVersion Int                    @map("material_version")
+  sectionId       String                 @map("section_id") @db.VarChar(64)
+  updatedAt       DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+  user            User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  material        LearningMaterial       @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  answers         MaterialStudyAnswer[]
+
+  @@id([userId, materialId, materialVersion])
+  @@map("material_study_progress")
+  @@schema("app")
+}
+
+model MaterialStudyAnswer {
+  userId          String                @map("user_id") @db.Uuid
+  materialId      String                @map("material_id") @db.Uuid
+  materialVersion Int                   @map("material_version")
+  questionId      String                @map("question_id") @db.VarChar(64)
+  choice          Int
+  progress        MaterialStudyProgress @relation(fields: [userId, materialId, materialVersion], references: [userId, materialId, materialVersion], onDelete: Cascade, map: "material_study_answers_progress_fkey")
+
+  @@id([userId, materialId, materialVersion, questionId])
+  @@map("material_study_answers")
   @@schema("app")
 }
 

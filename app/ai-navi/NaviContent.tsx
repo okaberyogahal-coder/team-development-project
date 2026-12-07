@@ -6,6 +6,7 @@ import {hasNaviEvidence, naviQuestionIds, naviQuestions, type NaviQuestion} from
 import type {NaviDataResponse, Suggestion} from '../../server/ai-navi/types';
 import {accountFlowHref, profileEditHref} from '../../shared/account-navigation';
 import {MaterialEntry} from './MaterialEntry';
+import type {MaterialSource} from '../../shared/materials';
 import './navi.css';
 
 const dateFormat = new Intl.DateTimeFormat('ja-JP', {timeZone: 'Asia/Tokyo', dateStyle: 'medium'});
@@ -15,7 +16,7 @@ const basisLabels = {
   popularity: 'みらいふ内の人気から',
 };
 
-function Results({data, suggestions, loginHref}: {data: NaviDataResponse; suggestions: Suggestion[]; loginHref: string}) {
+function Results({data, suggestions, loginHref, from}: {data: NaviDataResponse; suggestions: Suggestion[]; loginHref: string; from: MaterialSource}) {
   if (!suggestions.length) return <p>今回はテーマが見つかりませんでした。</p>;
 
   const materials = new Map(data.materials.map(item => [item.id, item]));
@@ -40,7 +41,7 @@ function Results({data, suggestions, loginHref}: {data: NaviDataResponse; sugges
       </details>
       {item.relatedMaterialIds.map(id => {
         const material = materials.get(id);
-        return material && <MaterialEntry key={id} material={material} loginHref={loginHref}/>;
+        return material && <MaterialEntry key={id} material={material} loginHref={loginHref} from={from}/>;
       })}
     </article>)}
   </div>;
@@ -48,6 +49,7 @@ function Results({data, suggestions, loginHref}: {data: NaviDataResponse; sugges
 
 export function NaviContent({loginDestination = 'ai-navi'}: {loginDestination?: 'ai-navi' | 'plaza-navi'}) {
   const loginHref = accountFlowHref('/login', loginDestination);
+  const from = loginDestination === 'plaza-navi' ? 'plaza' : 'navi';
   const interestsHref = profileEditHref(loginDestination);
   const [data, setData] = useState<NaviDataResponse | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error' | 'guest'>('loading');
@@ -204,11 +206,11 @@ export function NaviContent({loginDestination = 'ai-navi'}: {loginDestination?: 
     {error && <p className="navi-error" role="alert">{error}</p>}
     <div aria-live="polite">
       {pending && <p>テーマを考えています…</p>}
-      {suggestions && <Results data={data} suggestions={suggestions} loginHref={loginHref} />}
+      {suggestions && <Results data={data} suggestions={suggestions} loginHref={loginHref} from={from} />}
     </div>
     {data.materials.length > 0 && <details className="navi-data">
       <summary>公開教材を見る</summary>
-      {data.materials.map(item => <MaterialEntry key={item.id} material={item} loginHref={loginHref} />)}
+      {data.materials.map(item => <MaterialEntry key={item.id} material={item} loginHref={loginHref} from={from} />)}
     </details>}
   </div>;
 }

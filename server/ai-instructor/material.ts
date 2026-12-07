@@ -19,6 +19,10 @@ export function getPublicLesson(id:string):PublicLesson|null{return id===lesson.
 export function getPublicQuestions(id:string):PublicQuestion[]{
  return id===lesson.id?questions.map(({id,prompt,choices})=>({id,prompt,choices:[...choices]})):[];
 }
+export function getPublicStudyQuestions(id: string) {
+ return id === lesson.id ? questions.map(({id, prompt, choices, sectionId}) =>
+  ({id, prompt, choices: [...choices], sectionId})) : [];
+}
 export function gradeQuestion(materialId:string,questionId:string,choice:number):QuizResult{
  const q=materialId===lesson.id?questions.find(q=>q.id===questionId):undefined;
  if(!q||!Number.isInteger(choice)||choice<0||choice>=q.choices.length)throw new Error('INVALID');

@@ -1,10 +1,15 @@
 import {createHash} from 'node:crypto';
 import {copyFile} from 'node:fs/promises';
-import {resolve,join} from 'node:path';
+import {resolve,join,relative,isAbsolute,sep} from 'node:path';
+import {tmpdir} from 'node:os';
 import type {Page} from '@playwright/test';
 export async function resetSharedFixture(page:Page){
  const root=process.env.MILIFE_LOCAL_DEMO_TEST_DIR;
- if(!root||!resolve(root).startsWith('/private/tmp/')||resolve(root)===resolve('data/local-demo')) throw new Error('Use a dedicated temporary JSON copy via MILIFE_LOCAL_DEMO_TEST_DIR');
+ const destination=resolve(root??'');
+ const fromTemp=relative(tmpdir(),destination);
+ const inTemp=fromTemp!==''&&!isAbsolute(fromTemp)&&fromTemp.split(sep)[0]!=='..';
+ const inMacTemp=process.platform==='darwin'&&destination.startsWith('/private/tmp/');
+ if(!root||(!inTemp&&!inMacTemp)||destination===resolve('data/local-demo')) throw new Error('Use a dedicated temporary JSON copy via MILIFE_LOCAL_DEMO_TEST_DIR');
  const response=await page.request.get('/api/local-demo');
  const expected=createHash('sha256').update(resolve(root)).digest('hex');
  if(!response.ok()||response.headers()['x-melife-local-store']!==expected)throw new Error('試験サーバーの保存先が一致しません。');
