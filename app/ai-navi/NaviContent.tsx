@@ -4,6 +4,8 @@ import Link from 'next/link';
 import {useEffect, useRef, useState} from 'react';
 import {hasNaviEvidence, naviQuestionIds, naviQuestions, type NaviQuestion} from '../../shared/ai-navi-questions';
 import type {NaviDataResponse, Suggestion} from '../../server/ai-navi/types';
+import {accountFlowHref, profileEditHref} from '../../shared/account-navigation';
+import {MaterialEntry} from './MaterialEntry';
 import './navi.css';
 
 const dateFormat = new Intl.DateTimeFormat('ja-JP', {timeZone: 'Asia/Tokyo', dateStyle: 'medium'});
@@ -13,7 +15,7 @@ const basisLabels = {
   popularity: 'みらいふ内の人気から',
 };
 
-function Results({data, suggestions}: {data: NaviDataResponse; suggestions: Suggestion[]}) {
+function Results({data, suggestions, loginHref}: {data: NaviDataResponse; suggestions: Suggestion[]; loginHref: string}) {
   if (!suggestions.length) return <p>今回はテーマが見つかりませんでした。</p>;
 
   const materials = new Map(data.materials.map(item => [item.id, item]));
@@ -33,18 +35,20 @@ function Results({data, suggestions}: {data: NaviDataResponse; suggestions: Sugg
       <p>{item.reason}</p>
       <p className="navi-first-step"><strong>最初に試せること</strong>{item.firstStep}</p>
       <details>
-        <summary>提案の根拠{item.relatedMaterialIds.length > 0 && '・関連教材'}</summary>
+        <summary>提案の根拠</summary>
         <ul>{item.evidenceIds.map(id => <li key={id}>{evidence[item.basis].get(id)}</li>)}</ul>
-        {item.relatedMaterialIds.map(id => {
-          const material = materials.get(id);
-          return material && <div className="navi-related" key={id}><h4>{material.title}</h4><p>{material.description}</p></div>;
-        })}
       </details>
+      {item.relatedMaterialIds.map(id => {
+        const material = materials.get(id);
+        return material && <MaterialEntry key={id} material={material} loginHref={loginHref}/>;
+      })}
     </article>)}
   </div>;
 }
 
 export function NaviContent({loginDestination = 'ai-navi'}: {loginDestination?: 'ai-navi' | 'plaza-navi'}) {
+  const loginHref = accountFlowHref('/login', loginDestination);
+  const interestsHref = profileEditHref(loginDestination);
   const [data, setData] = useState<NaviDataResponse | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error' | 'guest'>('loading');
   const [reload, setReload] = useState(0);
@@ -147,7 +151,7 @@ export function NaviContent({loginDestination = 'ai-navi'}: {loginDestination?: 
 
   if (status === 'guest') return <div className="navi-content">
     <p>あなたの学習データを使うにはログインしてください。</p>
-    <Link className="navi-action" href={`/login?next=${loginDestination}`}>ログインする</Link>
+    <Link className="navi-action" href={loginHref}>ログインする</Link>
   </div>;
   if (status === 'error') return <div className="navi-content">
     <p role="alert">学習データを読み込めませんでした。</p>
@@ -161,6 +165,7 @@ export function NaviContent({loginDestination = 'ai-navi'}: {loginDestination?: 
   const hasEvidence = hasNaviEvidence('discover', data);
   const selected = hasNaviEvidence(question, data) ? question : 'discover';
   return <div className="navi-content">
+    {!data.interests.length && <p>興味のあるテーマを登録すると、未来ナビの提案に使えます。 <Link href={interestsHref}>興味を登録する</Link></p>}
     <fieldset className="navi-questions" disabled={pending}>
       <legend>どんなことを聞きたいですか？</legend>
       {naviQuestionIds.map(id => {
@@ -188,7 +193,7 @@ export function NaviContent({loginDestination = 'ai-navi'}: {loginDestination?: 
       </li>)}</ul> : <p>参照できる学習履歴はありません。</p>}
       <h3>登録した関心</h3>
       <p>{data.interests.map(item => item.label).join('、') || '登録した関心はありません。'}</p>
-      <Link href="/account/edit">プロフィールを編集</Link>
+      {data.interests.length > 0 && <Link href={interestsHref}>興味を編集する</Link>}
     </details>
     {data.configured && hasEvidence ? <>
       <p id="navi-send-description">実行すると、選んだ質問に必要なデータと公開教材を{data.provider === 'gemini' ? 'Google Gemini' : 'OpenAI'}へ送ります。</p>
@@ -199,13 +204,11 @@ export function NaviContent({loginDestination = 'ai-navi'}: {loginDestination?: 
     {error && <p className="navi-error" role="alert">{error}</p>}
     <div aria-live="polite">
       {pending && <p>テーマを考えています…</p>}
-      {suggestions && <Results data={data} suggestions={suggestions} />}
+      {suggestions && <Results data={data} suggestions={suggestions} loginHref={loginHref} />}
     </div>
     {data.materials.length > 0 && <details className="navi-data">
       <summary>公開教材を見る</summary>
-      {data.materials.map(item => <div className="navi-related" key={item.id}>
-        <h3>{item.title}</h3><p>{item.description}</p>
-      </div>)}
+      {data.materials.map(item => <MaterialEntry key={item.id} material={item} loginHref={loginHref} />)}
     </details>}
   </div>;
 }

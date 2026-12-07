@@ -5,6 +5,7 @@ import {Logo} from "./Logo";
 import {PlazaPeople} from "./PlazaPeople";
 import {usePlazaWorld} from './usePlazaWorld';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
+import {accountFlowHref} from '../../shared/account-navigation';
 
 type SessionHeader={authenticated:boolean;ownerId:string|null;state:string;status:string;avatarId:string|null;busy:boolean;canRetry:boolean;error:string};
 const initialHeader:SessionHeader={authenticated:false,ownerId:null,state:'loading',status:'ログイン状態を確認中…',avatarId:null,busy:false,canRetry:false,error:''};
@@ -80,7 +81,7 @@ export function WorldFullscreen({children}:{children:ReactNode}) {
    <nav aria-label="ワールドの操作">
     {session.authenticated&&<button type="button" className="world-header-control" disabled={session.busy} onClick={()=>sessionCommand('logout')}>{session.busy?'ログアウト中…':'ログアウト'}</button>}
     <Link className="world-header-control" href="/">TOPへ戻る</Link>
-    <Link className="world-header-control" href={session.authenticated?'/account':'/login'}>{session.authenticated?'マイページ':'ログインする'}</Link>
+    <Link className="world-header-control" href={session.authenticated?'/account':accountFlowHref('/login', 'plaza')}>{session.authenticated?'マイページ':'ログインする'}</Link>
     <button className="world-header-control world-fullscreen-control" ref={button} type="button" onClick={toggle} disabled={busy} aria-pressed={fullscreen} title={fullscreen?'全画面表示を解除（Escでも解除できます）':'ワールドを全画面で表示'}>{fullscreen?'元に戻す':'全画面表示'}</button>
    </nav>
   </header>

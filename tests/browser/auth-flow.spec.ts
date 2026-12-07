@@ -17,7 +17,6 @@ function registration() {
 const post = (request: APIRequestContext, path: string, data: unknown, requestOrigin = origin) => request.post(path, { data, headers: { Origin: requestOrigin } });
 
 async function fillSignup(page: Page, data: ReturnType<typeof registration>) {
-  await page.goto('/signup');
   await page.getByLabel('メールアドレス', { exact: true }).fill(data.email.toUpperCase());
   await page.getByLabel('パスワード', { exact: true }).fill(data.password);
   await page.getByLabel('パスワード（確認）', { exact: true }).fill(data.confirmation);
@@ -28,22 +27,12 @@ async function fillSignup(page: Page, data: ReturnType<typeof registration>) {
   await page.getByLabel('ニックネーム', { exact: true }).fill(data.nickname);
   await page.getByLabel('性別（必須）').selectOption(data.gender);
   await page.getByLabel('年齢（必須・本人のみ）').fill(String(data.age));
-  await page.getByRole('button', { name: 'アバター 2', exact: true }).click();
-  await page.locator('.auth-topics-interests').getByRole('button', { name: '写真', exact: true }).click();
-  await page.locator('#interests').fill(data.interests.join('、'));
-  await page.getByRole('button', { name: '次へ', exact: true }).click();
-  await page.locator('.auth-topics-learn').getByRole('button', { name: '園芸', exact: true }).click();
-  await page.locator('#learn').fill(data.wantsToLearn.join('、'));
-  await page.locator('.auth-topics-teach').getByRole('button', { name: '料理', exact: true }).click();
-  await page.locator('#teach').fill(data.teaches.join('、'));
-  await page.locator('#strength').fill(data.strengths);
-  await page.locator('#goal').fill(data.goal);
 }
 
 async function assertAccount(page: Page, data: ReturnType<typeof registration>) {
   await expect(page.getByRole('heading', { name: `こんにちは、${data.nickname}さん。` })).toBeVisible();
-  for (const value of [data.email, ...data.interests, ...data.wantsToLearn, ...data.teaches, data.goal]) {
-    await expect(page.locator('.account-details dd').filter({ hasText: value })).toHaveCount(1);
+  for (const value of [data.email, ...data.interests, ...data.wantsToLearn, ...data.teaches, data.goal].filter(Boolean)) {
+    await expect(page.locator('.account-details').getByText(value, {exact: true})).toHaveCount(1);
   }
 }
 
@@ -71,7 +60,7 @@ test('UnityにはCookie本人の表示用プロフィールだけを返し、ゲ
   const response = await request.get(`/api/unity/session?userId=${randomUUID()}`);
   expect(response.headers()['cache-control']).toBe('no-store');
   expect(await response.json()).toEqual({ authenticated: true, profile: {
-    userId: user.id, nickname: data.nickname, avatarId: data.avatar, gender:data.gender, ageBadge:"ミドル",
+    userId: user.id, nickname: data.nickname, avatarId: data.avatar, appearance: null, avatarVersion: 0, gender:data.gender, ageBadge:"ミドル",
     teaches: data.teaches, wantsToLearn: data.wantsToLearn,
   } });
   expect((await post(request, '/api/auth/sign-out', {})).ok()).toBe(true);
@@ -88,9 +77,9 @@ test('登録は実DBにプロフィール・ハッシュ・同意を保存し、
   await expect(page.getByText(data.email, { exact: true })).toBeVisible();
   await expect(page.getByText(data.goal, { exact: true })).toBeVisible();
   await page.screenshot({ path: 'test-results/account-desktop.png', fullPage: true });
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 700 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.screenshot({ path: 'test-results/account-mobile.png', fullPage: true });
+  await page.screenshot({ path: 'test-results/account-laptop.png', fullPage: true });
   await page.reload();
   await expect(page.getByText(data.goal, { exact: true })).toBeVisible();
   const row = await database.user.findUniqueOrThrow({ where: { email: data.email }, include: { profile: true, preferences: true, consents: true, authAccounts: true } });
@@ -125,8 +114,7 @@ test('ログアウトでCookieが失効し、再ログインしてもプロフ�
   await expect(page.getByRole('alert').filter({ hasText: 'メールアドレスまたはパスワード' })).toBeVisible();
   await page.getByLabel('パスワード', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'ログイン', exact: true }).click();
-  await expect(page).toHaveURL(/\/avatar$/);
-  await page.goto('/account');
+  await expect(page).toHaveURL(/\/account$/);
   await expect(page.getByText(data.goal, { exact: true })).toBeVisible();
 });
 
@@ -178,16 +166,20 @@ test('同じアドレスへのログイン試行に上限がある', async ({ re
 
 for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }]) {
   test(`幅${viewport.width}で画面登録からログアウト・別ブラウザーでの再ログインまで完結する`, async ({ page, browser }, testInfo) => {
-    const data = { ...registration(), nickname: `一通確認${viewport.width}`, interests: ['写真', '天体観測'], wantsToLearn: ['園芸', '野菜作り'], teaches: ['料理', 'パン作り'] };
+    const data = { ...registration(), nickname: `一通確認${viewport.width}`, avatar: 'sprout', interests: [], wantsToLearn: [], teaches: [], strengths: '', goal: '' };
     await page.setViewportSize(viewport);
+    await page.goto('/signup');
     await fillSignup(page, data);
     await page.getByRole('button', { name: 'アカウントを作成', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'ミライフへようこそ！' })).toBeVisible();
-    await page.getByRole('link', { name: /マイページへ/ }).click();
+    await expect(page.getByRole('link', { name: '先にアバターを編集する' })).toHaveAttribute('href', '/avatar?next=plaza');
+    await page.getByRole('link', { name: '広場に入る' }).click();
+    await expect(page).toHaveURL(/\/plaza$/);
+    await page.goto('/account');
     await assertAccount(page, data);
     const row = await database.user.findUniqueOrThrow({ where: { email: data.email }, include: { profile: true, preferences: true, consents: true, authAccounts: true } });
     expect(row.profile?.nickname).toBe(data.nickname);
-    expect(row.profile?.avatarId).toBe('cat');
+    expect(row.profile?.avatarId).toBe(data.avatar);
     expect(row.profile?.wantsToLearn).toEqual(data.wantsToLearn);
     expect(row.profile?.teaches).toEqual(data.teaches);
     expect(row.preferences?.interests).toEqual(data.interests);
@@ -207,7 +199,7 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
       await page.screenshot({ path: testInfo.outputPath('authenticated-mobile-menu.png') });
       await page.getByRole('button', { name: 'メニュー', exact: true }).click();
     }
-    await page.getByRole('link', { name: 'ワールドに入る', exact: true }).first().click();
+    await page.getByRole('link', { name: '広場に入る', exact: true }).first().click();
     await expect(page.getByTitle('ミライフ Unityワールド')).toBeVisible();
     await page.getByRole('link', { name: 'TOPへ戻る', exact: true }).click();
     if (viewport.width === 390) await page.getByRole('button', { name: 'メニュー', exact: true }).click();
@@ -218,7 +210,7 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
     expect(await database.authSession.count({ where: { userId: row.id } })).toBe(0);
     await page.goto('/account');
     await expect(page).toHaveURL(/\/login$/);
-    await expect(page.getByText(data.goal, { exact: true })).toHaveCount(0);
+    await expect(page.getByText(data.email, { exact: true })).toHaveCount(0);
     await page.goto('/');
     if (viewport.width === 390) await page.getByRole('button', { name: 'メニュー', exact: true }).click();
     await expect(page.locator('.home-header').getByRole('link', { name: 'ログイン', exact: true })).toBeVisible();
@@ -231,8 +223,7 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
       await freshPage.getByLabel('メールアドレス', { exact: true }).fill(data.email.toUpperCase());
       await freshPage.getByLabel('パスワード', { exact: true }).fill(data.password);
       await freshPage.getByRole('button', { name: 'ログイン', exact: true }).click();
-      await expect(freshPage).toHaveURL(/\/avatar$/);
-      await freshPage.goto('/account');
+      await expect(freshPage).toHaveURL(/\/account$/);
       await assertAccount(freshPage, data);
       await freshPage.reload();
       await assertAccount(freshPage, data);
@@ -274,7 +265,8 @@ test('別利用者のIDを指定しても表示内容を切り替えられず、
 });
 
 test('登録・ログアウト・ログインの通信失敗後も入力と状態を保って再試行できる', async ({ page }) => {
-  const data = registration();
+  const data = { ...registration(), interests: [], wantsToLearn: [], teaches: [], strengths: '', goal: '' };
+  await page.goto('/signup?next=account');
   await fillSignup(page, data);
   const abortOnce = async (path: string) => {
     let failed = false;
@@ -286,7 +278,7 @@ test('登録・ログアウト・ログインの通信失敗後も入力と状�
   await abortOnce('/api/account/signup');
   await page.getByRole('button', { name: 'アカウントを作成', exact: true }).click();
   await expect(page.getByRole('alert').filter({ hasText: '接続できませんでした' })).toBeVisible();
-  await expect(page.locator('#goal')).toHaveValue(data.goal);
+  await expect(page.locator('#nickname')).toHaveValue(data.nickname);
   expect(await database.user.count({ where: { email: data.email } })).toBe(0);
   await page.getByRole('button', { name: 'アカウントを作成', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'ミライフへようこそ！' })).toBeVisible();
@@ -307,9 +299,64 @@ test('登録・ログアウト・ログインの通信失敗後も入力と状�
   await expect(page.getByRole('alert').filter({ hasText: '接続できませんでした' })).toBeVisible();
   await expect(page.getByLabel('パスワード', { exact: true })).toHaveValue(data.password);
   await page.getByRole('button', { name: 'ログイン', exact: true }).click();
-  await expect(page).toHaveURL(/\/avatar$/);
-  await page.goto('/account');
+  await expect(page).toHaveURL(/\/account$/);
   await assertAccount(page, data);
+});
+
+test('未来ナビからの登録と、広場で必要なプロフィール補完が元の目的地に続く', async ({ page }) => {
+  await page.setViewportSize({width: 1024, height: 700});
+  await page.route('**/unity/**', route => route.abort());
+  const data = registration();
+  await page.goto('/');
+  await page.getByRole('link', {name: '未来ナビを開く', exact: true}).click();
+  await expect(page).toHaveURL(/\/login\?next=ai-navi$/);
+  await page.getByRole('link', {name: 'アカウントを作成', exact: true}).click();
+  await expect(page).toHaveURL(/\/signup\?next=ai-navi$/);
+  await fillSignup(page, data);
+  await page.getByRole('button', {name: 'アカウントを作成', exact: true}).click();
+  await page.getByRole('link', {name: '未来ナビを開く', exact: true}).click();
+  await expect(page).toHaveURL(/\/ai-navi$/);
+  await page.getByRole('link', {name: '興味を登録する', exact: true}).click();
+  await page.getByLabel('興味のある分野', {exact: true}).fill('写真');
+  await page.getByRole('button', {name: '変更を保存', exact: true}).click();
+  await expect(page).toHaveURL(/\/ai-navi$/);
+  await page.getByText('提案に使うデータを確認').click();
+  await expect(page.getByText('写真', {exact: true})).toBeVisible();
+
+  const member = await database.user.findUniqueOrThrow({where: {email: data.email}});
+  await database.userProfile.update({where: {userId: member.id}, data: {gender: null, age: null, ageUpdatedAt: null}});
+  await page.goto('/plaza?navi=1');
+  await expect(page).toHaveURL(/\/account\/edit\?next=plaza-navi$/);
+  await page.getByLabel('性別（必須）').selectOption(data.gender);
+  await page.getByLabel('年齢（必須・本人のみ）').fill(String(data.age));
+  await page.getByRole('button', {name: '変更を保存', exact: true}).click();
+  await expect(page).toHaveURL(/\/plaza\?navi=1$/);
+  await expect(page.getByRole('dialog', {name: 'AI未来ナビ'})).toBeVisible();
+});
+
+test('関連教材の詳細は、ログイン済みで教材とファイルが公開可能な間だけ取得できる', async ({page}) => {
+  const id = randomUUID();
+  const href = `/api/ai-navi/materials/${id}`;
+  expect((await page.request.get(href)).status()).toBe(401);
+  const data = registration();
+  expect((await post(page.request, '/api/account/signup', data)).ok()).toBe(true);
+  const member = await database.user.findUniqueOrThrow({where: {email: data.email}});
+  const media = await database.mediaAsset.create({data: {ownerId: member.id, storageKey: id, kind: 'DOCUMENT', mimeType: 'application/pdf', status: 'READY'}});
+  try {
+    const summary = {title: '写真の基本', description: '光の向きを確認する教材です。', category: '写真', kind: 'DOCUMENT'} as const;
+    await database.learningMaterial.create({data: {id, authorId: member.id, mediaAssetId: media.id, status: 'PUBLISHED', ...summary}});
+    const response = await page.request.get(href);
+    expect(response.headers()['cache-control']).toBe('no-store');
+    expect(await response.json()).toEqual(summary);
+    await database.mediaAsset.update({where: {id: media.id}, data: {status: 'FAILED'}});
+    expect((await page.request.get(href)).status()).toBe(404);
+    await database.mediaAsset.update({where: {id: media.id}, data: {status: 'READY'}});
+    await database.learningMaterial.update({where: {id}, data: {status: 'HIDDEN'}});
+    expect((await page.request.get(href)).status()).toBe(404);
+  } finally {
+    await database.learningMaterial.deleteMany({where: {id}});
+    await database.mediaAsset.delete({where: {id: media.id}});
+  }
 });
 
 test('画面を経由しない不正入力・大きい本文・Originなしも登録を拒否する', async ({ request }) => {

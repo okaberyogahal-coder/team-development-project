@@ -7,9 +7,11 @@ import {notifyAuthChanged} from '../../shared/auth/events';
 import {ageBadge} from '../../shared/profile-demographics';
 
 type Draft=ProfileFields;
-type Editor={draft:Draft;profileVersion:number;preferencesVersion:number;ownerId:string};
+type Editor={draft:Draft;profileVersion:number;preferencesVersion:number;ownerId:string;profileComplete:boolean};
 const tagFields=[['interests','興味のある分野'],['wantsToLearn','学びたいこと'],['teaches','教えられること']] as const;
-export function ProfileEditForm(){
+export function ProfileEditForm({loginHref,savedHref,cancelHref,editingInterests,cancelRequiresProfile}:{
+ loginHref:string;savedHref:string;cancelHref:string;editingInterests:boolean;cancelRequiresProfile:boolean;
+}){
  const router=useRouter();
  const [editor,setEditor]=useState<Editor|null>(null);
  const [loading,setLoading]=useState(true);
@@ -24,19 +26,20 @@ export function ProfileEditForm(){
   async function load(){
    try{
     const response=await fetch('/api/account/profile',{cache:'no-store',signal:controller.signal});
-    if(response.status===401){router.replace('/login');return;}
+    if(controller.signal.aborted)return;
+    if(response.status===401){router.replace(loginHref);return;}
     if(!response.ok)throw new Error('プロフィールを読み込めませんでした。');
     const body=await response.json() as AccountProfile&{ownerId:string};
     const data=profileEditInput(Object.fromEntries(Object.entries(body).filter(([key])=>key!=='ownerId')),true);
     if(typeof body.ownerId!=='string'||!body.ownerId)throw new Error('プロフィールを確認できませんでした。');
     if(controller.signal.aborted)return;
-    setEditor({ownerId:body.ownerId,profileVersion:data.profileVersion,preferencesVersion:data.preferencesVersion,draft:{gender:data.gender,age:data.age,nickname:data.nickname,interests:data.interests.length?data.interests:[''],wantsToLearn:data.wantsToLearn.length?data.wantsToLearn:[''],teaches:data.teaches.length?data.teaches:[''],strengths:data.strengths,goal:data.goal}});
+    setEditor({ownerId:body.ownerId,profileVersion:data.profileVersion,preferencesVersion:data.preferencesVersion,profileComplete:Boolean(data.gender && ageBadge(data.age)),draft:{gender:data.gender,age:data.age,nickname:data.nickname,interests:data.interests.length?data.interests:[''],wantsToLearn:data.wantsToLearn.length?data.wantsToLearn:[''],teaches:data.teaches.length?data.teaches:[''],strengths:data.strengths,goal:data.goal}});
     setError('');
    }catch{if(!controller.signal.aborted)setError('プロフィールを読み込めませんでした。もう一度お試しください。');}
    finally{if(!controller.signal.aborted)setLoading(false);}
   }
   void load();return()=>controller.abort();
- },[attempt,router]);
+ },[attempt,loginHref,router]);
  function change<K extends keyof Draft>(key:K,value:Draft[K]){setEditor(current=>current?{...current,draft:{...current.draft,[key]:value}}:null);}
  async function save(event:React.FormEvent<HTMLFormElement>){
   event.preventDefault();if(!editor||pending.current)return;
@@ -53,12 +56,14 @@ export function ProfileEditForm(){
     setConflict(response.status===409);setNeedsLogin(response.status===401);
     setError(data.message||'保存できませんでした。入力内容は残しています。');return;
    }
-   notifyAuthChanged();router.replace('/account?updated=1');router.refresh();
+   notifyAuthChanged();router.replace(savedHref);router.refresh();
   }catch{setError('通信できませんでした。入力内容は残しています。もう一度お試しください。');}
   finally{pending.current=false;setBusy(false);}
  }
  return <section className="auth-form-screen account-screen profile-edit-screen">
   <div className="auth-form-title"><p className="auth-title-kicker">あなたの「好き」を、今のあなたに。</p><h1 className="form-heading">プロフィールを編集</h1><p className="auth-form-description">表示名・学びたいこと・教えられることはワールドにも反映されます。</p></div>
+  {editingInterests&&<p>未来ナビで使いたいテーマを「興味のある分野」に入力してください。</p>}
+  {editor&&!editor.profileComplete&&<p>先へ進むには性別と年齢を登録してください。</p>}
   {loading&&<p role="status">プロフィールを読み込んでいます…</p>}
   {error&&<p role="alert" className="form-alert">{error}</p>}
   {!loading&&!editor&&<button type="button" className="secondary-button" onClick={()=>{setLoading(true);setAttempt(x=>x+1);}}>読み込みをやり直す</button>}
@@ -83,8 +88,8 @@ export function ProfileEditForm(){
    </fieldset>
    <p className="auth-demo-note">衣装はアバター設定画面から変更できます。</p>
    {conflict&&<p><button type="button" className="auth-back-button" onClick={()=>window.location.reload()}>入力内容を破棄して最新情報を読み込む</button></p>}
-   {needsLogin&&<p><Link href="/login" target="_blank" rel="noopener noreferrer">別タブでログインする</Link>と、入力内容を残して再試行できます。</p>}
-   <div className="account-actions"><button type="submit" className="primary-button" disabled={busy||conflict}>{busy?'保存中…':'変更を保存'}</button><Link className="secondary-button" href="/account">キャンセル</Link></div>
+   {needsLogin&&<p><Link href={loginHref} target="_blank" rel="noopener noreferrer">別タブでログインする</Link>と、入力内容を残して再試行できます。</p>}
+   <div className="account-actions"><button type="submit" className="primary-button" disabled={busy||conflict}>{busy?'保存中…':'変更を保存'}</button><Link className="secondary-button" href={cancelRequiresProfile && !editor.profileComplete ? '/account' : cancelHref}>キャンセル</Link></div>
   </form>}
  </section>;
 }

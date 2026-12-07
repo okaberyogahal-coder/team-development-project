@@ -7,6 +7,7 @@ import { readNaviModelConfig } from '../../server/ai-navi/model-config';
 import { getCurrentUser } from '../../server/auth/server';
 import {LocalDemoWorkspace} from './LocalDemoWorkspace';
 import {NaviContent} from './NaviContent';
+import {accountFlowHref} from '../../shared/account-navigation';
 import './demo.css';
 
 export const dynamic='force-dynamic';
@@ -19,7 +20,7 @@ export default async function AiNaviPage() {
     const provider = readNaviModelConfig('demo').provider ?? 'openai';
     return <LocalDemoWorkspace provider={provider} />;
   }
-  if (!await getCurrentUser()) redirect('/login?next=ai-navi');
+  if (!await getCurrentUser()) redirect(accountFlowHref('/login', 'ai-navi'));
   return <main className="navi-page">
     <div>
       <Link href="/plaza">← 広場へ</Link>

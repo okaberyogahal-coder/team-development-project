@@ -5,7 +5,7 @@ import { PasswordField } from "./PasswordField";
 import { useRouter } from "next/navigation";
 import { notifyAuthChanged } from "../../shared/auth/events";
 
-export function LoginForm({destination = "/avatar"}: {destination?: string}) {
+export function LoginForm({destination, signupHref}: {destination: string; signupHref: string}) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
@@ -44,7 +44,7 @@ export function LoginForm({destination = "/avatar"}: {destination?: string}) {
       </form>
       <div className="auth-login-bottom">
         <div className="auth-or-divider"><span>はじめての方はこちら</span></div>
-        <a className="secondary-button" href="/signup">アカウントを作成 <span aria-hidden="true">↗</span></a>
+        <a className="secondary-button" href={signupHref}>アカウントを作成 <span aria-hidden="true">↗</span></a>
         <p className="auth-demo-note">登録したメールアドレスとパスワードでログインできます。</p>
       </div>
     </div>

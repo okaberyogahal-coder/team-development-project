@@ -3,30 +3,40 @@ import {avatarUser,mockPreview} from '../support/avatar-v3';
 import {DEFAULT_AVATAR_CHOICE} from '../../shared/avatar-types';
 import {DEMO_PROFILE_KEY} from '../../shared/demo-profile';
 
-async function edit(page:import('@playwright/test').Page){
- await mockPreview(page);await page.goto('/avatar');
+async function edit(page:import('@playwright/test').Page, enteringPlaza = false){
+ await mockPreview(page);await page.goto(enteringPlaza ? '/avatar?next=plaza' : '/avatar');
  await expect(page.locator('.avatar-base-card').last()).toBeEnabled();
  await page.locator('.avatar-base-card').last().click();
  await page.getByRole('button',{name:'このアバターで編集へ →'}).click();
  await page.getByRole('button',{name:'シック',exact:true}).click();
- const button=page.getByRole('button',{name:'このアバターで街へ行く'});await expect(button).toBeEnabled();return button;
+ const button=page.getByRole('button',{name: enteringPlaza ? '保存して広場に入る' : '変更を保存'});await expect(button).toBeEnabled();return button;
 }
 
 test('main wardrobe saves to the account and restores in a browser with no local data',async({page,browser})=>{
  const owner=await avatarUser(page);const button=await edit(page);
  await page.route('**/unity/FutureCity/index.html',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>World host</title>'}));
- await button.click();await expect(page).toHaveURL(/\/plaza$/);
+ await button.click();await expect(page).toHaveURL(/\/account\?avatarUpdated=1$/);
  const saved=await (await page.request.get('/api/account/avatar')).json();
  expect(saved.ownerId).toBe(owner);expect(saved.version).toBe(1);expect(saved.appearance.choice.baseAvatarId).toBe('elderly-woman');
  const clean=await browser.newContext({storageState:{cookies:await page.context().cookies(),origins:[]}});
  try{
   const other=await clean.newPage();await mockPreview(other);await other.goto('/avatar');
-  await expect(other.getByRole('button',{name:'このアバターで街へ行く'})).toBeEnabled();
+  await expect(other.getByRole('button',{name:'変更を保存'})).toBeEnabled();
   const preview=other.frameLocator('iframe[title="3Dアバタープレビュー"]');
   await expect.poll(()=>preview.locator('body').evaluate(()=>(window as unknown as {received:{choice:unknown}}).received?.choice)).toEqual(saved.appearance.choice);
   await other.goto('/account');await expect(other.getByText('外見はアカウントに保存されています。')).toBeVisible();
-  await expect(other.getByRole('link',{name:'フレンドを探す'})).toHaveAttribute('href','/friends');
+  await expect(other.getByRole('link',{name:'フレンド',exact:true})).toHaveAttribute('href','/friends');
  }finally{await clean.close();}
+});
+
+test('the optional signup wardrobe saves and continues into the plaza', async ({page}) => {
+ const owner = await avatarUser(page);
+ const save = await edit(page, true);
+ await page.route('**/unity/FutureCity/index.html', route => route.fulfill({contentType:'text/html',body:'<!doctype html><title>World host</title>'}));
+ await save.click();
+ await expect(page).toHaveURL(/\/plaza$/);
+ const saved = await (await page.request.get('/api/account/avatar')).json();
+ expect(saved).toMatchObject({ownerId: owner, version: 1, appearance: {choice: {baseAvatarId: 'elderly-woman'}}});
 });
 
 test('a failed DB save keeps the current editor and its draft',async({page})=>{

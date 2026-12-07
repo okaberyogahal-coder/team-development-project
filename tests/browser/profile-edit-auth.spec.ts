@@ -55,7 +55,7 @@ test('mobile layout and a failed save keep inputs for retry',async({page})=>{
  await page.getByLabel('目標（本人のみ）').fill('失敗しても残す');
  await page.route('**/api/account/profile',async route=>{if(route.request().method()==='PATCH')await route.abort();else await route.continue();});
  await page.getByRole('button',{name:'変更を保存',exact:true}).click();await expect(page.locator('p[role=alert]')).toContainText('入力内容は残しています');await expect(page.getByLabel('目標（本人のみ）')).toHaveValue('失敗しても残す');
- await page.screenshot({path:'/private/tmp/melife-profile-edit-mobile.png',fullPage:true});
+ await page.screenshot({path:test.info().outputPath('profile-edit-mobile.png'),fullPage:true});
  await page.unroute('**/api/account/profile');await page.getByRole('button',{name:'変更を保存',exact:true}).click();await expect(page).toHaveURL(/\/account\?updated=1$/);
 });
 test('a changed login user cannot receive the previous user draft',async({page})=>{
@@ -83,7 +83,7 @@ test('saved profile changes reach an already running Unity world',async({page,co
   await expect(world.locator('body')).toHaveAttribute('data-session-state','authenticated',{timeout:150000});
   await expect(world.locator('#session-status')).toContainText('写真のひと');
   await open(page);await page.getByLabel('ニックネーム（必須）').fill('ワールドへ反映');await page.getByLabel('教えられること',{exact:true}).fill('写真撮影');
-  await page.screenshot({path:'/private/tmp/melife-profile-edit-desktop.png',fullPage:true});
+  await page.screenshot({path:test.info().outputPath('profile-edit-desktop.png'),fullPage:true});
   await page.getByRole('button',{name:'変更を保存',exact:true}).click();await expect(page).toHaveURL(/\/account\?updated=1$/);
   await expect(world.locator('#session-status')).toContainText('ワールドへ反映');
   const applied=await world.locator('body').evaluate(()=>(window as Window&{melifeAppliedSession?:{nickname:string;teaches:string[]}}).melifeAppliedSession);
@@ -115,12 +115,13 @@ test('existing users must complete demographics before world entry',async({page}
  await db.userProfile.update({where:{userId:user.id},data:{gender:null,age:null}});
  const session=await (await page.request.get('/api/unity/session')).json();
  expect(session).toEqual({authenticated:false,profile:null,requiresProfileCompletion:true});
- await page.goto('/plaza');await expect(page).toHaveURL(/\/account\/edit$/);
+ await page.goto('/plaza');await expect(page).toHaveURL(/\/account\/edit\?next=plaza$/);
  await expect(page.getByLabel('性別（必須）')).toHaveValue('');
  await expect(page.getByLabel('年齢（必須・本人のみ）')).toHaveValue('');
  await page.getByLabel('性別（必須）').selectOption('male');
  await page.getByLabel('年齢（必須・本人のみ）').fill('18');
  await page.getByRole('button',{name:'変更を保存',exact:true}).click();
- await expect(page).toHaveURL(/\/account\?updated=1$/);
+ await expect(page).toHaveURL(/\/plaza$/);
+ await page.goto('/account');
  await expect(page.locator('.account-profile')).toContainText('ユース');
 });

@@ -31,8 +31,7 @@ async function login(page: Page, data: ReturnType<typeof registration>) {
   await page.getByLabel('メールアドレス', { exact: true }).fill(data.email);
   await page.getByLabel('パスワード', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'ログイン', exact: true }).click();
-  await expect(page).toHaveURL(/\/avatar$/);
-  await page.goto('/account');
+  await expect(page).toHaveURL(/\/account$/);
 }
 
 async function openProfile(page: Page, world: World) {
@@ -132,7 +131,7 @@ test('ワールドを単独で開いても本人の登録情報で参加し、�
   const response = await page.request.post('/api/account/signup', { data, headers: { Origin: origin } });
   expect(response.ok(), await response.text()).toBe(true);
   await page.goto('/account');
-  await page.getByRole('link', { name: 'ワールドに入る', exact: true }).click();
+  await page.getByRole('link', { name: '広場に入る', exact: true }).click();
   await expect(page).toHaveURL(/\/plaza$/);
   // The same generated player also works outside its iframe.
   await page.goto('/unity/FutureCity/index.html');

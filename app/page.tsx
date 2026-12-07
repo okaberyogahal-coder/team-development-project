@@ -6,19 +6,21 @@ import { Footer } from "./components/Footer";
 import { Header } from "./components/Header";
 import { HeroSection } from "./components/HeroSection";
 import { ScrollReveal } from "./components/ScrollReveal";
+import { getCurrentUser } from "../server/auth/server";
 
 import "./home.css";
 
-export default function Home() {
+export default async function Home() {
+  const authenticated = Boolean(await getCurrentUser());
   return (
     <main className="home-page">
-      <Header />
-      <HeroSection />
+      <Header authenticated={authenticated} />
+      <HeroSection authenticated={authenticated} />
       <FeatureGrid />
       <FlowSection />
       <CommunitySection />
       <AiNaviSection />
-      <Footer />
+      <Footer authenticated={authenticated} />
       <ScrollReveal />
     </main>
   );

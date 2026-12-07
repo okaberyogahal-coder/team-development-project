@@ -44,7 +44,7 @@ for(const {width,height} of [{width:1440,height:900},{width:1366,height:768},{wi
  const right=(await page.getByRole('region',{name:'あなたのプロフィール',exact:true}).boundingBox())!;
  expect(left.width/(left.width+right.width)).toBeCloseTo(.3,2);expect(right.x).toBeGreaterThan(left.x+left.width);
  for(const value of ['写真','料理、栄養','園芸','英会話','カメラ',profile.strengths,profile.goal])await expect(page.locator('.account-profile')).toContainText(value);
- for(const [name,href] of [['アバターを変更','/avatar'],['プロフィールを編集','/account/edit'],['ワールドに入る','/plaza'],['トップページへ','/']])await expect(page.getByRole('link',{name:new RegExp(name)})).toHaveAttribute('href',href);
+ for(const [name,href] of [['アバターを変更','/avatar'],['プロフィールを編集','/account/edit'],['広場に入る','/plaza'],['トップページへ','/']])await expect(page.getByRole('link',{name:new RegExp(name)})).toHaveAttribute('href',href);
  await expect(page.getByRole('button',{name:'ログアウト',exact:true})).toBeVisible();
  await expect(page.locator('.account-avatar-stage')).toHaveAttribute('aria-busy','false');
  const received=await page.frameLocator('iframe[title="現在の3Dアバター"]').locator('body').evaluate(()=> (window as unknown as {receivedProfile:unknown}).receivedProfile);
