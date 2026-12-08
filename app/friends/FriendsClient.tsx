@@ -42,18 +42,39 @@ export function FriendsClient({
     if (focusIncoming) incomingHeading.current?.focus();
   }, [focusIncoming]);
 
-  async function loadData(query = "") {
+  async function fetchFriendData(query: string) {
+    const suffix = query ? `?nickname=${encodeURIComponent(query)}` : "";
+    const response = await fetch(`${apiPath}${suffix}`, { cache: "no-store" });
+    const result = await response.json().catch(() => null) as (FriendData & { message?: string }) | null;
+    if (!response.ok || !result) {
+      return { ok: false as const, status: response.status, message: result?.message || "フレンド情報を読み込めませんでした。" };
+    }
+    return { ok: true as const, data: result };
+  }
+
+  async function loadData(query = "", options?: { fallbackWithoutSearch?: boolean }) {
     setLoading(true);
     setError("");
     try {
-      const suffix = query ? `?nickname=${encodeURIComponent(query)}` : "";
-      const response = await fetch(`${apiPath}${suffix}`, { cache: "no-store" });
-      const result = await response.json() as FriendData & { message?: string };
-      if (!response.ok) throw new Error(result.message || "フレンド情報を読み込めませんでした。");
-      setData(result);
-      setSearchNickname(query);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "フレンド情報を読み込めませんでした。");
+      let attempt = await fetchFriendData(query);
+      let appliedQuery = query;
+      if (!attempt.ok && query && options?.fallbackWithoutSearch) {
+        const fallback = await fetchFriendData("");
+        if (fallback.ok) {
+          attempt = fallback;
+          appliedQuery = "";
+        }
+      }
+      if (!attempt.ok) {
+        setNotice("");
+        setError(attempt.message);
+        return;
+      }
+      setData(attempt.data);
+      setSearchNickname(appliedQuery);
+    } catch {
+      setNotice("");
+      setError("フレンド情報を読み込めませんでした。");
     } finally {
       setLoading(false);
     }
@@ -83,11 +104,12 @@ export function FriendsClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      const result = await response.json() as { message?: string };
+      const result = await response.json().catch(() => ({})) as { message?: string };
       if (!response.ok) throw new Error(result.message || "処理できませんでした。");
       setNotice(result.message || "更新しました。");
-      await loadData(searchNickname);
+      await loadData(searchNickname, { fallbackWithoutSearch: true });
     } catch (caught) {
+      setNotice("");
       setError(caught instanceof Error ? caught.message : "処理できませんでした。");
     } finally {
       setMutating(false);

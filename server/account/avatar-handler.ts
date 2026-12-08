@@ -2,6 +2,7 @@ import {avatarSaveInput} from '../../shared/account-avatar-save';
 import type {AvatarAppearance} from '../../shared/demo-profile';
 import {authJson, checkOrigin, readAuthJson} from '../auth/http';
 import {ProfileAccessError, ProfileConflictError} from './profile-handler';
+import {ProfileDemographicsRequiredError} from './avatar-store';
 
 type Dependencies = {
   getUser: () => Promise<{id: string} | null>;
@@ -36,6 +37,9 @@ export function createAvatarHandlers(deps: Dependencies) {
         return authJson(await deps.save(user.id, input.appearance, input.version));
       } catch (error) {
         if (error instanceof ProfileAccessError) return authJson({message: 'ログイン状態を確認してください。'}, 401);
+        if (error instanceof ProfileDemographicsRequiredError) {
+          return authJson({message: 'プロフィール編集画面で年齢（18歳以上）を確認・更新してから、アバターを保存してください。'}, 400);
+        }
         if (error instanceof ProfileConflictError) return authJson({message: '別の画面で外見が保存されています。この画面の編集内容は残っています。最新の外見を別タブで確認してください。'}, 409);
         return authJson({message: '保存できませんでした。編集内容は残っています。もう一度お試しください。'}, 503);
       }

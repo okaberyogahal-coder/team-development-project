@@ -17,7 +17,7 @@ async function isGeminiKeyError(response: Response): Promise<boolean> {
 
   let data: {error?: {details?: unknown; message?: unknown}} | null;
   try {
-    data = await response.json();
+    data = await (typeof response.clone === 'function' ? response.clone() : response).json();
   } catch (error) {
     if (error instanceof SyntaxError) return false;
     throw error;

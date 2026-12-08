@@ -62,7 +62,6 @@ async function resolveFutureCityShell(expectedWasmSize) {
   const candidates = [
     process.env.RAILWAY_UNITY_SHELL_DIR,
     join(root, 'public', 'unity', 'FutureCity'),
-    join(root, '.worktrees', 'railway-web-combat-pause', 'public', 'unity', 'FutureCity'),
   ].filter(Boolean);
 
   for (const dir of candidates) {
@@ -125,7 +124,7 @@ async function main() {
     }
 
     if (dryRun) {
-      console.log(`deploy-railway: dry-run staging succeeded at ${stageDir}`);
+      console.log(`deploy-railway: dry-run staging succeeded (verified and will clean up ${stageDir})`);
       return;
     }
 

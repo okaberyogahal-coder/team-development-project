@@ -4,21 +4,14 @@ import { getDatabase } from '../../../../../server/db/client';
 import { readInstructorJSON } from '../../../../../server/ai-instructor/http';
 import { generateTutorReply } from '../../../../../server/ai-instructor/model';
 import { gradePilotQuestion, readPilotModelConfig, readPublishedPilot, savePilotProgress } from '../../../../../server/ai-instructor/pilot';
-import { InstructorError, InstructorStore } from '../../../../../server/ai-instructor/store';
+import { getMaterialInstructorStore } from '../../../../../server/ai-instructor/pilot-store';
+import { InstructorError } from '../../../../../server/ai-instructor/store';
 import { exactKeys, LocalHttpError } from '../../../../../server/local-demo/http';
 import { materialIdPattern } from '../../../../../shared/materials';
 
 export const runtime = 'nodejs';
 
-const state = globalThis as typeof globalThis & {
-  materialInstructor?: {store: InstructorStore; timer: ReturnType<typeof setInterval>};
-};
-if (!(state.materialInstructor?.store instanceof InstructorStore)) {
-  if (state.materialInstructor) clearInterval(state.materialInstructor.timer);
-  const store = new InstructorStore();
-  state.materialInstructor = {store, timer: setInterval(() => store.sweep(Date.now()), 60000).unref()};
-}
-const {store} = state.materialInstructor;
+const store = getMaterialInstructorStore();
 const failures: Record<string, [number, string]> = {
   UNSELECTED: [401, 'ログインして学習を続けてください。'],
   FORBIDDEN: [403, 'この場所からは操作できません。'],
@@ -93,25 +86,39 @@ export async function POST(request: Request, {params}: {params: Promise<{id: str
       : form.mode === 'example' ? `「${section.title}」の身近な具体例を教えてください。`
         : `「${section.title}」について：${form.question.trim()}`;
     const now = Date.now();
+    const sequence = Number(form.sequence);
+    const ownerKey = session.userId;
+    if (form.conversationId === null) {
+      if (sequence !== 0) return failure('STALE');
+    } else {
+      const existing = store.get(ownerKey, form.conversationId, now);
+      if (existing.materialId !== lesson.id || existing.materialVersion !== lesson.version || existing.sequence !== sequence) {
+        return failure('STALE');
+      }
+    }
+    if (!await allowAuthAttempt(db, 'material-tutor-question', session.userId, 3)) return failure('RATE_LIMIT');
+    const [before, beforeLesson] = await Promise.all([
+      readAccountIdentity(request.headers, getDatabase),
+      readPublishedPilot(db, lesson.id),
+    ]);
+    if (before?.sessionId !== session.sessionId || before.userId !== session.userId) return failure('UNSELECTED');
+    if (beforeLesson?.version !== lesson.version) return failure('STALE');
+
     const conversation = form.conversationId
-      ? store.get(session.sessionId, form.conversationId, now)
-      : store.start(session.sessionId, lesson, now);
+      ? store.get(ownerKey, form.conversationId, Date.now())
+      : store.start(ownerKey, lesson, Date.now());
     if (conversation.materialId !== lesson.id || conversation.materialVersion !== lesson.version) return failure('STALE');
-    const lease = store.beginQuestion(session.sessionId, conversation.conversationId, Number(form.sequence), now);
+    const lease = store.beginQuestion(ownerKey, conversation.conversationId, sequence, Date.now());
     try {
-      if (!await allowAuthAttempt(db, 'material-tutor-question', session.userId, 3)) return failure('RATE_LIMIT');
-      const [before, beforeLesson] = await Promise.all([
-        readAccountIdentity(request.headers, getDatabase),
-        readPublishedPilot(db, lesson.id),
-      ]);
-      if (before?.sessionId !== session.sessionId || before.userId !== session.userId) return failure('UNSELECTED');
-      if (beforeLesson?.version !== lesson.version) return failure('STALE');
       const reply = await generateTutorReply({lesson: lease.lesson, messages: lease.messages, question}, config);
       const [current, reloaded] = await Promise.all([
         readAccountIdentity(request.headers, getDatabase),
         readPublishedPilot(db, lesson.id),
       ]);
-      if (current?.sessionId !== session.sessionId || current.userId !== session.userId) return failure('UNSELECTED');
+      if (current?.sessionId !== session.sessionId || current.userId !== session.userId) {
+        store.clearConversations(ownerKey);
+        return failure('UNSELECTED');
+      }
       if (reloaded?.version !== lesson.version) return failure('STALE');
       return authJson({conversation: store.finishQuestion(lease, question, reply, Date.now())});
     } finally {

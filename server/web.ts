@@ -42,7 +42,10 @@ async function start() {
     });
   });
   server.on('upgrade', (request, socket, head) => {
+    const onUpgradeError = () => socket.destroy();
+    socket.on('error', onUpgradeError);
     if (request.url === plazaWorldPath) {
+      socket.off('error', onUpgradeError);
       void worldSocket.upgrade(request, socket, head).catch(() => socket.destroy());
     } else if (!nextEvents.emit('upgrade', request, socket, head)) {
       socket.destroy();

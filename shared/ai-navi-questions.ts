@@ -14,11 +14,11 @@ export function isNaviQuestion(value: unknown): value is NaviQuestion {
 
 export function hasNaviEvidence(question: NaviQuestion, data: {
   history: readonly unknown[];
-  interests: readonly unknown[];
+  interests?: readonly unknown[];
   popularity: {items: readonly {popular: boolean}[]};
 }) {
   const history = data.history.length > 0;
-  const interest = data.interests.length > 0;
+  const interest = (data.interests?.length ?? 0) > 0;
   const popularity = data.popularity.items.some(item => item.popular);
   return {discover: history || interest || popularity, history, interest, popularity}[question];
 }

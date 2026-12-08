@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import type {LocalDemoState} from '../../shared/local-demo';
 import type { DiscoveryHistory, Material, NaviModelProvider, PopularitySummary, Suggestion } from '../../server/ai-navi/types';
@@ -44,7 +45,7 @@ export function DemoClient({provider,profile,materials,popularity,revision,block
     return material&&stats?`${material.title}：${Math.round((stats.ratio??0)*100)}%（${stats.users} / ${popularity.activeUsers}人）`:null;
   }
   return <main className="navi-demo">
-    <header className="navi-demo-header"><a href="/" className="navi-demo-brand">ME LIFE<span>みらいふ</span></a><a href="/">ホームへ戻る ↗</a></header>
+    <header className="navi-demo-header"><Link href="/" className="navi-demo-brand">ME LIFE<span>みらいふ</span></Link><Link href="/">ホームへ戻る ↗</Link></header>
     <section className="navi-demo-intro">
       <span className="navi-demo-kicker">AI 未来ナビ · 開発体験版</span>
       <h1>履歴から見つかる、<br/>新しい楽しみ。</h1>

@@ -28,6 +28,17 @@
       var canvas = document.getElementById('unity-canvas');
       var isStarting = false;
 
+      function setStatus(title, detail) {
+        textEl.textContent = '';
+        var heading = document.createElement('strong');
+        heading.textContent = title;
+        textEl.appendChild(heading);
+        if (detail) {
+          textEl.appendChild(document.createElement('br'));
+          textEl.appendChild(document.createTextNode(detail));
+        }
+      }
+
       function tryLoad() {
         if (isStarting) return;
         fetch(loaderUrl, { method: 'HEAD' })
@@ -39,7 +50,7 @@
               script.src = loaderUrl;
               script.onload = function() {
                 if (typeof createUnityInstance !== 'function') {
-                  textEl.innerHTML = '<strong>起動エラー</strong><br>Unityローダーが見つかりませんでした。再読み込みしてください。';
+                  setStatus('起動エラー', 'Unityローダーが見つかりませんでした。再読み込みしてください。');
                   return;
                 }
                 document.body.dataset.unityState = 'loading';
@@ -60,26 +71,22 @@
                   document.getElementById('loading').hidden = true;
                 }).catch(function(error) {
                   document.body.dataset.unityState = 'error';
-                  textEl.innerHTML = '<strong>3Dの起動に失敗しました。</strong><br>' + (error && error.message ? error.message : '再読み込みしてください。');
+                  setStatus('3Dの起動に失敗しました。', '再読み込みしてください。');
                   console.error(error);
                 });
               };
               script.onerror = function() {
                 isStarting = false;
-                textEl.innerHTML = '<strong>スクリプト読み込みエラー</strong><br>ローダーの読み込みに失敗しました。';
+                setStatus('スクリプト読み込みエラー', 'ローダーの読み込みに失敗しました。');
               };
               document.body.appendChild(script);
             } else {
-              textEl.innerHTML = '<strong>3Dプレビューを準備中…</strong><br><br>' +
-                'v3専用WebGLプレイヤーをビルドしています。<br>' +
-                '<small style="color:#64748b">Unityエディタのメニュー「<strong>Tools &gt; Miraifu &gt; ★ v3 WebGLプレイヤーのビルド</strong>」を実行してください。<br>' +
-                '（ビルドが完了すると自動的にこの画面でプレビューが起動します）</small>';
+              setStatus('3Dプレビューを準備中です。', 'しばらくしてから再読み込みしてください。');
               setTimeout(tryLoad, 3000);
             }
           })
           .catch(function() {
-            textEl.innerHTML = '<strong>3Dプレビュー待機中…</strong><br><br>' +
-              '<small style="color:#64748b">Unityエディタのメニュー「<strong>Tools &gt; Miraifu &gt; ★ v3 WebGLプレイヤーのビルド</strong>」を実行してください。</small>';
+            setStatus('3Dプレビューを読み込めませんでした。', '通信状況を確認して再読み込みしてください。');
             setTimeout(tryLoad, 3000);
           });
       }

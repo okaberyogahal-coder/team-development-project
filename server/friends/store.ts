@@ -31,6 +31,8 @@ function otherUser(connection: ConnectionRecord, userId: string): FriendProfile 
   return profile(connection.userAId === userId ? connection.userB : connection.userA);
 }
 
+const activeUser = { status: { not: "SUSPENDED" }, deletedAt: null } satisfies Prisma.UserWhereInput;
+
 const connectionUser = {
   id: true,
   name: true,
@@ -39,13 +41,24 @@ const connectionUser = {
 
 export function countIncomingFriendRequests(database: Database, userId: string) {
   return database.friendConnection.count({
-    where: { status: "PENDING", requestedById: { not: userId }, OR: [{ userAId: userId }, { userBId: userId }] },
+    where: {
+      status: "PENDING",
+      requestedById: { not: userId },
+      userA: activeUser,
+      userB: activeUser,
+      OR: [{ userAId: userId }, { userBId: userId }],
+    },
   });
 }
 
 export async function readFriendPage(database: Database, userId: string) {
   const connections = await database.friendConnection.findMany({
-    where: { status: { in: ["PENDING", "ACCEPTED"] }, OR: [{ userAId: userId }, { userBId: userId }] },
+    where: {
+      status: { in: ["PENDING", "ACCEPTED"] },
+      userA: activeUser,
+      userB: activeUser,
+      OR: [{ userAId: userId }, { userBId: userId }],
+    },
     select: {
       userAId: true,
       userBId: true,
@@ -146,7 +159,7 @@ export async function respondToFriendRequest(
 ) {
   const users = pair(userId, requesterId);
   const result = await database.friendConnection.updateMany({
-    where: { ...users, status: "PENDING", requestedById: requesterId },
+    where: { ...users, status: "PENDING", requestedById: requesterId, userA: activeUser, userB: activeUser },
     data: { status: response === "accept" ? "ACCEPTED" : "DECLINED" },
   });
   if (result.count !== 1) throw new FriendActionError("REQUEST_NOT_FOUND");

@@ -1,7 +1,12 @@
 import type { Prisma, PrismaClient } from '../../generated/prisma/client';
 import { naviQuestions, type NaviQuestion } from '../../shared/ai-navi-questions';
 import { selectCandidates } from './candidates';
-import { readCachedNaviPopularity, writeCachedNaviPopularity } from './popularity-cache';
+import {
+  invalidateNaviPopularityCache,
+  readCachedNaviPopularity,
+  readPopularityEpoch,
+  writeCachedNaviPopularity,
+} from './popularity-cache';
 import {publishedMaterial as published} from '../materials/store';
 import type { DiscoveryContext, LearningEvent, NaviData } from './types';
 
@@ -116,6 +121,7 @@ export async function readNaviData(
 ): Promise<NaviData> {
   const now = customNow ?? new Date();
   const cacheTtlMs = !customNow && options?.popularityCacheTtlMs ? options.popularityCacheTtlMs : 0;
+  const cacheEpoch = readPopularityEpoch();
   const reusablePopularity = cacheTtlMs > 0 ? readCachedNaviPopularity(db, now.getTime()) : null;
 
   return db.$transaction(async tx => {
@@ -154,7 +160,7 @@ export async function readNaviData(
     if (!popularity) {
       popularity = await readPopularity(tx, now);
       if (cacheTtlMs > 0) {
-        writeCachedNaviPopularity(db, popularity, now.getTime() + cacheTtlMs);
+        writeCachedNaviPopularity(db, popularity, now.getTime() + cacheTtlMs, cacheEpoch);
       }
     }
     const catalogOrder = [{createdAt: 'desc'}, {id: 'asc'}] satisfies Prisma.LearningMaterialOrderByWithRelationInput[];
@@ -170,19 +176,28 @@ export async function readNaviData(
     );
     const historyIds = [...history.map(item => item.materialId), ...historyMatches, ...recentIds];
     const interestIds = [...interestMatches, ...recentIds];
-    const candidateIds = {
-      discover: [...new Set([...historyIds, ...interestIds, ...popularIds])],
-      history: [...new Set(historyIds)],
-      interest: [...new Set(interestIds)],
-      popularity: popularIds,
-    };
+    const discoverIds = [...new Set([...historyIds, ...interestIds, ...popularIds])];
     const catalog = await tx.learningMaterial.findMany({
-      where: {...published, id: {in: candidateIds.discover}}, select: materialFields, orderBy: catalogOrder,
+      where: {...published, id: {in: discoverIds}}, select: materialFields, orderBy: catalogOrder,
     });
     const materials = catalog.map(({id, title, description, category, tags, version}) => ({
       id, title, description, version, topics: [category, ...tags], published: true,
     }));
-    return {history, interests, materials, popularity, candidateIds};
+    const publishedIds = new Set(materials.map(item => item.id));
+    const livePopularityItems = popularity.items.filter(item => publishedIds.has(item.materialId));
+    if (reusablePopularity && livePopularityItems.length !== popularity.items.length) {
+      invalidateNaviPopularityCache();
+    }
+    const filteredPopularity = livePopularityItems.length === popularity.items.length
+      ? popularity : {...popularity, items: livePopularityItems};
+    const filteredPopularIds = filteredPopularity.items.map(item => item.materialId);
+    const candidateIds = {
+      discover: discoverIds.filter(id => publishedIds.has(id)),
+      history: [...new Set(historyIds)],
+      interest: [...new Set(interestIds)],
+      popularity: filteredPopularIds,
+    };
+    return {history, interests, materials, popularity: filteredPopularity, candidateIds};
   }, {isolationLevel: 'RepeatableRead'});
 }
 

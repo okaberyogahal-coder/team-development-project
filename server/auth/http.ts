@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
+import { BlockList, isIP } from "node:net";
 import type { PrismaClient } from "../../generated/prisma/client";
-import { authOrigins } from "./config";
+import { authOrigins, readTrustedProxies } from "./config";
 
 export function authJson(data: unknown, status = 200, headers?: HeadersInit) {
   const responseHeaders = new Headers(headers);
@@ -27,6 +28,55 @@ export async function readAuthJson(request: Request): Promise<unknown> {
     chunks.push(value);
   }
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+}
+
+function normalizeIp(raw: string): string | null {
+  const trimmed = raw.trim().replace(/^\[|\]$/g, "");
+  if (!trimmed) return null;
+  const candidate = trimmed.startsWith("::ffff:") && isIP(trimmed.slice(7)) === 4 ? trimmed.slice(7) : trimmed;
+  return isIP(candidate) ? candidate : null;
+}
+
+let cachedProxyKey = "";
+let cachedProxyList = new BlockList();
+
+function trustedProxyList() {
+  const entries = readTrustedProxies();
+  const key = entries.join(",");
+  if (key === cachedProxyKey) return cachedProxyList;
+  const list = new BlockList();
+  for (const entry of entries) {
+    const [addr, prefixRaw] = entry.split("/");
+    const ip = normalizeIp(addr);
+    if (!ip) continue;
+    const type = isIP(ip) === 6 ? "ipv6" : "ipv4";
+    if (prefixRaw === undefined) {
+      list.addAddress(ip, type);
+    } else {
+      const prefix = Number(prefixRaw);
+      if (Number.isInteger(prefix) && prefix >= 0 && prefix <= (type === "ipv6" ? 128 : 32)) {
+        list.addSubnet(ip, prefix, type);
+      }
+    }
+  }
+  cachedProxyKey = key;
+  cachedProxyList = list;
+  return list;
+}
+
+export function clientIpFromHeaders(headers: Headers): string | null {
+  const forwarded = headers.get("x-forwarded-for");
+  if (forwarded) {
+    const ips = forwarded.split(",").map(normalizeIp).filter((ip): ip is string => ip !== null);
+    const proxies = trustedProxyList();
+    for (let i = ips.length - 1; i >= 0; i--) {
+      const ip = ips[i];
+      if (!proxies.check(ip, isIP(ip) === 6 ? "ipv6" : "ipv4")) return ip;
+    }
+    if (ips.length > 0) return ips[0];
+  }
+  const realIp = headers.get("x-real-ip");
+  return realIp ? normalizeIp(realIp) : null;
 }
 
 /** Atomic, shared across Node processes; keys do not store raw emails. */

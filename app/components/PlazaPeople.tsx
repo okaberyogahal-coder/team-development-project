@@ -96,7 +96,7 @@ export function PlazaPeople({ownerId, liveIds, selection}: {
   }, [selection, refresh]);
 
   function showPeople() {
-    dialog.current?.showModal();
+    if (!dialog.current?.open) dialog.current?.showModal();
     setDialogOpen(true);
     title.current?.focus();
     void refresh();
@@ -120,7 +120,7 @@ export function PlazaPeople({ownerId, liveIds, selection}: {
         body: JSON.stringify({targetId: person.id}),
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]),
       });
-      const result = await response.json() as {message?: string};
+      const result = await response.json().catch(() => ({})) as {message?: string};
       if (controller.signal.aborted) return;
       if (response.ok) {
         setRequestMessage({text: result.message || 'フレンド申請を送りました。', failed: false});
@@ -147,7 +147,17 @@ export function PlazaPeople({ownerId, liveIds, selection}: {
       <button ref={trigger} className="world-people-trigger" type="button" aria-haspopup="dialog" onClick={showPeople}>
         広場にいる人
       </button>
-      <dialog ref={dialog} className="world-people-dialog" aria-labelledby={titleId} onClose={() => { setDialogOpen(false); trigger.current?.focus(); }}>
+      <dialog
+        ref={dialog}
+        className="world-people-dialog"
+        aria-labelledby={titleId}
+        onClose={() => {
+          setDialogOpen(false);
+          setSelectedId(null);
+          setRequestMessage(null);
+          trigger.current?.focus();
+        }}
+      >
         <header>
           <h2 id={titleId} ref={title} tabIndex={-1}>{selectedId ? 'プロフィール' : '広場にいる人'}</h2>
           <button type="button" onClick={() => dialog.current?.close()}>閉じる</button>

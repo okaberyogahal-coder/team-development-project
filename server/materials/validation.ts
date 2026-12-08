@@ -44,7 +44,7 @@ export function parseMaterialChange(value: unknown): MaterialChange {
 }
 
 function validMp4(bytes: Buffer) {
-  if (bytes.length < 24 || bytes.toString('ascii', 4, 8) !== 'ftyp') return false;
+  if (bytes.length < 24 || bytes.toString('latin1', 4, 8) !== 'ftyp') return false;
   let metadata = false, media = false;
   for (let offset = 0; offset <= bytes.length - 8;) {
     let size = bytes.readUInt32BE(offset);
@@ -57,7 +57,7 @@ function validMp4(bytes: Buffer) {
       header = 16;
     } else if (size === 0) size = bytes.length - offset;
     if (size < header || offset + size > bytes.length) return false;
-    const type = bytes.toString('ascii', offset + 4, offset + 8);
+    const type = bytes.toString('latin1', offset + 4, offset + 8);
     if (type === 'moov') metadata = size > header;
     if (type === 'mdat') media = size > header;
     offset += size;
@@ -93,7 +93,7 @@ export async function readMaterialFile(request: Request, kind: MaterialKind) {
   } finally { reader.releaseLock(); }
   const bytes = Buffer.concat(chunks, length);
   const valid = kind === 'VIDEO' ? validMp4(bytes)
-    : /^%PDF-\d\.\d/.test(bytes.toString('ascii', 0, 8)) && /%%EOF\s*$/.test(bytes.subarray(-1024).toString('latin1'));
+    : /^%PDF-\d\.\d/.test(bytes.toString('latin1', 0, 8)) && /%%EOF\s*$/.test(bytes.subarray(-1024).toString('latin1'));
   if (!valid) throw new MaterialError(415, `ファイルの内容を確認できません。再生できる ${file.extension.toUpperCase()} を選んでください。`);
   return bytes;
 }

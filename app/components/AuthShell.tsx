@@ -1,5 +1,6 @@
 import { Icon } from "./Icon";
 import Image from "next/image";
+import Link from "next/link";
 import { Logo } from "./Logo";
 import "./auth.css";
 
@@ -10,7 +11,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
       <header className="auth-header">
         <Logo />
         <p>世代をこえて、学び合う未来へ。</p>
-        <a className="auth-home-link" href="/"><span aria-hidden="true">←</span> トップへ戻る</a>
+        <Link className="auth-home-link" href="/"><span aria-hidden="true">←</span> トップへ戻る</Link>
       </header>
       <div className="auth-layout">
         <aside className="auth-intro">

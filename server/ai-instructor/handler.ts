@@ -12,7 +12,10 @@ const messages:Record<string,string>={
  UNSELECTED:'ローカル検証用のログインが必要です。',NOT_FOUND:'この学習は利用できません。もう一度開始してください。',EXPIRED:'30分間操作がなかったため、学習を終了しました。',STALE:'学習内容が更新されました。もう一度開始してください。',BUSY:'前の質問を処理しています。完了までお待ちください。',LIMIT:'このログインでの質問上限（20回）に達しました。本文と確認問題は引き続き使えます。',RATE_LIMIT:'質問は1分に3回までです。少し待ってからお試しください。',CAPACITY:'現在は学習の利用数が上限に達しています。時間をおいてお試しください。',ALREADY_ANSWERED:'この問題は回答済みです。',UNCONFIGURED:'AIへの接続設定がありません。本文と確認問題は利用できます。',TIMEOUT:'AIの回答が時間内に届きませんでした。',UPSTREAM:'AIに接続できませんでした。少し待ってからお試しください。',INVALID_OUTPUT:'教材の根拠を含む回答として確認できませんでした。',REFUSED:'今回はAIから回答を取得できませんでした。',INVALID:'入力内容を確認してください。',TOO_LARGE:'入力データが大きすぎます。',FORBIDDEN:'この場所からは利用できません。',INTERNAL:'処理を完了できませんでした。もう一度お試しください。',
 };
 function failure(code:string,status:number):Response{return localJSON({error:{code,message:messages[code]??messages.INVALID}},status);}
-const subscriptions=new WeakMap<InstructorStore,WeakSet<LocalSessionStore>>();
+const globalSubscriptions = globalThis as typeof globalThis & {
+  __melifeInstructorSubscriptions?: WeakMap<InstructorStore, WeakSet<LocalSessionStore>>;
+};
+const subscriptions = globalSubscriptions.__melifeInstructorSubscriptions ??= new WeakMap<InstructorStore, WeakSet<LocalSessionStore>>();
 export function createInstructorHandler(options:{environment:string;enabled:boolean;config:TutorModelConfig;sessions?:LocalSessionStore;store?:InstructorStore;now?:()=>number;generate?:typeof generateTutorReply;getLesson?:(id:string)=>PublicLesson|null}):(request:Request)=>Promise<Response>{
  const sessions=options.sessions??getLocalSessionStore(),store=options.store??new InstructorStore();
  const clock=options.now??Date.now,generate=options.generate??generateTutorReply,getLesson=options.getLesson??getPublicLesson;

@@ -10,7 +10,12 @@ export const dynamic = 'force-dynamic';
 
 export const {GET, POST} = createNaviHandlers({
   session: headers => readAccountIdentity(headers, getDatabase),
-  read: userId => readNaviData(getDatabase(), userId, undefined, {popularityCacheTtlMs: 60_000}),
+  read: (userId, options) => readNaviData(
+    getDatabase(),
+    userId,
+    undefined,
+    options?.fresh ? undefined : {popularityCacheTtlMs: 60_000},
+  ),
   allow: userId => allowAuthAttempt(getDatabase(), 'ai-navi-generate', userId, 3),
   config: readNaviModelConfig('account'),
 });

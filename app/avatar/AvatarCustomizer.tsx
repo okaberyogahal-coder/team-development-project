@@ -1,7 +1,7 @@
 'use client';
 
 import { LEGACY_AVATAR_ASSETS, type AvatarAssetProfile } from '../../shared/avatar-development-assets';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import {
@@ -93,14 +93,26 @@ export function AvatarCustomizer({
   const [accountVersion,setAccountVersion]=useState(accountAvatar?.version??0);
   const confirmed = !sessionChanged && ack?.revision === revision && ack.fingerprint === v3Fingerprint(choice);
 
+  const accountAvatarOwner = accountAvatar?.ownerId ?? null;
+  const accountAvatarVersion = accountAvatar?.version ?? 0;
+  const serializedAccountAppearance = accountAvatar ? JSON.stringify(accountAvatar.appearance) : '';
+  const stableAccountAvatar = useMemo<AccountAvatar | null>(
+    () => accountAvatarOwner ? {
+      ownerId: accountAvatarOwner,
+      version: accountAvatarVersion,
+      appearance: serializedAccountAppearance === 'null' || !serializedAccountAppearance ? null : JSON.parse(serializedAccountAppearance),
+    } : null,
+    [accountAvatarOwner, accountAvatarVersion, serializedAccountAppearance],
+  );
+
   useEffect(() => {
     const restore = window.setTimeout(() => {
-      setAccountVersion(accountAvatar?.version??0);
-      let previous = accountAvatar?.appearance ?? null;
+      setAccountVersion(stableAccountAvatar?.version??0);
+      let previous = stableAccountAvatar?.appearance ?? null;
       let draft: AvatarChoice | null = null;
       try {
-        previous = resolveAccountAvatar({getItem:key=>localStorage.getItem(key)},ownerId,undefined,accountAvatar)?.appearance ?? null;
-        draft = readV3Draft(localStorage,ownerId,accountAvatar?.version);
+        previous = resolveAccountAvatar({getItem:key=>localStorage.getItem(key)},ownerId,undefined,stableAccountAvatar)?.appearance ?? null;
+        draft = readV3Draft(localStorage,ownerId,stableAccountAvatar?.version);
       } catch { setSaveError(true); }
       const restored = draft ?? (isV3Appearance(previous) ? previous.choice : null);
       if(restored){initialDefaultPending.current=false;setChoice(restored);setStep(2);}
@@ -109,16 +121,16 @@ export function AvatarCustomizer({
     },0);
     fetch(assets.previewSrc,{method:'HEAD'}).then(res=>setHasPreviewBuild(res.ok)).catch(()=>setHasPreviewBuild(false));
     return ()=>window.clearTimeout(restore);
-  },[ownerId,assets.previewSrc,accountAvatar]);
+  },[ownerId,assets.previewSrc,stableAccountAvatar]);
 
   useEffect(() => {
     current.current={choice,revision};
     if(!hydrated)return;
     let warningTimer:number|undefined;
-    try{if(!lifecycle.current.identityChanged)writeV3Draft(localStorage,ownerId,choice,accountAvatar?accountVersion:undefined);}catch{warningTimer=window.setTimeout(()=>setSaveError(true),0);}
+    try{if(revision>0&&!lifecycle.current.identityChanged)writeV3Draft(localStorage,ownerId,choice,stableAccountAvatar?accountVersion:undefined);}catch{warningTimer=window.setTimeout(()=>setSaveError(true),0);}
     iframeRef.current?.contentWindow?.postMessage({type:'miraifu:avatar',...current.current},window.location.origin);
     return ()=>{window.clearTimeout(warningTimer);};
-  },[choice,revision,hydrated,ownerId,hasPreviewBuild,accountAvatar,accountVersion]);
+  },[choice,revision,hydrated,ownerId,hasPreviewBuild,stableAccountAvatar,accountVersion]);
 
   useEffect(() => {
     if(!hydrated)return;
@@ -254,10 +266,15 @@ export function AvatarCustomizer({
           {hasPreviewBuild ? (
             <iframe
               ref={iframeRef}
-              onLoad={() => {frameEpoch.current++;setAck(null);}}
+              onLoad={() => {
+                frameEpoch.current++;
+                setAck(null);
+                iframeRef.current?.contentWindow?.postMessage({type:'miraifu:catalog-request'},window.location.origin);
+                if (hydrated) iframeRef.current?.contentWindow?.postMessage({type:'miraifu:avatar',...current.current},window.location.origin);
+              }}
               className="avatar-preview-iframe"
               title="3Dアバタープレビュー"
-              src={`${assets.previewSrc}${assets.id !== 'legacy' && genderState.status === 'ready' ? `&gender=${genderState.gender}` : ''}`}
+              src={assets.previewSrc}
             />
           ) : (
             <div className="avatar-preview-fallback">

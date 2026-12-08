@@ -1,4 +1,4 @@
-import {AuthInputError} from './auth/validation';
+import {AuthInputError, normalizeNickname} from './auth/validation';
 import {demographicInput,type Gender} from './profile-demographics';
 export type ProfileFields={gender:Gender|null;age:number|null;nickname:string;interests:string[];wantsToLearn:string[];teaches:string[];strengths:string;goal:string};
 export type AccountProfile=ProfileFields&{profileVersion:number;preferencesVersion:number};
@@ -19,5 +19,5 @@ export function profileEditInput(value:unknown,allowIncomplete=false):AccountPro
  }
  function version(key:string){const v=data[key];if(typeof v!=='number'||!Number.isInteger(v)||v<0||v>=2147483647)throw new AuthInputError('最新のプロフィールを読み込み直してください。');return v;}
  const demographics:Pick<ProfileFields,'gender'|'age'>=allowIncomplete && (data.gender==null || data.age==null) ? {gender:data.gender=== 'male'||data.gender==='female'?data.gender:null,age:typeof data.age==='number'?data.age:null} : demographicInput(data);
- return {...demographics,nickname:text('nickname',20,true),interests:tags('interests'),wantsToLearn:tags('wantsToLearn'),teaches:tags('teaches'),strengths:text('strengths',500),goal:text('goal',500),profileVersion:version('profileVersion'),preferencesVersion:version('preferencesVersion')};
+ return {...demographics,nickname:normalizeNickname(data.nickname),interests:tags('interests'),wantsToLearn:tags('wantsToLearn'),teaches:tags('teaches'),strengths:text('strengths',500),goal:text('goal',500),profileVersion:version('profileVersion'),preferencesVersion:version('preferencesVersion')};
 }

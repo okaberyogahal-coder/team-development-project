@@ -15,10 +15,18 @@ export function normalizeEmail(value: unknown): string {
 }
 
 function text(value: unknown, max: number, required = false): string {
-  if (typeof value !== "string" || value.trim().length > max || (required && !value.trim())) {
+  if (typeof value !== "string" || value.trim().length > max || (required && !value.trim()) || value.includes("\0")) {
     throw new AuthInputError("入力項目の文字数・内容を確認してください。");
   }
   return value.trim();
+}
+
+export function normalizeNickname(value: unknown): string {
+  const nickname = text(value, 20, true);
+  if (!nickname.replace(/[<>]/g, "").trim()) {
+    throw new AuthInputError("ニックネームに使える文字を入力してください。");
+  }
+  return nickname;
 }
 
 function tags(value: unknown): string[] {
@@ -40,7 +48,7 @@ export function signupInput(value: unknown) {
     throw new AuthInputError("アバターを選び直してください。");
   }
   return {
-    ...demographicInput(data), email, password: data.password, nickname: text(data.nickname, 20, true), avatar: data.avatar,
+    ...demographicInput(data), email, password: data.password, nickname: normalizeNickname(data.nickname), avatar: data.avatar,
     interests: tags(data.interests), teaches: tags(data.teaches), wantsToLearn: tags(data.wantsToLearn),
     strengths: text(data.strengths, 500), goal: text(data.goal, 500),
   };

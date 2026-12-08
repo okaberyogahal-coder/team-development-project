@@ -54,8 +54,8 @@ export async function generateTutorReply(input:{lesson:PublicLesson;messages:Tut
     instructions,input:modelInput,text:{format:{type:'json_schema',name:'ai_instructor_reply',strict:true,schema}},
    }),
   });
-  if(gemini && response.status===429)throw new InstructorError('UPSTREAM_LIMIT');
-  if(!response.ok)throw new InstructorError('UPSTREAM');
+  if(response.status===429){await response.body?.cancel().catch(()=>{});throw new InstructorError('UPSTREAM_LIMIT');}
+  if(!response.ok){await response.body?.cancel().catch(()=>{});throw new InstructorError('UPSTREAM');}
   const data=await response.json();
   return validateTutorReply(JSON.parse(gemini ? readGeminiText(data) : readOpenAiText(data)), input.lesson);
  }catch(error){

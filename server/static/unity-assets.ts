@@ -1,10 +1,10 @@
 import {createReadStream} from 'node:fs';
-import {stat} from 'node:fs/promises';
+import {lstat} from 'node:fs/promises';
 import type {IncomingMessage, ServerResponse} from 'node:http';
 import {extname, resolve, sep} from 'node:path';
 import {pipeline} from 'node:stream/promises';
 
-const UNITY_BUILD_PATH = /^\/unity\/([^/]+)\/Build\/([^/]+)$/;
+const UNITY_BUILD_PATH = /^\/unity\/([A-Za-z0-9_-]+)\/Build\/([A-Za-z0-9._-]+)$/;
 const VERSIONED_BUILD_DIR = /20\d{6}/;
 
 const CONTENT_TYPES: Record<string, string> = {
@@ -22,15 +22,21 @@ function acceptEncodingMatches(header: string | undefined, encoding: 'br' | 'gzi
   return Number.parseFloat(match[1]) > 0;
 }
 
+function stripWeakPrefix(tag: string): string {
+  const trimmed = tag.trim();
+  return trimmed.startsWith('W/') ? trimmed.slice(2) : trimmed;
+}
+
 function etagMatches(ifNoneMatch: string | undefined, etag: string): boolean {
   if (!ifNoneMatch) return false;
   if (ifNoneMatch.trim() === '*') return true;
-  return ifNoneMatch.split(',').some(candidate => candidate.trim() === etag);
+  const target = stripWeakPrefix(etag);
+  return ifNoneMatch.split(',').some(candidate => stripWeakPrefix(candidate) === target);
 }
 
 async function statRegularFile(filePath: string) {
   try {
-    const info = await stat(filePath);
+    const info = await lstat(filePath);
     return info.isFile() ? info : null;
   } catch {
     return null;
@@ -129,8 +135,18 @@ export function createUnityAssetHandler(publicRoot = resolve(process.cwd(), 'pub
       await pipeline(stream, response);
     } catch {
       stream.destroy();
-      if (!response.headersSent) response.statusCode = 500;
-      if (!response.writableEnded) response.end();
+      if (!response.headersSent) {
+        response.removeHeader('Content-Encoding');
+        response.removeHeader('Content-Length');
+        response.removeHeader('ETag');
+        response.removeHeader('Last-Modified');
+        response.removeHeader('Cache-Control');
+        response.setHeader('Content-Type', 'text/plain; charset=utf-8');
+        response.statusCode = 500;
+        response.end('Internal Server Error');
+      } else if (!response.writableEnded) {
+        response.destroy();
+      }
     }
     return true;
   };

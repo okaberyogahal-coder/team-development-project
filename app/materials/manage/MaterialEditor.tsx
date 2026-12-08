@@ -2,33 +2,71 @@
 
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
-import {useRef, useState, type FormEvent} from 'react';
+import {useEffect, useRef, useState, type FormEvent} from 'react';
 import {
   materialCategories, materialDescriptionLimit, materialFiles, materialStatusLabels, materialTitleLimit,
   type EditableMaterial, type MaterialKind,
 } from '../../../shared/materials';
 import {MaterialPlayer} from '../MaterialPlayer';
 
+function generateDraftId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  const bytes = new Uint8Array(16);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < 16; i++) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 async function save(id: string, body: Record<string, unknown>): Promise<EditableMaterial | null> {
   const response = await fetch(`/api/materials/${id}`, {
     method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body),
   });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.message || '教材を保存できませんでした。');
+  let result: (EditableMaterial & {message?: string}) | null = null;
+  try {
+    result = await response.json();
+  } catch {
+    if (!response.ok) throw new Error('教材を保存できませんでした。');
+    throw new Error('保存結果を確認できませんでした。画面を開き直してください。');
+  }
+  if (!response.ok) throw new Error(result?.message || '教材を保存できませんでした。');
   return result;
 }
 
-function upload(material: EditableMaterial, file: File, onProgress: (progress: number) => void) {
+function upload(
+  material: EditableMaterial,
+  file: File,
+  onProgress: (progress: number) => void,
+  activeXhr: {current: XMLHttpRequest | null},
+) {
   return new Promise<EditableMaterial>((resolve, reject) => {
     const request = new XMLHttpRequest();
+    activeXhr.current = request;
+    const clearActive = () => {
+      if (activeXhr.current === request) activeXhr.current = null;
+    };
     request.open('PUT', `/api/materials/${material.id}/file`);
     request.responseType = 'json';
     request.setRequestHeader('X-Material-Version', String(material.version));
     request.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
     request.upload.onprogress = event => { if (event.lengthComputable) onProgress(Math.round(event.loaded * 100 / event.total)); };
-    const failure = () => reject(new Error(request.response?.message || 'ファイルを送信できませんでした。'));
+    const failure = () => {
+      clearActive();
+      reject(new Error(request.response?.message || 'ファイルを送信できませんでした。'));
+    };
     request.onerror = request.onabort = request.ontimeout = failure;
-    request.onload = () => { if (request.status === 200 && request.response?.mediaId) resolve(request.response); else failure(); };
+    request.onload = () => {
+      clearActive();
+      if (request.status === 200 && request.response?.mediaId) resolve(request.response);
+      else reject(new Error(request.response?.message || 'ファイルを送信できませんでした。'));
+    };
     request.timeout = 180_000;
     request.send(file);
   });
@@ -45,9 +83,20 @@ export function MaterialEditor({initial, created}: {initial: EditableMaterial | 
   const locked = useRef(false);
   const draftId = useRef<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const uploadXhr = useRef<XMLHttpRequest | null>(null);
+  const mounted = useRef(true);
   const fileKind = materialFiles[kind];
   const needsKindSave = material !== null && material.kind !== kind;
   const initialCategory = initial ? materialCategories.find(category => category === initial.category) ?? '' : '暮らしの知恵';
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      uploadXhr.current?.abort();
+      uploadXhr.current = null;
+    };
+  }, []);
 
   async function run(action: () => Promise<void>) {
     if (locked.current) return;
@@ -56,8 +105,13 @@ export function MaterialEditor({initial, created}: {initial: EditableMaterial | 
     setError('');
     setNotice('');
     try { await action(); }
-    catch (failure) { setError(failure instanceof Error ? failure.message : '操作を完了できませんでした。'); }
-    finally { locked.current = false; setBusy(false); setProgress(null); }
+    catch (failure) {
+      if (mounted.current) setError(failure instanceof Error ? failure.message : '操作を完了できませんでした。');
+    }
+    finally {
+      locked.current = false;
+      if (mounted.current) { setBusy(false); setProgress(null); }
+    }
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -66,7 +120,7 @@ export function MaterialEditor({initial, created}: {initial: EditableMaterial | 
     const button = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
     const action = button?.value === 'publish' ? 'publish' : 'save';
     void run(async () => {
-      const id = material?.id ?? (draftId.current ??= crypto.randomUUID());
+      const id = material?.id ?? (draftId.current ??= generateDraftId());
       const updated = await save(id, {...fields, kind, action, version: material?.version ?? 0});
       if (!updated) throw new Error('教材を保存できませんでした。');
       if (!material) {
@@ -86,7 +140,7 @@ export function MaterialEditor({initial, created}: {initial: EditableMaterial | 
       if (file.size > fileKind.mib * 1024 ** 2) throw new Error(`${fileKind.mib}MiB 以下のファイルを選んでください。`);
       if (!file.name.toLowerCase().endsWith(`.${fileKind.extension}`)) throw new Error(`${fileKind.extension.toUpperCase()}ファイルを選んでください。`);
       setProgress(0);
-      setMaterial(await upload(material, file, setProgress));
+      setMaterial(await upload(material, file, value => { if (mounted.current) setProgress(value); }, uploadXhr));
       if (fileRef.current) fileRef.current.value = '';
       setNotice('ファイルを送信しました。プレビューを確認できます。');
     });
@@ -97,8 +151,13 @@ export function MaterialEditor({initial, created}: {initial: EditableMaterial | 
     if (action === 'delete' && !window.confirm('この教材を削除します。公開中の場合は、ほかの人が閲覧できなくなります。')) return;
     void run(async () => {
       const updated = await save(material.id, {action, version: material.version});
-      if (action === 'delete') router.replace('/materials/manage');
-      else if (updated) { setMaterial(updated); setNotice('教材を非公開にしました。'); }
+      if (action === 'delete') {
+        router.replace('/materials/manage');
+        router.refresh();
+      } else if (updated) {
+        setMaterial(updated);
+        setNotice('教材を非公開にしました。');
+      }
     });
   }
 

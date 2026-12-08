@@ -22,6 +22,24 @@ export function authOrigins() {
   return { baseURL: url.origin, origins: [...new Set(origins)], secure: url.protocol === "https:" };
 }
 
+const defaultTrustedProxies = [
+  "10.0.0.0/8",
+  "100.64.0.0/10",
+  "172.16.0.0/12",
+  "192.168.0.0/16",
+  "127.0.0.0/8",
+  "::1/128",
+  "fc00::/7",
+];
+
+export function readTrustedProxies() {
+  const extra = (process.env.TRUSTED_PROXIES || "")
+    .split(",")
+    .map(entry => entry.trim())
+    .filter(Boolean);
+  return extra.length ? [...new Set([...defaultTrustedProxies, ...extra])] : defaultTrustedProxies;
+}
+
 type CachedAuth = { key: string; instance: ReturnType<typeof createAuthInstance> };
 const authCache = new WeakMap<object, CachedAuth>();
 
@@ -32,6 +50,7 @@ function createAuthInstance(
   baseURL: string,
   origins: string[],
   secure: boolean,
+  trustedProxies: string[],
 ) {
   return betterAuth({
     appName: "ミライフ",
@@ -56,13 +75,21 @@ function createAuthInstance(
     },
     rateLimit: {
       enabled: true, storage: "database", modelName: "AuthRateLimit", window: 60, max: 60,
-      customRules: { "/sign-in/email": { window: 60, max: 30 } },
+      customRules: {
+        "/sign-in/email": { window: 60, max: 30 },
+        // Keep Better Auth's table pruner cutoff >= 600s so shared signup buckets are not pruned early.
+        "/sign-up/email": { window: 600, max: 30 },
+      },
     },
     advanced: {
       database: { generateId: "uuid" },
       cookiePrefix: "melife",
       useSecureCookies: secure,
       defaultCookieAttributes: { httpOnly: true, sameSite: "lax", path: "/" },
+      ipAddress: {
+        ipAddressHeaders: ["x-forwarded-for", "x-real-ip"],
+        trustedProxies,
+      },
     },
     databaseHooks: {
       session: { create: { before: async session => {
@@ -80,11 +107,12 @@ export function createAuth(database: PrismaClient | Prisma.TransactionClient, tr
   const secret = process.env.BETTER_AUTH_SECRET;
   if (!secret || secret.length < 32) throw new Error("Set BETTER_AUTH_SECRET to a random value of at least 32 characters.");
   const { baseURL, origins, secure } = authOrigins();
-  if (!transaction) return createAuthInstance(database, false, secret, baseURL, origins, secure);
-  const key = `${baseURL}\0${secret}`;
+  const trustedProxies = readTrustedProxies();
+  if (!transaction) return createAuthInstance(database, false, secret, baseURL, origins, secure, trustedProxies);
+  const key = `${baseURL}\0${secret}\0${trustedProxies.join(",")}`;
   const cached = authCache.get(database);
   if (cached && cached.key === key) return cached.instance;
-  const instance = createAuthInstance(database, true, secret, baseURL, origins, secure);
+  const instance = createAuthInstance(database, true, secret, baseURL, origins, secure, trustedProxies);
   authCache.set(database, { key, instance });
   return instance;
 }

@@ -29,6 +29,22 @@ const client = new S3Client({
 
 const gitLfsRoot = 'https://media.githubusercontent.com/media/okaberyogahal-coder/team-development-project/65689deaa031093ad1d849cd8eb41a0f62813ed4/';
 const concurrency = 3;
+const allowedAssetPath = /^public\/unity\/[A-Za-z0-9]+\/Build\/[A-Za-z0-9]+\.(wasm|data)$/;
+
+function assertValidAssetPath(assetPath) {
+  if (!allowedAssetPath.test(assetPath)) {
+    throw new Error('Invalid WebGL asset path: ' + assetPath);
+  }
+}
+
+async function hasFreshGzip(assetPath) {
+  try {
+    const [raw, gz] = await Promise.all([stat(assetPath), stat(assetPath + '.gz')]);
+    return gz.isFile() && gz.mtimeMs >= raw.mtimeMs;
+  } catch {
+    return false;
+  }
+}
 
 async function fileMatches(asset) {
   try {
@@ -66,9 +82,7 @@ async function openAsset(asset) {
 }
 
 async function download(asset) {
-  if (!/^public\/unity\/[A-Za-z0-9]+\/Build\/[A-Za-z0-9]+\.(wasm|data)$/.test(asset.path)) {
-    throw new Error('Invalid WebGL asset path: ' + asset.path);
-  }
+  assertValidAssetPath(asset.path);
   await mkdir(dirname(asset.path), { recursive: true });
   if (await fileMatches(asset)) {
     console.log('Cached ' + asset.path + ' (' + asset.size + ' bytes)');
@@ -128,19 +142,28 @@ async function download(asset) {
 
 async function runPool(items, limit, worker) {
   let cursor = 0;
+  let aborted = false;
   const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (cursor < items.length) {
+    while (!aborted && cursor < items.length) {
       const index = cursor++;
-      await worker(items[index]);
+      try {
+        await worker(items[index]);
+      } catch (error) {
+        aborted = true;
+        throw error;
+      }
     }
   });
-  await Promise.all(runners);
+  const results = await Promise.allSettled(runners);
+  const failed = results.find(result => result.status === 'rejected');
+  if (failed) throw failed.reason;
 }
 
 try {
   // Deduplicate assets with identical SHA-256 (e.g. shared V3 WASM binary) so each object is downloaded once.
   const byHash = new Map();
   for (const asset of manifest) {
+    assertValidAssetPath(asset.path);
     const group = byHash.get(asset.sha256) ?? [];
     group.push(asset);
     byHash.set(asset.sha256, group);
@@ -149,9 +172,40 @@ try {
   await runPool(groups, concurrency, async ([primary, ...duplicates]) => {
     await download(primary);
     for (const copy of duplicates) {
+      if (copy.size !== primary.size) {
+        throw new Error('Duplicate asset size mismatch: ' + copy.path + ' vs ' + primary.path);
+      }
       await mkdir(dirname(copy.path), { recursive: true });
-      await copyFile(primary.path, copy.path);
-      console.log('Copied ' + copy.path + ' from ' + primary.path + ' (' + copy.size + ' bytes)');
+      if (await fileMatches(copy)) {
+        console.log('Cached ' + copy.path + ' (' + copy.size + ' bytes)');
+      } else {
+        const temporary = copy.path + '.download';
+        try {
+          await copyFile(primary.path, temporary);
+          await rename(temporary, copy.path);
+        } finally {
+          await rm(temporary, { force: true });
+        }
+        console.log('Copied ' + copy.path + ' from ' + primary.path + ' (' + copy.size + ' bytes)');
+      }
+      if (primary.source === 'gzip' && !(await hasFreshGzip(copy.path))) {
+        const primaryGz = primary.path + '.gz';
+        const copyGz = copy.path + '.gz';
+        const copyGzTmp = copy.path + '.gz.download';
+        try {
+          const gzStat = await stat(primaryGz);
+          if (gzStat.isFile()) {
+            await copyFile(primaryGz, copyGzTmp);
+            await rename(copyGzTmp, copyGz);
+            const now = new Date();
+            await utimes(copyGz, now, now);
+          }
+        } catch {
+          // Optional pre-compressed cache; compress-unity.mjs will regenerate if absent.
+        } finally {
+          await rm(copyGzTmp, { force: true });
+        }
+      }
     }
   });
 } finally {

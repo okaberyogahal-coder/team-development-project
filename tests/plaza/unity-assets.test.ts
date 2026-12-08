@@ -56,6 +56,11 @@ test('serves pre-compressed Unity build assets with caching, 304, HEAD, and stal
     });
     assert.equal(notModified.status, 304);
 
+    const weakNotModified = await fetch(`${base}/unity/FutureCity/Build/FutureCity.wasm`, {
+      headers: {'Accept-Encoding': 'br', 'If-None-Match': `W/${etag}`},
+    });
+    assert.equal(weakNotModified.status, 304);
+
     // 2. Gzip negotiation
     const gzRes = await fetch(`${base}/unity/FutureCity/Build/FutureCity.wasm`, {
       headers: {'Accept-Encoding': 'gzip'},
