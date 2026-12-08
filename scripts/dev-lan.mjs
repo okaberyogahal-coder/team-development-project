@@ -16,7 +16,7 @@ function stop(code=0){
  for(const child of children)if(child.pid){try{if(process.platform==='win32')child.kill('SIGTERM');else process.kill(-child.pid,'SIGTERM');}catch{}}
  process.exitCode=code;
 }
-for(const args of [['run','dev','--','--hostname','0.0.0.0','--port',String(config.pagePort)],['run','dev:plaza']]){
+for(const args of [['run','dev','--','--hostname','0.0.0.0','--port',String(config.pagePort)]]){
  const child=spawn(process.platform==='win32'?'npm.cmd':'npm',args,{stdio:'inherit',env,detached:process.platform!=='win32'});children.push(child);
  child.on('error',()=>{console.error('LAN server could not start. Check npm and port availability.');stop(1);});
  child.on('exit',code=>{if(!closing)stop(code || 0);});

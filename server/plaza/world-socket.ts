@@ -7,17 +7,22 @@ import {readWorldPose, type WorldMessage, type WorldPeer} from '../../shared/pla
 import {worldProfileReady} from '../../shared/profile-demographics';
 import {authOrigins} from '../auth/config';
 import {readAccountSession} from '../auth/session';
-import {createDatabase} from '../db/connection';
+import {getSharedDatabase} from '../db/connection';
 
 const heartbeatMs = 10_000;
+const presenceTouchMs = 15_000;
 const maxConnections = 50;
 const maxPending = 20;
 
 type Connection = {
   ws: WebSocket;
   id: string;
+  sessionId: string;
   peer: WorldPeer | null;
+  connectedAt: number;
   pongAt: number;
+  stopping: boolean;
+  stop: (code: number) => void;
 };
 
 function reject(socket: Duplex, status: string) {
@@ -27,19 +32,33 @@ function reject(socket: Duplex, status: string) {
 export function createWorldSocket() {
   const wss = new WebSocketServer({noServer: true, maxPayload: 1024});
   const connections = new Map<string, Connection>();
-  let database: ReturnType<typeof createDatabase> | undefined;
   let pending = 0;
-  const getDatabase = () => database ??= createDatabase(process.env.DATABASE_URL || '');
+  let heartbeat: ReturnType<typeof setInterval> | null = null;
+  let validating = false;
+  let lastPresenceTouchAt = 0;
+  const getDatabase = () => getSharedDatabase();
 
-  function send(ws: WebSocket, message: WorldMessage) {
+  function sendSerialized(ws: WebSocket, payload: string) {
     if (ws.readyState !== WebSocket.OPEN) return;
     if (ws.bufferedAmount > 128_000) { ws.terminate(); return; }
-    ws.send(JSON.stringify(message));
+    ws.send(payload);
+  }
+
+  function send(ws: WebSocket, message: WorldMessage) {
+    sendSerialized(ws, JSON.stringify(message));
   }
 
   function broadcast(sender: Connection, message: WorldMessage) {
+    const payload = JSON.stringify(message);
     for (const other of connections.values()) {
-      if (other !== sender && other.peer) send(other.ws, message);
+      if (other !== sender && other.peer) sendSerialized(other.ws, payload);
+    }
+  }
+
+  function stopHeartbeatIfIdle() {
+    if (connections.size === 0 && heartbeat) {
+      clearInterval(heartbeat);
+      heartbeat = null;
     }
   }
 
@@ -47,6 +66,64 @@ export function createWorldSocket() {
     if (connections.get(connection.id) !== connection) return;
     connections.delete(connection.id);
     if (connection.peer) broadcast(connection, {type: 'left', id: connection.id});
+    stopHeartbeatIfIdle();
+  }
+
+  async function runHeartbeat() {
+    const now = Date.now();
+    const active: Connection[] = [];
+    for (const connection of Array.from(connections.values())) {
+      if (now - connection.pongAt > 2 * heartbeatMs || (!connection.peer && now - connection.connectedAt > heartbeatMs)) {
+        remove(connection);
+        connection.ws.terminate();
+        continue;
+      }
+      if (connection.ws.readyState === WebSocket.OPEN) connection.ws.ping();
+      if (!connection.stopping && connection.peer) active.push(connection);
+    }
+    if (!active.length || validating) return;
+    validating = true;
+    try {
+      const nowDate = new Date();
+      const sessionIds = active.map(connection => connection.sessionId);
+      const valid = await getDatabase().authSession.findMany({
+        where: {
+          id: {in: sessionIds},
+          expiresAt: {gt: nowDate},
+          user: {deletedAt: null, status: {not: 'SUSPENDED'}},
+        },
+        select: {id: true, userId: true},
+      });
+      const validBySession = new Map(valid.map(row => [row.id, row.userId]));
+      const validSessionIds: string[] = [];
+      for (const connection of active) {
+        if (connections.get(connection.id) !== connection || connection.stopping) continue;
+        if (validBySession.get(connection.sessionId) !== connection.id) {
+          connection.stop(4401);
+        } else {
+          validSessionIds.push(connection.sessionId);
+        }
+      }
+      if (validSessionIds.length > 0 && now - lastPresenceTouchAt >= presenceTouchMs) {
+        lastPresenceTouchAt = now;
+        await getDatabase().plazaPresence.updateMany({
+          where: {sessionId: {in: validSessionIds}},
+          data: {lastSeenAt: nowDate},
+        });
+      }
+    } catch {
+      for (const connection of active) {
+        if (connections.get(connection.id) === connection && !connection.stopping) connection.stop(1011);
+      }
+    } finally {
+      validating = false;
+    }
+  }
+
+  function ensureHeartbeat() {
+    if (heartbeat) return;
+    heartbeat = setInterval(() => { void runHeartbeat(); }, heartbeatMs);
+    heartbeat.unref();
   }
 
   async function upgrade(request: IncomingMessage, socket: Duplex, head: Buffer) {
@@ -81,48 +158,35 @@ export function createWorldSocket() {
           previous.ws.close(4409, 'Replaced by another connection');
         }
         if (connections.size >= maxConnections) { ws.close(1013); return; }
-        const connection: Connection = {ws, id, peer: null, pongAt: Date.now()};
-        connections.set(id, connection);
-        let lastPoseAt = 0;
-        let validating = false;
-        let stopping = false;
-        const stop = (code: number) => {
-          stopping = true;
-          remove(connection);
-          ws.close(code);
-        };
-        const heartbeat = setInterval(async () => {
-          if (Date.now() - connection.pongAt > 2 * heartbeatMs || !connection.peer) {
+        const connectedAt = Date.now();
+        const connection: Connection = {
+          ws,
+          id,
+          sessionId: account.sessionId,
+          peer: null,
+          connectedAt,
+          pongAt: connectedAt,
+          stopping: false,
+          stop(code: number) {
+            connection.stopping = true;
             remove(connection);
-            ws.terminate();
-            return;
-          }
-          if (ws.readyState === WebSocket.OPEN) ws.ping();
-          if (validating || stopping) return;
-          validating = true;
-          try {
-            const session = await getDatabase().authSession.findFirst({where: {
-              id: account.sessionId, userId: id, expiresAt: {gt: new Date()},
-              user: {deletedAt: null, status: {not: 'SUSPENDED'}},
-            }, select: {id: true}});
-            if (!session) stop(4401);
-          } catch {
-            stop(1011);
-          } finally {
-            validating = false;
-          }
-        }, heartbeatMs);
+            ws.close(code);
+          },
+        };
+        connections.set(id, connection);
+        ensureHeartbeat();
+        let lastPoseAt = 0;
         ws.on('pong', () => { connection.pongAt = Date.now(); });
-        ws.on('close', () => { clearInterval(heartbeat); remove(connection); });
+        ws.on('close', () => { remove(connection); });
         ws.on('message', (data, binary) => {
-          if (stopping || ws.readyState !== WebSocket.OPEN) return;
+          if (connection.stopping || ws.readyState !== WebSocket.OPEN) return;
           const now = Date.now();
           if (now - lastPoseAt < 60) return;
           lastPoseAt = now;
           try {
-            if (binary) { stop(1003); return; }
+            if (binary) { connection.stop(1003); return; }
             const pose = readWorldPose(JSON.parse(data.toString()));
-            if (!pose) { stop(1008); return; }
+            if (!pose) { connection.stop(1008); return; }
             if (connection.peer) {
               connection.peer.pose = pose;
               broadcast(connection, {type: 'pose', id, pose});
@@ -139,7 +203,7 @@ export function createWorldSocket() {
             send(ws, {type: 'snapshot', peers});
             broadcast(connection, {type: 'joined', peer});
           } catch {
-            stop(1008);
+            connection.stop(1008);
           }
         });
       });
@@ -150,5 +214,20 @@ export function createWorldSocket() {
     }
   }
 
-  return upgrade;
+  function close(): Promise<void> {
+    if (heartbeat) {
+      clearInterval(heartbeat);
+      heartbeat = null;
+    }
+    for (const connection of Array.from(connections.values())) {
+      connection.stopping = true;
+      connections.delete(connection.id);
+      if (connection.ws.readyState === WebSocket.OPEN || connection.ws.readyState === WebSocket.CONNECTING) {
+        connection.ws.close(1001, 'Server shutting down');
+      }
+    }
+    return new Promise(resolve => wss.close(() => resolve()));
+  }
+
+  return {upgrade, close};
 }

@@ -2,12 +2,12 @@ import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {accountFlowHref} from '../../shared/account-navigation';
 import {materialCategories, materialFiles} from '../../shared/materials';
-import {getCurrentUser} from '../../server/auth/server';
+import {getCurrentAccountIdentity} from '../../server/auth/server';
 import {getDatabase} from '../../server/db/client';
 import {publishedMaterial} from '../../server/materials/store';
 
 export default async function MaterialsPage({searchParams}: {searchParams: Promise<{category?: string; page?: string}>}) {
-  if (!await getCurrentUser()) redirect(accountFlowHref('/login', 'materials'));
+  if (!await getCurrentAccountIdentity()) redirect(accountFlowHref('/login', 'materials'));
   const search = await searchParams;
   const category = materialCategories.find(value => value === search.category);
   const page = typeof search.page === 'string' && /^\d{1,5}$/.test(search.page) ? Math.max(1, Number(search.page)) : 1;

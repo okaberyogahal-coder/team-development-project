@@ -22,10 +22,17 @@ export function authOrigins() {
   return { baseURL: url.origin, origins: [...new Set(origins)], secure: url.protocol === "https:" };
 }
 
-export function createAuth(database: PrismaClient | Prisma.TransactionClient, transaction = true) {
-  const secret = process.env.BETTER_AUTH_SECRET;
-  if (!secret || secret.length < 32) throw new Error("Set BETTER_AUTH_SECRET to a random value of at least 32 characters.");
-  const { baseURL, origins, secure } = authOrigins();
+type CachedAuth = { key: string; instance: ReturnType<typeof createAuthInstance> };
+const authCache = new WeakMap<object, CachedAuth>();
+
+function createAuthInstance(
+  database: PrismaClient | Prisma.TransactionClient,
+  transaction: boolean,
+  secret: string,
+  baseURL: string,
+  origins: string[],
+  secure: boolean,
+) {
   return betterAuth({
     appName: "ミライフ",
     baseURL,
@@ -67,4 +74,17 @@ export function createAuth(database: PrismaClient | Prisma.TransactionClient, tr
     },
     logger: { disabled: true },
   });
+}
+
+export function createAuth(database: PrismaClient | Prisma.TransactionClient, transaction = true) {
+  const secret = process.env.BETTER_AUTH_SECRET;
+  if (!secret || secret.length < 32) throw new Error("Set BETTER_AUTH_SECRET to a random value of at least 32 characters.");
+  const { baseURL, origins, secure } = authOrigins();
+  if (!transaction) return createAuthInstance(database, false, secret, baseURL, origins, secure);
+  const key = `${baseURL}\0${secret}`;
+  const cached = authCache.get(database);
+  if (cached && cached.key === key) return cached.instance;
+  const instance = createAuthInstance(database, true, secret, baseURL, origins, secure);
+  authCache.set(database, { key, instance });
+  return instance;
 }

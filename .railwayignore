@@ -1,0 +1,23 @@
+# Exclude local development, Unity Editor source, tests, and docs from Railway build context
+.git/
+.worktrees/
+.next/
+.serena/
+.vs/
+node_modules/
+backups/
+deliverables/
+docs/
+tests/
+test-results/
+playwright-report/
+unity/
+*.tsbuildinfo
+.env.local
+public/unity/AvatarFaceSeed20261103/
+public/unity/AvatarPreview/Build/
+public/unity/**/Build/*.data
+public/unity/**/Build/*.wasm
+public/unity/**/Build/*.br
+public/unity/**/Build/*.gz
+public/unity/**/Build/*.tmp

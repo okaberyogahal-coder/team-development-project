@@ -69,3 +69,6 @@ data/local-demo/users/.*.tmp
 /data/material-uploads/
 
 /public/unity/AvatarV3Unified20261104/
+/public/unity/**/Build/*.br
+/public/unity/**/Build/*.gz
+/public/unity/**/Build/*.tmp

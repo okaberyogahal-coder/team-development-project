@@ -143,8 +143,10 @@ export function createNaviHandlers(deps: Dependencies) {
           const code = error instanceof AiNaviError ? error.code : 'UPSTREAM';
           return failure(code, modelErrorStatus(code));
         }
-        const latest = await deps.read(session.userId);
-        const latestSession = await deps.session(request.headers);
+        const [latest, latestSession] = await Promise.all([
+          deps.read(session.userId),
+          deps.session(request.headers),
+        ]);
         if (latestSession?.sessionId !== session.sessionId) return failure('UNAUTHENTICATED', 401);
         if (inputRevision !== questionRevision(scope, latest, buildNaviContext(latest, question))) return failure('STALE', 409);
         return authJson({suggestions: addEvidenceReasons(suggestions, latest)}, 200, headers);

@@ -2,7 +2,9 @@ import {createServer} from 'node:http';
 import {parseArgs} from 'node:util';
 import next from 'next';
 import {plazaWorldPath} from '../shared/plaza-world';
+import {disconnectSharedDatabase} from './db/connection';
 import {createWorldSocket} from './plaza/world-socket';
+import {createUnityAssetHandler} from './static/unity-assets';
 
 async function start() {
   const {values} = parseArgs({options: {
@@ -21,20 +23,49 @@ async function start() {
   const app = next({dev, hostname, port, webpack: dev, httpServer: nextEvents});
   await app.prepare();
   const handleRequest = app.getRequestHandler();
-  const upgradeWorld = createWorldSocket();
+  const tryServeUnityAsset = createUnityAssetHandler();
+  const worldSocket = createWorldSocket();
   const server = createServer((request, response) => {
-    void handleRequest(request, response).catch(() => {
+    if ((request.method === 'GET' || request.method === 'HEAD') && request.url?.split('?')[0] === '/api/health') {
+      response.statusCode = 200;
+      response.setHeader('Content-Type', 'application/json; charset=utf-8');
+      response.setHeader('Cache-Control', 'no-store');
+      response.end(request.method === 'HEAD' ? undefined : '{"ok":true}');
+      return;
+    }
+    void (async () => {
+      if (await tryServeUnityAsset(request, response)) return;
+      await handleRequest(request, response);
+    })().catch(() => {
       if (!response.headersSent) response.statusCode = 500;
       response.end();
     });
   });
   server.on('upgrade', (request, socket, head) => {
     if (request.url === plazaWorldPath) {
-      void upgradeWorld(request, socket, head).catch(() => socket.destroy());
+      void worldSocket.upgrade(request, socket, head).catch(() => socket.destroy());
     } else if (!nextEvents.emit('upgrade', request, socket, head)) {
       socket.destroy();
     }
   });
+  let shuttingDown = false;
+  const shutdown = (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    const forceExit = setTimeout(() => process.exit(0), 8_000);
+    forceExit.unref();
+    console.log(`Received ${signal}, shutting down gracefully...`);
+    void (async () => {
+      await Promise.allSettled([
+        new Promise<void>(resolve => server.close(() => resolve())),
+        worldSocket.close(),
+      ]);
+      await disconnectSharedDatabase().catch(() => {});
+      process.exit(0);
+    })();
+  };
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
   server.listen(port, hostname, () => console.log(`Listening on ${hostname}:${port}`));
 }
 

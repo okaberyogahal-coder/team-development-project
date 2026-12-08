@@ -1,6 +1,6 @@
 import {materialFiles, materialIdPattern} from '../../../../../shared/materials';
 import {allowAuthAttempt, authJson, checkOrigin} from '../../../../../server/auth/http';
-import {getCurrentUser} from '../../../../../server/auth/server';
+import {getCurrentAccountIdentity} from '../../../../../server/auth/server';
 import {getDatabase} from '../../../../../server/db/client';
 import {getMaterialStorage} from '../../../../../server/materials/storage';
 import {attachMaterialFile, materialFileSelect, publishedMaterial, readyMaterialFile} from '../../../../../server/materials/store';
@@ -12,16 +12,16 @@ type Context = {params: Promise<{id: string}>};
 export async function PUT(request: Request, {params}: Context) {
   if (!checkOrigin(request)) return authJson({message: 'この操作を受け付けられません。'}, 403);
   try {
-    const user = await getCurrentUser();
-    if (!user) return authJson({message: 'ログインしてからファイルを送信してください。'}, 401);
+    const identity = await getCurrentAccountIdentity();
+    if (!identity) return authJson({message: 'ログインしてからファイルを送信してください。'}, 401);
     const {id} = await params;
     if (!materialIdPattern.test(id)) return authJson({message: '教材が見つかりません。'}, 404);
     const version = readMaterialVersion(request.headers.get('x-material-version'));
     const database = getDatabase();
-    if (!await allowAuthAttempt(database, 'material-upload', user.id, 8)) {
+    if (!await allowAuthAttempt(database, 'material-upload', identity.userId, 8)) {
       return authJson({message: 'ファイルの送信回数が多いため、1分ほど待ってください。'}, 429);
     }
-    return authJson(await attachMaterialFile(database, user.id, id, version, request));
+    return authJson(await attachMaterialFile(database, identity.userId, id, version, request));
   } catch (error) {
     if (error instanceof MaterialError) return authJson({message: error.message}, error.status);
     return authJson({message: 'ファイルを送信できませんでした。もう一度お試しください。'}, 503);
@@ -30,15 +30,15 @@ export async function PUT(request: Request, {params}: Context) {
 
 export async function GET(request: Request, {params}: Context) {
   try {
-    const user = await getCurrentUser();
-    if (!user) return authJson({message: 'ログインしてから教材を開いてください。'}, 401);
+    const identity = await getCurrentAccountIdentity();
+    if (!identity) return authJson({message: 'ログインしてから教材を開いてください。'}, 401);
     const {id} = await params;
     const mediaId = new URL(request.url).searchParams.get('asset');
     if (!materialIdPattern.test(id) || !mediaId || !materialIdPattern.test(mediaId)) {
       return authJson({message: 'ファイルが見つかりません。'}, 404);
     }
     const stored = await getDatabase().learningMaterial.findFirst({
-      where: {id, deletedAt: null, mediaAssetId: mediaId, OR: [{authorId: user.id}, publishedMaterial]},
+      where: {id, deletedAt: null, mediaAssetId: mediaId, OR: [{authorId: identity.userId}, publishedMaterial]},
       select: {kind: true, media: {select: {...materialFileSelect, storageKey: true}}},
     });
     const media = stored?.media;

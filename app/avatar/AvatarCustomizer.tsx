@@ -116,6 +116,12 @@ export function AvatarCustomizer({
     if(!hydrated)return;
     let warningTimer:number|undefined;
     try{if(!lifecycle.current.identityChanged)writeV3Draft(localStorage,ownerId,choice,accountAvatar?accountVersion:undefined);}catch{warningTimer=window.setTimeout(()=>setSaveError(true),0);}
+    iframeRef.current?.contentWindow?.postMessage({type:'miraifu:avatar',...current.current},window.location.origin);
+    return ()=>{window.clearTimeout(warningTimer);};
+  },[choice,revision,hydrated,ownerId,hasPreviewBuild,accountAvatar,accountVersion]);
+
+  useEffect(() => {
+    if(!hydrated)return;
     const send = () => iframeRef.current?.contentWindow?.postMessage({type:'miraifu:avatar',...current.current},window.location.origin);
     const receive = (event:MessageEvent) => {
       if(event.origin!==window.location.origin||event.source!==iframeRef.current?.contentWindow)return;
@@ -132,10 +138,10 @@ export function AvatarCustomizer({
         }
       }
     };
-    window.addEventListener('message',receive);send();
+    window.addEventListener('message',receive);
     iframeRef.current?.contentWindow?.postMessage({type:'miraifu:catalog-request'},window.location.origin);
-    return ()=>{window.removeEventListener('message',receive);window.clearTimeout(warningTimer);};
-  },[choice,revision,hydrated,ownerId,initialCandidateId,hasPreviewBuild,accountAvatar,accountVersion]);
+    return ()=>{window.removeEventListener('message',receive);};
+  },[hydrated,initialCandidateId,hasPreviewBuild]);
 
   const updateChoice = (updates:Partial<AvatarChoice>) => {setAck(null);setChoice(prev=>({...prev,...updates}));};
   const changeStep = (next:1|2) => {setStep(next);requestAnimationFrame(()=>document.getElementById('avatar-step-title')?.focus());};

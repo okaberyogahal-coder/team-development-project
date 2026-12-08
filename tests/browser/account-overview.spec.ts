@@ -46,6 +46,10 @@ for(const {width,height} of [{width:1440,height:900},{width:1366,height:768},{wi
  for(const value of ['写真','料理、栄養','園芸','英会話','カメラ',profile.strengths,profile.goal])await expect(page.locator('.account-profile')).toContainText(value);
  for(const [name,href] of [['アバターを変更','/avatar'],['プロフィールを編集','/account/edit'],['広場に入る','/plaza'],['トップページへ','/']])await expect(page.getByRole('link',{name:new RegExp(name)})).toHaveAttribute('href',href);
  await expect(page.getByRole('button',{name:'ログアウト',exact:true})).toBeVisible();
+ await expect(page.getByTitle('現在の3Dアバター')).toHaveCount(0);
+ await expect(page.locator('.account-avatar-stage')).toHaveAttribute('aria-busy','false');
+ await page.getByRole('button',{name:'3Dで表示する'}).click();
+ await expect(page.locator('iframe[title="現在の3Dアバター"]')).toBeVisible();
  await expect(page.locator('.account-avatar-stage')).toHaveAttribute('aria-busy','false');
  const received=await page.frameLocator('iframe[title="現在の3Dアバター"]').locator('body').evaluate(()=> (window as unknown as {receivedProfile:unknown}).receivedProfile);
  expect(received).toEqual({type:'melife:initialize',mode:'profile',profile:{version:1,id:ownerId,nickname:profile.nickname,appearance,gender:'male'}});
@@ -99,6 +103,7 @@ test('preview ignores messages from outside the iframe and recovers from a load 
  let loads=0;
  await page.route('**/unity/FutureCity/index.html*',route=>route.fulfill({contentType:'text/html',body:++loads===1?'<!doctype html><p>Waiting</p>':previewHTML}));
  await open(page);
+ await page.getByRole('button',{name:'3Dで表示する'}).click();
  await page.evaluate(()=>window.postMessage({type:'melife:profile-ready'},location.origin));
  await expect(page.getByText('アバターを読み込み中',{exact:true})).toBeVisible();
  await page.frameLocator('iframe[title="現在の3Dアバター"]').locator('body').evaluate(()=>parent.postMessage({type:'melife:error'},location.origin));
@@ -112,6 +117,8 @@ test('preview ignores messages from outside the iframe and recovers from a load 
 test('real profile template forwards server gender and appearance to Unity',async({page})=>{
  await page.route('**/unity/FutureCity/Build/*.loader.js',route=>route.fulfill({contentType:'text/javascript',body:`window.createUnityInstance=async()=>({SendMessage:(object,method,json)=>{if(method==='Initialize')window.initializedProfile=JSON.parse(json)}});`}));
  await open(page);
+ await page.getByRole('button',{name:'3Dで表示する'}).click();
+ await expect(page.locator('iframe[title="現在の3Dアバター"]')).toBeVisible();
  const frame=page.frameLocator('iframe[title="現在の3Dアバター"]');
  await expect(page.locator('.account-avatar-stage')).toHaveAttribute('aria-busy','false');
  const received=await frame.locator('body').evaluate(()=>(window as unknown as {initializedProfile:unknown}).initializedProfile);
@@ -125,6 +132,7 @@ test('real WebGL account preview renders without world-session navigation or war
  let sessionRequests=0;
  await page.route('**/api/unity/session',route=>{sessionRequests++;return route.fulfill({status:503,json:{message:'Session unavailable'}});});
  await open(page);
+ await page.getByRole('button',{name:'3Dで表示する'}).click();
  const world=page.frameLocator('iframe[title="現在の3Dアバター"]');
  await expect(world.locator('body')).toHaveAttribute('data-unity-state','ready',{timeout:150000});
  await expect(page.locator('.account-avatar-stage')).toHaveAttribute('aria-busy','false',{timeout:150000});
