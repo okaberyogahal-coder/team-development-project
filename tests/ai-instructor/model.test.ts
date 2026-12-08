@@ -26,6 +26,7 @@ test('unconfigured, failed, refused and malformed responses are distinct',async(
  const input={lesson,messages:[],question:'q'},config={apiKey:'test',model:'test'};
  await assert.rejects(generateTutorReply(input,{apiKey:'',model:''}),/UNCONFIGURED/);
  for(const [response,code] of [
+  [new Response('',{status:429}),'UPSTREAM_LIMIT'],
   [new Response('',{status:500}),'UPSTREAM'],
   [Response.json({status:'incomplete',output:[]}), 'INVALID_OUTPUT'],
   [Response.json({status:'completed',output:[{type:'message',content:[{type:'refusal'}]}]}),'REFUSED'],

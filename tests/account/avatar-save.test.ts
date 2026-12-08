@@ -4,6 +4,7 @@ import {avatarSaveInput} from '../../shared/account-avatar-save';
 import {DEFAULT_AVATAR_CHOICE} from '../../shared/avatar-types';
 import {DEFAULT_AVATAR} from '../../shared/demo-profile';
 import {createAvatarHandlers} from '../../server/account/avatar-handler';
+import {ProfileDemographicsRequiredError} from '../../server/account/avatar-store';
 import {ProfileConflictError} from '../../server/account/profile-handler';
 
 const appearance = {version: 3 as const, assetProfile: 'v3-unified-20261104' as const, choice: {...DEFAULT_AVATAR_CHOICE, baseAvatarId: 'elderly-woman'}};
@@ -15,7 +16,7 @@ const request = (body: unknown = input, owner = 'owner', origin = 'http://localh
 test('account saves accept V3 and legacy outfits while rejecting invalid parts and identity fields', () => {
   assert.deepEqual(avatarSaveInput(input), input);
   assert.deepEqual(avatarSaveInput({appearance: DEFAULT_AVATAR, version: 1}).appearance, DEFAULT_AVATAR);
-  for (const value of [{...input, userId: 'other'}, {...input, version: -1}, {...input, version: 1.5}, {...input, appearance: {...appearance, choice: {...appearance.choice, hair: 100}}}, {...input, appearance: {...appearance, choice: {...appearance.choice, topColor: 'red'}}}]) {
+  for (const value of [{...input, userId: 'other'}, {...input, version: -1}, {...input, version: 1.5}, {...input, version: 2_147_483_647}, {...input, appearance: {...appearance, choice: {...appearance.choice, hair: 100}}}, {...input, appearance: {...appearance, choice: {...appearance.choice, topColor: 'red'}}}]) {
     assert.throws(() => avatarSaveInput(value));
   }
 });
@@ -37,4 +38,5 @@ test('unsigned, changed-owner and cross-origin requests cannot save, and stale v
   assert.equal((await createAvatarHandlers(deps).PUT(request(input,'owner','https://untrusted.invalid'))).status,403);
   assert.equal(writes,0);
   assert.equal((await createAvatarHandlers({...deps,save:async()=>{throw new ProfileConflictError();}}).PUT(request())).status,409);
+  assert.equal((await createAvatarHandlers({...deps,save:async()=>{throw new ProfileDemographicsRequiredError();}}).PUT(request())).status,400);
 });

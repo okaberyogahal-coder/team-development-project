@@ -1,6 +1,6 @@
 "use client";
 import { Icon } from "./Icon";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { PasswordField } from "./PasswordField";
 import { useRouter } from "next/navigation";
 import { notifyAuthChanged } from "../../shared/auth/events";
@@ -10,6 +10,7 @@ export function LoginForm({destination, signupHref}: {destination: string; signu
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
+  const submitting = useRef(false);
   const router = useRouter();
 
   return (
@@ -22,19 +23,27 @@ export function LoginForm({destination, signupHref}: {destination: string; signu
       </div>
       <form className="auth-login-form" aria-busy={pending} onSubmit={async event => {
         event.preventDefault();
-        if (pending) return;
+        if (submitting.current) return;
+        submitting.current = true;
         setMessage("");
         setPending(true);
+        let succeeded = false;
         try {
           const response = await fetch("/api/auth/sign-in/email", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) });
-          const data = await response.json();
+          const data = await response.json().catch(() => ({})) as { message?: string };
           if (!response.ok) { setMessage(data.message || "ログインできませんでした。"); return; }
+          succeeded = true;
           setPassword("");
           notifyAuthChanged();
           router.replace(destination);
           router.refresh();
         } catch { setMessage("接続できませんでした。通信状態を確認してお試しください。"); }
-        finally { setPending(false); }
+        finally {
+          if (!succeeded) {
+            submitting.current = false;
+            setPending(false);
+          }
+        }
       }}>
         <div className="form-field"><label htmlFor="login-email">メールアドレス</label><input id="login-email" name="email" type="email" autoComplete="email" required maxLength={254} aria-describedby={message ? "login-error" : undefined} aria-invalid={Boolean(message) || undefined} value={email} onChange={event => setEmail(event.target.value)} placeholder="例：hello@example.com" /></div>
         <PasswordField label="パスワード" id="login-password" value={password} onChange={setPassword} describedBy={message ? "login-error" : undefined} invalid={Boolean(message)} />

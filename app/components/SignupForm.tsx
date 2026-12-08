@@ -2,7 +2,7 @@
 import { Icon } from "./Icon";
 import { useRef, useState } from "react";
 import { PasswordField } from "./PasswordField";
-import { AUTH_AVATARS, MIN_PASSWORD_LENGTH } from "../../shared/auth/validation";
+import { AUTH_AVATARS, AuthInputError, MIN_PASSWORD_LENGTH, normalizeEmail } from "../../shared/auth/validation";
 import { notifyAuthChanged } from "../../shared/auth/events";
 
 const steps = ["アカウント", "プロフィール", "完了"];
@@ -70,10 +70,19 @@ export function SignupForm({ destinationHref, destinationLabel, loginHref, regis
           <form className="signup-form" aria-busy={pending} aria-describedby={error ? "signup-error" : undefined} onSubmit={async event => {
             event.preventDefault();
             if (submitting.current) return;
-            if (step === 0 && password !== confirmation) { setError("パスワードが一致しません。もう一度確認してください。"); return; }
-            if (step === 0 && (!adult || !terms || !privacy)) { setError("年齢確認と各同意を確認してください。"); return; }
+            if (step === 0) {
+              try {
+                normalizeEmail(email);
+              } catch (caught) {
+                setError(caught instanceof AuthInputError ? caught.message : "メールアドレスの形式を確認してください。");
+                return;
+              }
+              if (password !== confirmation) { setError("パスワードが一致しません。もう一度確認してください。"); return; }
+              if (!adult || !terms || !privacy) { setError("年齢確認と各同意を確認してください。"); return; }
+              move(1);
+              return;
+            }
             if (step === 1 && !nickname.trim()) { setError("ニックネームを入力してください。"); return; }
-            if (step === 0) { move(1); return; }
             setError("");
             submitting.current = true;
             setPending(true);

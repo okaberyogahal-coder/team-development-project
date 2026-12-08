@@ -1,7 +1,7 @@
 import { getDatabase } from "../../../../server/db/client";
 import { createAuth } from "../../../../server/auth/config";
 import { getAuth } from "../../../../server/auth/server";
-import { allowAuthAttempt, authJson, checkOrigin, readAuthJson } from "../../../../server/auth/http";
+import { allowAuthAttempt, authJson, checkOrigin, clientIpFromHeaders, readAuthJson } from "../../../../server/auth/http";
 import { AuthInputError, CONSENT_VERSION, signupInput } from "../../../../shared/auth/validation";
 
 export const runtime = "nodejs";
@@ -13,11 +13,15 @@ export async function POST(request: Request) {
   catch (error) { return authJson({ message: error instanceof AuthInputError ? error.message : "入力内容を確認してください。" }, 400); }
   try {
     const database = getDatabase();
-    if (!await allowAuthAttempt(database, "signup-service", "global", 30)) {
-      return authJson({ message: "しばらく待ってから、もう一度お試しください。" }, 429, { "Retry-After": "60" });
+    const clientIp = clientIpFromHeaders(request.headers);
+    if (clientIp && !await allowAuthAttempt(database, "signup-ip", clientIp, 10, 600)) {
+      return authJson({ message: "しばらく待ってから、もう一度お試しください。" }, 429, { "Retry-After": "600" });
     }
     if (!await allowAuthAttempt(database, "signup", input.email, 5, 600)) {
       return authJson({ message: "しばらく待ってから、もう一度お試しください。" }, 429, { "Retry-After": "600" });
+    }
+    if (!await allowAuthAttempt(database, "signup-service", "global", 30)) {
+      return authJson({ message: "しばらく待ってから、もう一度お試しください。" }, 429, { "Retry-After": "60" });
     }
     // Credentials, profile, preferences and consent are committed together.
     await database.$transaction(async tx => {

@@ -85,8 +85,8 @@ export async function generateSuggestions(
           strict:true,schema}},
       }),
     });
-    if (response.status === 429) throw new AiNaviError('UPSTREAM_LIMIT');
-    if (!response.ok) throw new AiNaviError('UPSTREAM');
+    if (response.status === 429) { await response.body?.cancel().catch(() => {}); throw new AiNaviError('UPSTREAM_LIMIT'); }
+    if (!response.ok) { await response.body?.cancel().catch(() => {}); throw new AiNaviError('UPSTREAM'); }
     const data:unknown=await response.json();
     if (!data || typeof data!=='object') throw new AiNaviError('INVALID_OUTPUT');
     const parsed:unknown=JSON.parse(config.provider === 'gemini' ? readGeminiText(data) : openAiText(data));

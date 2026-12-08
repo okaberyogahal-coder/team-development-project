@@ -6,7 +6,7 @@ const input={gender:'male',age:30,nickname:'  みらい  ',interests:['写真','
 const request=(body:unknown=input,origin='http://localhost:3002')=>new Request('http://localhost:3002/api/account/profile',{method:'PATCH',headers:{origin,'Content-Type':'application/json','X-Profile-Owner':'session-user'},body:JSON.stringify(body)});
 test('profile validation trims and deduplicates without accepting identity or credentials',()=>{
  const parsed=profileEditInput(input);assert.equal(parsed.nickname,'みらい');assert.deepEqual(parsed.interests,['写真']);
- for(const change of [{userId:'someone-else'},{email:'other@example.test'},{password:'secret'},{avatar:'cat'},{nickname:' '},{nickname:'a'.repeat(21)},{interests:['a'.repeat(31)]},{teaches:Array(11).fill('a')},{goal:'a'.repeat(501)},{profileVersion:-1},{preferencesVersion:1.5},{strengths:'bad\0text'}])assert.throws(()=>profileEditInput({...input,...change}));
+ for(const change of [{userId:'someone-else'},{email:'other@example.test'},{password:'secret'},{avatar:'cat'},{nickname:' '},{nickname:'<>'},{nickname:'< >'},{nickname:'a'.repeat(21)},{interests:['a'.repeat(31)]},{teaches:Array(11).fill('a')},{goal:'a'.repeat(501)},{profileVersion:-1},{preferencesVersion:1.5},{strengths:'bad\0text'}])assert.throws(()=>profileEditInput({...input,...change}));
  assert.deepEqual(profileEditInput({...input,interests:[],wantsToLearn:[],teaches:[],strengths:'',goal:''}).interests,[]);
 });
 test('only authenticated identity is passed to storage and responses are private',async()=>{

@@ -10,7 +10,8 @@ export function avatarSaveInput(value: unknown): {appearance: AvatarAppearance; 
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('外見の設定を確認してください。');
   const input = value as Record<string, unknown>;
   if (Object.keys(input).some(key => key !== 'appearance' && key !== 'version')) throw new Error('外見の設定を確認してください。');
-  if (!validAppearance(input.appearance) || !Number.isSafeInteger(input.version) || (input.version as number) < 0) {
+  if (!validAppearance(input.appearance) || !Number.isSafeInteger(input.version)
+      || (input.version as number) < 0 || (input.version as number) >= 2_147_483_647) {
     throw new Error('外見の設定を確認してください。');
   }
   const appearance = input.appearance;
@@ -33,15 +34,22 @@ export async function saveAvatar(ownerId: string, appearance: AvatarAppearance, 
   } catch {
     throw new Error('保存結果を確認できませんでした。編集内容は残っています。通信状態を確認して、もう一度お試しください。');
   }
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.message || '保存できませんでした。もう一度お試しください。');
+  let data: Record<string, unknown> = {};
+  try {
+    const parsed = await response.json();
+    if (parsed && typeof parsed === 'object') data = parsed as Record<string, unknown>;
+  } catch {
+    if (response.ok) throw new Error('保存結果を確認できませんでした。マイページで確認してください。');
+  }
+  if (!response.ok) throw new Error(typeof data.message === 'string' && data.message ? data.message : '保存できませんでした。もう一度お試しください。');
   if (data.ownerId !== ownerId || !validAppearance(data.appearance) || !Number.isSafeInteger(data.version)) {
     throw new Error('保存結果を確認できませんでした。マイページで確認してください。');
   }
+  const saved: AccountAvatar = {ownerId: data.ownerId, appearance: data.appearance, version: data.version as number};
   try {
     const channel = new BroadcastChannel('melife-avatar');
-    channel.postMessage({ownerId, version:data.version});
+    channel.postMessage({ownerId, version: saved.version});
     channel.close();
   } catch { /* The world also refreshes its session on focus and periodically. */ }
-  return data;
+  return saved;
 }

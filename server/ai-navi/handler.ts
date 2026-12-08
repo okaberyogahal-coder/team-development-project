@@ -10,7 +10,7 @@ type Session = {userId: string; sessionId: string};
 type GenerationScope = Session & {provider: NaviModelProvider; model: string};
 type Dependencies = {
   session: (headers: Headers) => Promise<Session | null>;
-  read: (userId: string) => Promise<NaviData>;
+  read: (userId: string, options?: {fresh?: boolean}) => Promise<NaviData>;
   allow: (userId: string) => Promise<boolean>;
   config: NaviModelConfig;
   generate?: typeof generateSuggestions;
@@ -130,7 +130,7 @@ export function createNaviHandlers(deps: Dependencies) {
         const context = buildNaviContext(data, question);
         const inputRevision = questionRevision(scope, data, context);
         if (body.revision !== inputRevision && body.revision !== revision(scope, data)) return failure('STALE', 409);
-        if (!hasNaviEvidence(question, data)) {
+        if (!hasNaviEvidence(question, context)) {
           return question === 'discover' ? authJson({suggestions: []}, 200, headers) : failure('NO_EVIDENCE', 422);
         }
         if (!await deps.allow(session.userId)) return failure('RATE_LIMIT', 429);
@@ -144,7 +144,7 @@ export function createNaviHandlers(deps: Dependencies) {
           return failure(code, modelErrorStatus(code));
         }
         const [latest, latestSession] = await Promise.all([
-          deps.read(session.userId),
+          deps.read(session.userId, {fresh: true}),
           deps.session(request.headers),
         ]);
         if (latestSession?.sessionId !== session.sessionId) return failure('UNAUTHENTICATED', 401);

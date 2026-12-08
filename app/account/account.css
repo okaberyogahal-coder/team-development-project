@@ -126,3 +126,18 @@
  .account-notice { padding: 4px 10px; margin-bottom: 8px; font-size: 11px; }
  .account-footer { padding-top: 4px; font-size: 9px; }
 }
+@media (max-width: 1023px), (max-height: 599px) {
+ .account-page { min-width: 0; height: auto; min-height: 100dvh; overflow-x: clip; overflow-y: auto; }
+ .account-header { height: auto; flex-wrap: wrap; gap: 10px 16px; padding: 10px 16px; }
+ .account-header-caption { display: none; }
+ .account-page-body { flex: 0 0 auto; padding: 12px 16px 20px; }
+ .account-page-heading { flex-wrap: wrap; gap: 12px; }
+ .account-page-actions { flex-wrap: wrap; }
+ .account-grid { grid-template-columns: minmax(0, 1fr); flex: 0 0 auto; gap: 16px; }
+ .account-avatar-stage { min-height: 240px; }
+ .account-basic-details, .account-private-details, .account-learning-details > div { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+ .account-private-details > div + div { border-left: 0; padding-left: 0; border-top: 1px dashed #c1d1df; padding-top: 10px; }
+ .account-email-row dd, .account-private-details dd { max-height: none; overflow: visible; }
+ .account-info-card:has(.account-learning-details) { min-height: 0; }
+ .account-learning-details { overflow: visible; }
+}

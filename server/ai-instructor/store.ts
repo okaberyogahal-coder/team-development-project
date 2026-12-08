@@ -62,8 +62,11 @@ export class InstructorStore {
   c.results[questionId]=structuredClone(result);c.sequence++;c.last=now;return this.view(c);
  }
  reset(owner:string,id:string,now:number):void{this.find(owner,id,now);this.conversations.delete(id);}
- revokeOwner(owner:string):void{
+ clearConversations(owner:string):void{
   for(const [id,c] of this.conversations)if(c.owner===owner)this.conversations.delete(id);
+ }
+ revokeOwner(owner:string):void{
+  this.clearConversations(owner);
   this.budgets.delete(owner);
  }
  sweep(now:number):void{

@@ -44,14 +44,30 @@ export function MaterialStudy({lesson, questions, initialProgress, requestedSect
   const loginHref = accountFlowHref('/login', 'material-detail', undefined, {id: lesson.id, section: sectionId, from});
 
   const request = useCallback(async (payload: object): Promise<StudyResponse> => {
-    const response = await fetch(`/api/materials/${encodeURIComponent(lesson.id)}/study`, {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({version: lesson.version, ...payload}),
-    });
-    const data = await response.json();
-    if (!response.ok) {
-      const error: StudyError = {message: data.error?.message ?? '学習データを処理できませんでした。', status: response.status, code: data.error?.code};
+    let response: Response;
+    try {
+      response = await fetch(`/api/materials/${encodeURIComponent(lesson.id)}/study`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({version: lesson.version, ...payload}),
+      });
+    } catch {
+      const error: StudyError = {message: '通信状態を確認して、もう一度お試しください。'};
+      throw error;
+    }
+    let data: (StudyResponse & {error?: {message?: string; code?: string}}) | null = null;
+    try {
+      data = await response.json();
+    } catch {
+      const error: StudyError = {message: '学習データを処理できませんでした。', status: response.status};
+      throw error;
+    }
+    if (!response.ok || !data) {
+      const error: StudyError = {
+        message: data?.error?.message ?? '学習データを処理できませんでした。',
+        status: response.status,
+        code: data?.error?.code,
+      };
       throw error;
     }
     return data;

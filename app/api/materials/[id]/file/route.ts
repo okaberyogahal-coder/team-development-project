@@ -9,14 +9,23 @@ import {getMaterialRange, MaterialError, readMaterialVersion} from '../../../../
 export const runtime = 'nodejs';
 type Context = {params: Promise<{id: string}>};
 
+const inFlightUploads = new Set<string>();
+const maxConcurrentUploads = 3;
+
 export async function PUT(request: Request, {params}: Context) {
   if (!checkOrigin(request)) return authJson({message: 'この操作を受け付けられません。'}, 403);
+  let uploadOwner: string | null = null;
   try {
     const identity = await getCurrentAccountIdentity();
     if (!identity) return authJson({message: 'ログインしてからファイルを送信してください。'}, 401);
     const {id} = await params;
     if (!materialIdPattern.test(id)) return authJson({message: '教材が見つかりません。'}, 404);
     const version = readMaterialVersion(request.headers.get('x-material-version'));
+    if (inFlightUploads.has(identity.userId) || inFlightUploads.size >= maxConcurrentUploads) {
+      return authJson({message: '別のファイルを送信中です。少し待ってからもう一度お試しください。'}, 429, {'Retry-After': '10'});
+    }
+    inFlightUploads.add(identity.userId);
+    uploadOwner = identity.userId;
     const database = getDatabase();
     if (!await allowAuthAttempt(database, 'material-upload', identity.userId, 8)) {
       return authJson({message: 'ファイルの送信回数が多いため、1分ほど待ってください。'}, 429);
@@ -25,6 +34,8 @@ export async function PUT(request: Request, {params}: Context) {
   } catch (error) {
     if (error instanceof MaterialError) return authJson({message: error.message}, error.status);
     return authJson({message: 'ファイルを送信できませんでした。もう一度お試しください。'}, 503);
+  } finally {
+    if (uploadOwner) inFlightUploads.delete(uploadOwner);
   }
 }
 
@@ -56,6 +67,9 @@ export async function GET(request: Request, {params}: Context) {
       'Content-Length': String(range ? range.end - range.start + 1 : size),
       'Accept-Ranges': 'bytes', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
       'Cross-Origin-Resource-Policy': 'same-origin',
+      'Content-Security-Policy': stored.kind === 'DOCUMENT'
+        ? "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; sandbox allow-downloads"
+        : "default-src 'none'; media-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'",
     });
     if (range) headers.set('Content-Range', `bytes ${range.start}-${range.end}/${size}`);
     if (request.method === 'HEAD') return new Response(null, {status: range ? 206 : 200, headers});

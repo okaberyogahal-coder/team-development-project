@@ -55,13 +55,14 @@ export function InstructorClient(){
   }catch(e){if(generation===epoch.current)fail(e);}
   finally{if(generation===epoch.current)setLoading(false);}
  },[fail,publish]);
+ const cancelActive=useCallback(()=>{epoch.current+=1;controller.current?.abort();},[]);
  useEffect(()=>{
   const initial=setTimeout(()=>void refresh(),0);
   const visible=()=>{if(document.visibilityState==='visible')void refresh();else setConversation(null);};
   const focus=()=>{if(document.visibilityState==='visible')void refresh();};
   document.addEventListener('visibilitychange',visible);window.addEventListener('focus',focus);
-  return ()=>{clearTimeout(initial);epoch.current++;controller.current?.abort();document.removeEventListener('visibilitychange',visible);window.removeEventListener('focus',focus);};
- },[refresh]);
+  return ()=>{clearTimeout(initial);cancelActive();document.removeEventListener('visibilitychange',visible);window.removeEventListener('focus',focus);};
+ },[cancelActive,refresh]);
  async function mutate(body:unknown,reset=false){
   if(pending.current&&!reset)return;
   const generation=++epoch.current;controller.current?.abort();const abort=new AbortController();controller.current=abort;

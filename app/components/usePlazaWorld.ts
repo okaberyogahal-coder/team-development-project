@@ -73,6 +73,8 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
         socket = null;
         sent = '';
         ids.clear();
+        rosterReady = false;
+        selection = null;
         render({type: 'snapshot', peers: []});
         blocked = code === 4401 || code === 4409;
         status = code === 4409 ? '別の画面で広場に参加しています。' : code === 4401

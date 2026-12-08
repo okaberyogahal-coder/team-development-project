@@ -135,3 +135,17 @@ test('rejects generation after an account switch and drops results after publica
   api.duringGeneration(async () => { api.setSession(null); });
   assert.equal((await api.POST(postRequest(current.revision))).status, 401);
 });
+
+test('returns 422 for popularity question when all popular items refer to unpublished materials', async () => {
+  const api = fixture();
+  api.updateData({
+    materials: [],
+    candidateIds: {discover: [], history: [], interest: [], popularity: []},
+    popularity: {start: 0, end: 1, activeUsers: 5, items: [{materialId: 'unpublished-id', users: 4, ratio: 0.8, popular: true}]},
+  });
+  const {revision} = await (await api.GET(getRequest())).json();
+  const response = await api.POST(postRequest(revision, {question: 'popularity'}));
+  assert.equal(response.status, 422);
+  assert.equal(api.calls(), 0);
+  assert.equal(api.quota(), 0);
+});

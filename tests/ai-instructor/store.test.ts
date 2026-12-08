@@ -54,3 +54,15 @@ test('restarting while a request is pending cannot launch a second paid request'
  s.cancelQuestion(lease);
  assert.ok(s.beginQuestion('a',next.conversationId,0,2));
 });
+test('clearConversations invalidates active conversations without resetting the 8-hour question budget',()=>{
+ const s=new InstructorStore();
+ for(let i=0;i<20;i++){
+  const c=s.start('a',lesson,i*60001);
+  s.cancelQuestion(s.beginQuestion('a',c.conversationId,0,i*60001));
+ }
+ const before=s.start('a',lesson,20*60001);
+ s.clearConversations('a');
+ assert.throws(()=>s.get('a',before.conversationId,20*60001+1),/NOT_FOUND/);
+ const after=s.start('a',lesson,20*60001+2);
+ assert.throws(()=>s.beginQuestion('a',after.conversationId,0,20*60001+2),/LIMIT/);
+});

@@ -127,12 +127,12 @@ export function createWorldSocket() {
   }
 
   async function upgrade(request: IncomingMessage, socket: Duplex, head: Buffer) {
+    const ignoreSocketError = () => socket.destroy();
+    socket.on('error', ignoreSocketError);
     const origin = request.headers.origin;
     if (!origin || !authOrigins().origins.includes(origin)) return reject(socket, '403 Forbidden');
     if (pending >= maxPending) return reject(socket, '503 Service Unavailable');
     pending++;
-    const ignoreSocketError = () => socket.destroy();
-    socket.on('error', ignoreSocketError);
     try {
       const headers = new Headers({cookie: request.headers.cookie || ''});
       const account = await readAccountSession(headers, getDatabase);
@@ -226,7 +226,16 @@ export function createWorldSocket() {
         connection.ws.close(1001, 'Server shutting down');
       }
     }
-    return new Promise(resolve => wss.close(() => resolve()));
+    return new Promise(resolve => {
+      const forceTerminate = setTimeout(() => {
+        for (const client of wss.clients) client.terminate();
+      }, 2_500);
+      forceTerminate.unref();
+      wss.close(() => {
+        clearTimeout(forceTerminate);
+        resolve();
+      });
+    });
   }
 
   return {upgrade, close};

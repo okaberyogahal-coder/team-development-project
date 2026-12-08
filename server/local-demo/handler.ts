@@ -11,6 +11,12 @@ export function createLocalDemoHandler(options:{repo:LocalDemoRepository;environ
   const sessions=options.sessions??getLocalSessionStore();
   const attempts=options.attempts??getLoginAttempts();
   const verify=options.verify??createCredentialVerifier(resolve(process.env.MILIFE_LOCAL_DEMO_DIR??'data/local-demo'));
+  const recordQueues=new Map<string,Promise<unknown>>();
+  async function serializeRecord<T>(key:string,action:()=>Promise<T>):Promise<T>{
+    const current=(recordQueues.get(key)??Promise.resolve()).catch(()=>{}).then(action);
+    recordQueues.set(key,current);
+    try{return await current;}finally{if(recordQueues.get(key)===current)recordQueues.delete(key);}
+  }
   return async request=>{
     try{
       guardLocalRequest(request,options.environment,options.enabled,request.method!=='GET');
@@ -35,12 +41,17 @@ export function createLocalDemoHandler(options:{repo:LocalDemoRepository;environ
       }
       if(exactKeys(body,['action','materialId','kind'])&&body.action==='record'&&typeof body.materialId==='string'&&(body.kind==='view'||body.kind==='complete')){
         if(!userId)throw new LocalHttpError(401,'UNSELECTED');
-        const state=await loadLocalDemoState(options.repo,userId,now());
-        if(sessions.resolve(token,now())!==userId)throw new LocalHttpError(401,'UNSELECTED');
-        if(!request.headers.get('if-match'))throw new LocalHttpError(400,'INVALID');
-        if(request.headers.get('if-match')!==state.revision)throw new LocalHttpError(409,'STALE');
-        await options.repo.recordEvent(userId,body.materialId,body.kind,new Date(now()));
-        return localJSON(await loadLocalDemoState(options.repo,userId,now()));
+        const ifMatch=request.headers.get('if-match');
+        if(!ifMatch)throw new LocalHttpError(400,'INVALID');
+        const {materialId,kind}=body;
+        const nextState=await serializeRecord(userId,async()=>{
+          const state=await loadLocalDemoState(options.repo,userId,now());
+          if(sessions.resolve(token,now())!==userId)throw new LocalHttpError(401,'UNSELECTED');
+          if(ifMatch!==state.revision)throw new LocalHttpError(409,'STALE');
+          await options.repo.recordEvent(userId,materialId,kind,new Date(now()));
+          return loadLocalDemoState(options.repo,userId,now());
+        });
+        return localJSON(nextState);
       }
       throw new LocalHttpError(400,'INVALID');
     }catch(error){

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import { Logo } from '../../components/Logo';
 import { getCurrentUser } from '../../../server/auth/server';
 import { accountAvatarForProfile } from '../../../server/account/avatar-store';
@@ -10,6 +11,7 @@ import { V3_UNIFIED_ASSETS } from '../../../shared/avatar-development-assets';
 export const metadata: Metadata = {
   title: 'v3アバター完成版 検証 | ミライフ',
   description: '完成版6体のアバター（怒り・笑顔・おだやか）のWeb動作検証ページです。',
+  robots: { index: false, follow: false },
 };
 
 export default async function AvatarV3VerificationPage({
@@ -17,6 +19,7 @@ export default async function AvatarV3VerificationPage({
 }: {
   searchParams: Promise<{ avatarGenderFixture?: string }>;
 }) {
+  if (process.env.NODE_ENV !== 'development') notFound();
   const query = await searchParams;
   const fixture = query?.avatarGenderFixture;
   const isMale = fixture === 'male';
