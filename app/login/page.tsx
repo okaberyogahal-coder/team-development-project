@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { AuthShell } from "../components/AuthShell";
 import { LocalDemoLoginForm } from "../components/LocalDemoLoginForm";
 import { LoginForm } from "../components/LoginForm";
-import { getCurrentUser } from "../../server/auth/server";
+import { getCurrentAccountIdentity } from "../../server/auth/server";
 import { redirect } from "next/navigation";
 import { accountDestination, accountDestinationHref, accountFlowHref, profileReturn } from "../../shared/account-navigation";
 import { materialDestination } from "../../shared/materials";
@@ -18,6 +18,6 @@ export default async function LoginPage({searchParams}: {searchParams: Promise<R
   const after = profileReturn(query.after);
   const material = materialDestination(query.material, query.section, query.from);
   const destination = accountDestinationHref(next ?? 'account', after, material);
-  if (await getCurrentUser()) redirect(destination);
+  if (await getCurrentAccountIdentity()) redirect(destination);
   return <AuthShell><LoginForm destination={destination} signupHref={accountFlowHref('/signup', next, after, material)} /></AuthShell>;
 }

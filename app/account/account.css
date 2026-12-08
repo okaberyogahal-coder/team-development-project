@@ -29,6 +29,10 @@
 .account-avatar-dot { width: 8px; height: 8px; border-radius: 50%; background: #ff79a5; box-shadow: 0 0 0 4px #ffe3ec; }
 .account-avatar-stage { position: relative; flex: 1; min-height: 100px; overflow: hidden; border: 1px solid #cde4ee; border-radius: 16px; background: radial-gradient(#cbdfea 1px, transparent 1px) 0 0 / 18px 18px, #effaff; }
 .account-avatar-stage iframe { display: block; width: 100%; height: 100%; border: 0; }
+.account-avatar-poster-wrap { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px; padding: 12px; }
+.account-avatar-poster { width: auto; height: auto; max-width: 100%; max-height: calc(100% - 42px); min-height: 0; object-fit: contain; }
+.account-avatar-load-3d { flex: none; padding: 7px 14px; border: 1.5px solid #214e8a; border-radius: 999px; background: #fffef9; color: #153b78; font-size: 12px; font-weight: 800; box-shadow: 0 2px 0 #bbdfe8; cursor: pointer; }
+.account-avatar-load-3d:hover { background: #fff3ae; }
 .account-avatar-placeholder { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; padding: 16px; background: #effaff; font-size: 12px; line-height: 1.7; }
 .account-avatar-placeholder strong { font-size: 13px; }
 .account-avatar-placeholder p { margin: 0; color: #577087; }

@@ -1,0 +1,128 @@
+import {createReadStream, createWriteStream} from 'node:fs';
+import {readdir, rename, stat, unlink} from 'node:fs/promises';
+import {availableParallelism} from 'node:os';
+import {extname, join, resolve} from 'node:path';
+import {pipeline} from 'node:stream/promises';
+import {fileURLToPath} from 'node:url';
+import {constants as zlibConstants, createBrotliCompress, createGzip} from 'node:zlib';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const unityRoot = resolve(root, 'public/unity');
+const targetExtensions = new Set(['.data', '.wasm', '.js']);
+const minBytes = 16 * 1024;
+const brotliQuality = Math.min(11, Math.max(1, Number.parseInt(process.env.UNITY_BROTLI_QUALITY || '5', 10) || 5));
+const concurrency = Math.max(1, Math.min(4, availableParallelism()));
+
+async function statOrNull(filePath) {
+  try {
+    return await stat(filePath);
+  } catch {
+    return null;
+  }
+}
+
+async function compressFile(sourcePath, targetPath, createCompressor) {
+  const tempPath = `${targetPath}.${process.pid}.${Math.random().toString(16).slice(2, 8)}.tmp`;
+  try {
+    await pipeline(createReadStream(sourcePath), createCompressor(), createWriteStream(tempPath));
+    await rename(tempPath, targetPath);
+  } catch (error) {
+    await unlink(tempPath).catch(() => {});
+    throw error;
+  }
+}
+
+async function collectTargets() {
+  const entries = await readdir(unityRoot, {withFileTypes: true}).catch(() => []);
+  const targets = [];
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const buildDir = join(unityRoot, entry.name, 'Build');
+    const files = await readdir(buildDir, {withFileTypes: true}).catch(() => []);
+    for (const file of files) {
+      if (!file.isFile()) continue;
+      if (file.name.endsWith('.br') || file.name.endsWith('.gz') || file.name.endsWith('.tmp')) continue;
+      if (!targetExtensions.has(extname(file.name).toLowerCase())) continue;
+      const fullPath = join(buildDir, file.name);
+      const info = await statOrNull(fullPath);
+      if (info && info.isFile() && info.size >= minBytes) {
+        targets.push({fullPath, relPath: `${entry.name}/Build/${file.name}`, info});
+      }
+    }
+  }
+  return targets;
+}
+
+async function runPool(items, limit, worker) {
+  let cursor = 0;
+  const results = new Array(items.length);
+  const runners = Array.from({length: Math.min(limit, items.length)}, async () => {
+    while (cursor < items.length) {
+      const index = cursor++;
+      results[index] = await worker(items[index]);
+    }
+  });
+  await Promise.all(runners);
+  return results;
+}
+
+async function main() {
+  const targets = await collectTargets();
+  if (!targets.length) {
+    console.log('compress-unity: no Unity Build artifacts found under public/unity.');
+    return;
+  }
+
+  const results = await runPool(targets, concurrency, async ({fullPath, relPath, info}) => {
+    const brPath = `${fullPath}.br`;
+    const gzPath = `${fullPath}.gz`;
+    let updated = 0;
+
+    let brStat = await statOrNull(brPath);
+    if (!brStat || brStat.size === 0 || brStat.mtimeMs < info.mtimeMs) {
+      await compressFile(fullPath, brPath, () => createBrotliCompress({
+        params: {
+          [zlibConstants.BROTLI_PARAM_QUALITY]: brotliQuality,
+          [zlibConstants.BROTLI_PARAM_SIZE_HINT]: info.size,
+        },
+      }));
+      brStat = await stat(brPath);
+      updated++;
+    }
+
+    let gzStat = await statOrNull(gzPath);
+    if (!gzStat || gzStat.size === 0 || gzStat.mtimeMs < info.mtimeMs) {
+      await compressFile(fullPath, gzPath, () => createGzip({level: 6}));
+      gzStat = await stat(gzPath);
+      updated++;
+    }
+
+    return {relPath, raw: info.size, br: brStat.size, gz: gzStat.size, updated};
+  });
+
+  let totalRaw = 0;
+  let totalBr = 0;
+  let totalGz = 0;
+  let generated = 0;
+
+  for (const {relPath, raw, br, gz, updated} of results) {
+    totalRaw += raw;
+    totalBr += br;
+    totalGz += gz;
+    generated += updated;
+    const brPct = ((1 - br / raw) * 100).toFixed(1);
+    const gzPct = ((1 - gz / raw) * 100).toFixed(1);
+    console.log(
+      `compress-unity: ${relPath}  raw=${(raw / 1048576).toFixed(2)}MB  br=${(br / 1048576).toFixed(2)}MB (-${brPct}%)  gz=${(gz / 1048576).toFixed(2)}MB (-${gzPct}%)`,
+    );
+  }
+
+  console.log(
+    `compress-unity: total raw=${(totalRaw / 1048576).toFixed(2)}MB -> br=${(totalBr / 1048576).toFixed(2)}MB (-${((1 - totalBr / totalRaw) * 100).toFixed(1)}%), gz=${(totalGz / 1048576).toFixed(2)}MB (-${((1 - totalGz / totalRaw) * 100).toFixed(1)}%) [updated ${generated} files, concurrency=${concurrency}]`,
+  );
+}
+
+main().catch(error => {
+  console.error('compress-unity failed:', error);
+  process.exitCode = 1;
+});

@@ -6,12 +6,12 @@ import { Footer } from "./components/Footer";
 import { Header } from "./components/Header";
 import { HeroSection } from "./components/HeroSection";
 import { ScrollReveal } from "./components/ScrollReveal";
-import { getCurrentUser } from "../server/auth/server";
+import { getCurrentAccountIdentity } from "../server/auth/server";
 
 import "./home.css";
 
 export default async function Home() {
-  const authenticated = Boolean(await getCurrentUser());
+  const authenticated = Boolean(await getCurrentAccountIdentity());
   return (
     <main className="home-page">
       <Header authenticated={authenticated} />

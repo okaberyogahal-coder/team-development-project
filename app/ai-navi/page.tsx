@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { isLocalDemoUrl } from '../../server/ai-navi/demo-handler';
 import { readNaviModelConfig } from '../../server/ai-navi/model-config';
-import { getCurrentUser } from '../../server/auth/server';
+import { getCurrentAccountIdentity } from '../../server/auth/server';
 import {LocalDemoWorkspace} from './LocalDemoWorkspace';
 import {NaviContent} from './NaviContent';
 import {accountFlowHref} from '../../shared/account-navigation';
@@ -20,7 +20,7 @@ export default async function AiNaviPage() {
     const provider = readNaviModelConfig('demo').provider ?? 'openai';
     return <LocalDemoWorkspace provider={provider} />;
   }
-  if (!await getCurrentUser()) redirect(accountFlowHref('/login', 'ai-navi'));
+  if (!await getCurrentAccountIdentity()) redirect(accountFlowHref('/login', 'ai-navi'));
   return <main className="navi-page">
     <div>
       <Link href="/plaza">← 広場へ</Link>

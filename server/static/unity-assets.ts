@@ -1,0 +1,137 @@
+import {createReadStream} from 'node:fs';
+import {stat} from 'node:fs/promises';
+import type {IncomingMessage, ServerResponse} from 'node:http';
+import {extname, resolve, sep} from 'node:path';
+import {pipeline} from 'node:stream/promises';
+
+const UNITY_BUILD_PATH = /^\/unity\/([^/]+)\/Build\/([^/]+)$/;
+const VERSIONED_BUILD_DIR = /20\d{6}/;
+
+const CONTENT_TYPES: Record<string, string> = {
+  '.wasm': 'application/wasm',
+  '.data': 'application/octet-stream',
+  '.js': 'application/javascript; charset=utf-8',
+};
+
+function acceptEncodingMatches(header: string | undefined, encoding: 'br' | 'gzip'): boolean {
+  if (!header) return false;
+  const pattern = new RegExp(`(?:^|,)\\s*${encoding}(?:\\s*;\\s*q=([0-9.]+))?\\s*(?:,|$)`, 'i');
+  const match = header.match(pattern);
+  if (!match) return false;
+  if (match[1] === undefined) return true;
+  return Number.parseFloat(match[1]) > 0;
+}
+
+function etagMatches(ifNoneMatch: string | undefined, etag: string): boolean {
+  if (!ifNoneMatch) return false;
+  if (ifNoneMatch.trim() === '*') return true;
+  return ifNoneMatch.split(',').some(candidate => candidate.trim() === etag);
+}
+
+async function statRegularFile(filePath: string) {
+  try {
+    const info = await stat(filePath);
+    return info.isFile() ? info : null;
+  } catch {
+    return null;
+  }
+}
+
+export function createUnityAssetHandler(publicRoot = resolve(process.cwd(), 'public')) {
+  const unityRoot = resolve(publicRoot, 'unity');
+  const unityPrefix = unityRoot.endsWith(sep) ? unityRoot : unityRoot + sep;
+
+  return async function tryServeUnityAsset(request: IncomingMessage, response: ServerResponse): Promise<boolean> {
+    if (request.method !== 'GET' && request.method !== 'HEAD') return false;
+    if (!request.url) return false;
+
+    let pathname: string;
+    try {
+      pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+    } catch {
+      return false;
+    }
+
+    const match = UNITY_BUILD_PATH.exec(pathname);
+    if (!match) return false;
+    const [, buildDir, fileName] = match;
+    if (fileName.includes('..') || fileName.includes('\\') || fileName.includes('\0')) return false;
+
+    const ext = extname(fileName).toLowerCase();
+    const contentType = CONTENT_TYPES[ext];
+    if (!contentType) return false;
+
+    const rawPath = resolve(unityRoot, buildDir, 'Build', fileName);
+    if (!rawPath.startsWith(unityPrefix)) return false;
+
+    const rawStat = await statRegularFile(rawPath);
+    if (!rawStat) return false;
+
+    const acceptEncoding = typeof request.headers['accept-encoding'] === 'string'
+      ? request.headers['accept-encoding']
+      : undefined;
+
+    let servedPath = rawPath;
+    let servedStat = rawStat;
+    let encoding: 'br' | 'gzip' | 'identity' = 'identity';
+
+    if (acceptEncodingMatches(acceptEncoding, 'br')) {
+      const brPath = `${rawPath}.br`;
+      const brStat = await statRegularFile(brPath);
+      if (brStat && brStat.size > 0 && brStat.mtimeMs >= rawStat.mtimeMs) {
+        servedPath = brPath;
+        servedStat = brStat;
+        encoding = 'br';
+      }
+    }
+    if (encoding === 'identity' && acceptEncodingMatches(acceptEncoding, 'gzip')) {
+      const gzPath = `${rawPath}.gz`;
+      const gzStat = await statRegularFile(gzPath);
+      if (gzStat && gzStat.size > 0 && gzStat.mtimeMs >= rawStat.mtimeMs) {
+        servedPath = gzPath;
+        servedStat = gzStat;
+        encoding = 'gzip';
+      }
+    }
+
+    const etag = `"${servedStat.size.toString(16)}-${Math.trunc(servedStat.mtimeMs).toString(16)}-${encoding}"`;
+    const cacheControl = VERSIONED_BUILD_DIR.test(buildDir)
+      ? 'public, max-age=31536000, immutable'
+      : 'public, max-age=300, stale-while-revalidate=3600';
+
+    response.setHeader('Content-Type', contentType);
+    response.setHeader('Cache-Control', cacheControl);
+    response.setHeader('ETag', etag);
+    response.setHeader('Last-Modified', servedStat.mtime.toUTCString());
+    response.setHeader('Vary', 'Accept-Encoding');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+    if (encoding !== 'identity') response.setHeader('Content-Encoding', encoding);
+
+    const ifNoneMatch = typeof request.headers['if-none-match'] === 'string'
+      ? request.headers['if-none-match']
+      : undefined;
+    if (etagMatches(ifNoneMatch, etag)) {
+      response.statusCode = 304;
+      response.end();
+      return true;
+    }
+
+    response.setHeader('Content-Length', String(servedStat.size));
+    response.statusCode = 200;
+    if (request.method === 'HEAD') {
+      response.end();
+      return true;
+    }
+
+    const stream = createReadStream(servedPath);
+    try {
+      await pipeline(stream, response);
+    } catch {
+      stream.destroy();
+      if (!response.headersSent) response.statusCode = 500;
+      if (!response.writableEnded) response.end();
+    }
+    return true;
+  };
+}

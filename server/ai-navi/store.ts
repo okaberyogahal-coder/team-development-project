@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient } from '../../generated/prisma/client';
 import { naviQuestions, type NaviQuestion } from '../../shared/ai-navi-questions';
 import { selectCandidates } from './candidates';
+import { readCachedNaviPopularity, writeCachedNaviPopularity } from './popularity-cache';
 import {publishedMaterial as published} from '../materials/store';
 import type { DiscoveryContext, LearningEvent, NaviData } from './types';
 
@@ -15,26 +16,60 @@ export function readNaviMaterial(db: PrismaClient, id: string) {
   });
 }
 
-async function findMatchingMaterialIds(db: Prisma.TransactionClient, topics: string[]) {
-  const terms = [...new Set(topics.map(topic => topic.normalize('NFKC').trim().toLowerCase()).filter(Boolean))];
-  if (!terms.length) return [];
-  const rows = await db.$queryRaw<{id: string}[]>`
-    SELECT m.id
-    FROM app.learning_materials m
-    JOIN app.media_assets a ON a.id = m.media_asset_id
-    WHERE m.status = 'PUBLISHED' AND m.deleted_at IS NULL AND a.status = 'READY'
-      AND EXISTS (
-        SELECT 1
-        FROM unnest(ARRAY[m.category::text] || m.tags) AS tags(label)
-        CROSS JOIN LATERAL (SELECT lower(btrim(normalize(tags.label, NFKC))) AS label) AS topic
-        CROSS JOIN jsonb_array_elements_text(${JSON.stringify(terms)}::jsonb) AS terms(label)
-        WHERE topic.label <> ''
-          AND (strpos(topic.label, terms.label) > 0 OR strpos(terms.label, topic.label) > 0)
-      )
-    ORDER BY m.id
-    LIMIT 20
+function normalizeTopicTerms(topics: string[]) {
+  return [...new Set(topics.map(topic => topic.normalize('NFKC').trim().toLowerCase()).filter(Boolean))];
+}
+
+async function findMatchingMaterialIdsByGroup(
+  db: Prisma.TransactionClient,
+  historyTopics: string[],
+  interestTopics: string[],
+): Promise<{historyMatches: string[]; interestMatches: string[]}> {
+  const historyTerms = normalizeTopicTerms(historyTopics);
+  const interestTerms = normalizeTopicTerms(interestTopics);
+  if (!historyTerms.length && !interestTerms.length) return {historyMatches: [], interestMatches: []};
+  const rows = await db.$queryRaw<{grp: string; id: string}[]>`
+    WITH candidates AS (
+      SELECT m.id,
+        ARRAY(
+          SELECT lower(btrim(normalize(tags.label, NFKC)))
+          FROM unnest(ARRAY[m.category::text] || m.tags) AS tags(label)
+          WHERE btrim(normalize(tags.label, NFKC)) <> ''
+        ) AS labels
+      FROM app.learning_materials m
+      JOIN app.media_assets a ON a.id = m.media_asset_id
+      WHERE m.status = 'PUBLISHED' AND m.deleted_at IS NULL AND a.status = 'READY'
+    ),
+    matched AS (
+      SELECT 'history'::text AS grp, c.id, row_number() OVER (ORDER BY c.id) AS rn
+      FROM candidates c
+      WHERE jsonb_array_length(${JSON.stringify(historyTerms)}::jsonb) > 0
+        AND EXISTS (
+          SELECT 1
+          FROM unnest(c.labels) AS topic(label)
+          CROSS JOIN jsonb_array_elements_text(${JSON.stringify(historyTerms)}::jsonb) AS terms(label)
+          WHERE strpos(topic.label, terms.label) > 0 OR strpos(terms.label, topic.label) > 0
+        )
+      UNION ALL
+      SELECT 'interest'::text AS grp, c.id, row_number() OVER (ORDER BY c.id) AS rn
+      FROM candidates c
+      WHERE jsonb_array_length(${JSON.stringify(interestTerms)}::jsonb) > 0
+        AND EXISTS (
+          SELECT 1
+          FROM unnest(c.labels) AS topic(label)
+          CROSS JOIN jsonb_array_elements_text(${JSON.stringify(interestTerms)}::jsonb) AS terms(label)
+          WHERE strpos(topic.label, terms.label) > 0 OR strpos(terms.label, topic.label) > 0
+        )
+    )
+    SELECT grp, id FROM matched WHERE rn <= 20 ORDER BY grp, id
   `;
-  return rows.map(row => row.id);
+  const historyMatches: string[] = [];
+  const interestMatches: string[] = [];
+  for (const row of rows) {
+    if (row.grp === 'history') historyMatches.push(row.id);
+    else if (row.grp === 'interest') interestMatches.push(row.id);
+  }
+  return {historyMatches, interestMatches};
 }
 
 async function readPopularity(db: Prisma.TransactionClient, end: Date) {
@@ -73,7 +108,16 @@ async function readPopularity(db: Prisma.TransactionClient, end: Date) {
   };
 }
 
-export async function readNaviData(db: PrismaClient, userId: string, now = new Date()): Promise<NaviData> {
+export async function readNaviData(
+  db: PrismaClient,
+  userId: string,
+  customNow?: Date,
+  options?: {popularityCacheTtlMs?: number},
+): Promise<NaviData> {
+  const now = customNow ?? new Date();
+  const cacheTtlMs = !customNow && options?.popularityCacheTtlMs ? options.popularityCacheTtlMs : 0;
+  const reusablePopularity = cacheTtlMs > 0 ? readCachedNaviPopularity(db, now.getTime()) : null;
+
   return db.$transaction(async tx => {
     const profile = await tx.user.findUnique({
       where: {id: userId},
@@ -106,15 +150,24 @@ export async function readNaviData(db: PrismaClient, userId: string, now = new D
       ...completed.flatMap(row => row.completedAt ? [historyEntry(row, 'complete', row.completedAt)] : []),
     ].sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id)).slice(0, historyLimit);
 
-    const popularity = await readPopularity(tx, now);
+    let popularity = reusablePopularity;
+    if (!popularity) {
+      popularity = await readPopularity(tx, now);
+      if (cacheTtlMs > 0) {
+        writeCachedNaviPopularity(db, popularity, now.getTime() + cacheTtlMs);
+      }
+    }
     const catalogOrder = [{createdAt: 'desc'}, {id: 'asc'}] satisfies Prisma.LearningMaterialOrderByWithRelationInput[];
     const recent = await tx.learningMaterial.findMany({
       where: published, select: {id: true}, orderBy: catalogOrder, take: 24,
     });
     const recentIds = recent.map(item => item.id);
     const popularIds = popularity.items.map(item => item.materialId);
-    const historyMatches = await findMatchingMaterialIds(tx, history.flatMap(item => item.topics));
-    const interestMatches = await findMatchingMaterialIds(tx, interests.map(item => item.label));
+    const {historyMatches, interestMatches} = await findMatchingMaterialIdsByGroup(
+      tx,
+      history.flatMap(item => item.topics),
+      interests.map(item => item.label),
+    );
     const historyIds = [...history.map(item => item.materialId), ...historyMatches, ...recentIds];
     const interestIds = [...interestMatches, ...recentIds];
     const candidateIds = {

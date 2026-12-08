@@ -2,7 +2,7 @@ import Link from 'next/link';
 import {notFound, redirect} from 'next/navigation';
 import {accountFlowHref} from '../../../shared/account-navigation';
 import {materialDestination, materialFiles} from '../../../shared/materials';
-import {getCurrentUser} from '../../../server/auth/server';
+import {getCurrentAccountIdentity} from '../../../server/auth/server';
 import {getDatabase} from '../../../server/db/client';
 import {materialFileSelect, publishedMaterial, readyMaterialFile} from '../../../server/materials/store';
 import {pilotLesson, pilotQuestions, readPilotModelConfig, readPilotProgress} from '../../../server/ai-instructor/pilot';
@@ -17,8 +17,8 @@ export default async function MaterialPage({params, searchParams}: {
   const query = await searchParams;
   const destination = materialDestination(id, query.section, query.from);
   if (!destination) notFound();
-  const user = await getCurrentUser();
-  if (!user) redirect(accountFlowHref('/login', 'material-detail', undefined, destination));
+  const identity = await getCurrentAccountIdentity();
+  if (!identity) redirect(accountFlowHref('/login', 'material-detail', undefined, destination));
   const db = getDatabase();
   const item = await db.learningMaterial.findFirst({where: {id: destination.id, ...publishedMaterial}, select: {
     id: true, title: true, description: true, kind: true, category: true, version: true, media: {select: materialFileSelect},
@@ -27,7 +27,7 @@ export default async function MaterialPage({params, searchParams}: {
   if (!item) notFound();
   const file = readyMaterialFile(item.kind, item.media);
   const lesson = file && pilotLesson(item.id, item.version);
-  const progress = lesson ? await readPilotProgress(db, user.id, lesson).catch(() => null) : null;
+  const progress = lesson ? await readPilotProgress(db, identity.userId, lesson).catch(() => null) : null;
   const model = lesson ? readPilotModelConfig() : null;
   const player = file ? <MaterialPlayer id={item.id} mediaId={file.id} kind={item.kind} title={item.title} />
     : <p>この教材はファイルを閲覧できる状態になっていません。</p>;

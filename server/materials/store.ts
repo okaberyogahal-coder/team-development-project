@@ -1,6 +1,7 @@
 import {randomUUID} from 'node:crypto';
 import {Prisma, type PrismaClient} from '../../generated/prisma/client';
 import {materialFiles, type EditableMaterial, type MaterialKind} from '../../shared/materials';
+import {invalidateNaviPopularityCache} from '../ai-navi/popularity-cache';
 import {getMaterialStorage} from './storage';
 import {MaterialError, parseMaterialChange, readMaterialFile} from './validation';
 
@@ -66,6 +67,7 @@ export async function saveMaterial(db: PrismaClient, authorId: string, id: strin
       if (deleted && await db.learningMaterial.findFirst({where: {id, authorId, deletedAt: {not: null}}, select: {id: true}})) return null;
       throw conflict();
     }
+    invalidateNaviPopularityCache();
     if (deleted) return null;
     return editableMaterial({...previous, status: 'HIDDEN', version: previous.version + 1});
   }
@@ -83,6 +85,7 @@ export async function saveMaterial(db: PrismaClient, authorId: string, id: strin
     title, description, category, kind, status, ...(!sameKind ? {mediaAssetId: null} : {}), version: {increment: 1},
   }});
   if (!result.count) throw conflict();
+  if (status !== previous.status) invalidateNaviPopularityCache();
   return editableMaterial({...previous, title, description, category, kind, status,
     media: sameKind ? previous.media : null, version: previous.version + 1});
 }

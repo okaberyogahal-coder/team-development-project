@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { AuthShell } from "../components/AuthShell";
 import { SignupForm } from "../components/SignupForm";
-import { getCurrentUser } from "../../server/auth/server";
+import { getCurrentAccountIdentity } from "../../server/auth/server";
 import { redirect } from "next/navigation";
 import { accountDestination, accountDestinationHref, accountDestinationLabel, accountFlowHref, profileReturn } from "../../shared/account-navigation";
 import { materialDestination } from "../../shared/materials";
@@ -11,7 +11,7 @@ export default async function SignupPage({searchParams}: {searchParams: Promise<
   const next = accountDestination(query.next);
   const after = profileReturn(query.after);
   const material = materialDestination(query.material, query.section, query.from);
-  if (await getCurrentUser()) redirect(accountDestinationHref(next ?? 'account', after, material));
+  if (await getCurrentAccountIdentity()) redirect(accountDestinationHref(next ?? 'account', after, material));
   const destination = next ?? 'plaza';
   return <AuthShell><SignupForm
     destinationHref={accountDestinationHref(destination, after, material)}

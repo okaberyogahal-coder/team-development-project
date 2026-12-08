@@ -18,9 +18,11 @@ export function PlazaPeople({ownerId, liveIds, selection}: {
   const request = useRef<AbortController | null>(null);
   const [people, setPeople] = useState<PlazaPerson[] | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
   const [presenceError, setPresenceError] = useState('');
   const [requestMessage, setRequestMessage] = useState<{text: string; failed: boolean} | null>(null);
   const [sending, setSending] = useState(false);
+  const wsPresenceActive = liveIds != null;
   const available = liveIds ? people?.filter(person => liveIds.has(person.id)) : people;
   const selected = available?.find(person => person.id === selectedId);
   const waitingForProfile = !!selectedId && !!liveIds?.has(selectedId) && !presenceError;
@@ -49,16 +51,29 @@ export function PlazaPeople({ownerId, liveIds, selection}: {
 
   useEffect(() => {
     const initial = window.setTimeout(() => void refresh(), 0);
-    const timer = window.setInterval(() => void refresh(), plazaHeartbeatMs);
     return () => {
       window.clearTimeout(initial);
-      window.clearInterval(timer);
       presence.current?.abort();
       presence.current = null;
       request.current?.abort();
       request.current = null;
     };
   }, [refresh]);
+
+  useEffect(() => {
+    // Once the WebSocket maintains presence in batch on the server, avoid polling
+    // while the roster dialog is closed; always pause while the tab is hidden.
+    if (wsPresenceActive && !dialogOpen) return;
+    const poll = () => {
+      if (document.visibilityState === 'visible') void refresh();
+    };
+    const timer = window.setInterval(poll, plazaHeartbeatMs);
+    document.addEventListener('visibilitychange', poll);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', poll);
+    };
+  }, [refresh, wsPresenceActive, dialogOpen]);
 
   useEffect(() => {
     if (dialog.current?.open) title.current?.focus();
@@ -73,6 +88,7 @@ export function PlazaPeople({ownerId, liveIds, selection}: {
       setSelectedId(selection.id);
       setRequestMessage(null);
       if (!dialog.current?.open) dialog.current?.showModal();
+      setDialogOpen(true);
       title.current?.focus();
       void refresh();
     }, 0);
@@ -81,6 +97,7 @@ export function PlazaPeople({ownerId, liveIds, selection}: {
 
   function showPeople() {
     dialog.current?.showModal();
+    setDialogOpen(true);
     title.current?.focus();
     void refresh();
   }
@@ -130,7 +147,7 @@ export function PlazaPeople({ownerId, liveIds, selection}: {
       <button ref={trigger} className="world-people-trigger" type="button" aria-haspopup="dialog" onClick={showPeople}>
         広場にいる人
       </button>
-      <dialog ref={dialog} className="world-people-dialog" aria-labelledby={titleId} onClose={() => trigger.current?.focus()}>
+      <dialog ref={dialog} className="world-people-dialog" aria-labelledby={titleId} onClose={() => { setDialogOpen(false); trigger.current?.focus(); }}>
         <header>
           <h2 id={titleId} ref={title} tabIndex={-1}>{selectedId ? 'プロフィール' : '広場にいる人'}</h2>
           <button type="button" onClick={() => dialog.current?.close()}>閉じる</button>

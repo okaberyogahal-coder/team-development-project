@@ -314,6 +314,7 @@ model LearningMaterial {
   studyProgress MaterialStudyProgress[]
 
   @@index([status, deletedAt, createdAt])
+  @@index([status, deletedAt, category, createdAt])
   @@index([authorId, createdAt])
   @@index([mediaAssetId, authorId])
   @@map("learning_materials")
@@ -332,7 +333,9 @@ model MaterialProgress {
   material        LearningMaterial @relation(fields: [materialId], references: [id], onDelete: Restrict)
 
   @@id([userId, materialId])
+  @@index([userId, startedAt])
   @@index([userId, completedAt])
+  @@index([startedAt])
   @@index([materialId])
   @@map("material_progress")
   @@schema("app")

@@ -1,6 +1,6 @@
 import {materialIdPattern} from '../../../../shared/materials';
 import {authJson, checkOrigin, readAuthJson} from '../../../../server/auth/http';
-import {getCurrentUser} from '../../../../server/auth/server';
+import {getCurrentAccountIdentity} from '../../../../server/auth/server';
 import {getDatabase} from '../../../../server/db/client';
 import {saveMaterial} from '../../../../server/materials/store';
 import {MaterialError, parseMaterialChange} from '../../../../server/materials/validation';
@@ -8,12 +8,12 @@ import {MaterialError, parseMaterialChange} from '../../../../server/materials/v
 export async function POST(request: Request, {params}: {params: Promise<{id: string}>}) {
   if (!checkOrigin(request)) return authJson({message: 'この操作を受け付けられません。'}, 403);
   try {
-    const user = await getCurrentUser();
-    if (!user) return authJson({message: 'ログインしてから教材を管理してください。'}, 401);
+    const identity = await getCurrentAccountIdentity();
+    if (!identity) return authJson({message: 'ログインしてから教材を管理してください。'}, 401);
     const {id} = await params;
     if (!materialIdPattern.test(id)) return authJson({message: '教材が見つかりません。'}, 404);
     const body = await readAuthJson(request).catch(() => { throw new MaterialError(400, '保存内容を確認してください。'); });
-    return authJson(await saveMaterial(getDatabase(), user.id, id, parseMaterialChange(body)));
+    return authJson(await saveMaterial(getDatabase(), identity.userId, id, parseMaterialChange(body)));
   } catch (error) {
     if (error instanceof MaterialError) return authJson({message: error.message}, error.status);
     return authJson({message: '教材を保存できませんでした。もう一度お試しください。'}, 503);

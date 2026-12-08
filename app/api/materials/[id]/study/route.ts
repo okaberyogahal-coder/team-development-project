@@ -1,5 +1,5 @@
 import { allowAuthAttempt, authJson, checkOrigin } from '../../../../../server/auth/http';
-import { readAccountSession } from '../../../../../server/auth/session';
+import { readAccountIdentity } from '../../../../../server/auth/session';
 import { getDatabase } from '../../../../../server/db/client';
 import { readInstructorJSON } from '../../../../../server/ai-instructor/http';
 import { generateTutorReply } from '../../../../../server/ai-instructor/model';
@@ -50,7 +50,7 @@ export async function POST(request: Request, {params}: {params: Promise<{id: str
   const {id} = await params;
   if (!materialIdPattern.test(id)) return failure('NOT_FOUND');
   try {
-    const session = await readAccountSession(request.headers, getDatabase);
+    const session = await readAccountIdentity(request.headers, getDatabase);
     if (!session) return failure('UNSELECTED');
     const db = getDatabase();
     const body = await readInstructorJSON(request);
@@ -63,7 +63,7 @@ export async function POST(request: Request, {params}: {params: Promise<{id: str
     if (!section) return failure('INVALID');
 
     if (form.action === 'section' && exactKeys(form, ['action', 'version', 'sectionId'])) {
-      await savePilotProgress(db, session.user.id, lesson, section.id);
+      await savePilotProgress(db, session.userId, lesson, section.id);
       return authJson({saved: true});
     }
     if (form.action === 'answer' && exactKeys(form, ['action', 'version', 'sectionId', 'questionId', 'choice'])) {
@@ -72,7 +72,7 @@ export async function POST(request: Request, {params}: {params: Promise<{id: str
       try { grade = gradePilotQuestion(form.questionId, form.choice); }
       catch { return failure('INVALID'); }
       if (grade.sectionId !== section.id) return failure('INVALID');
-      const result = await savePilotProgress(db, session.user.id, lesson, section.id, {
+      const result = await savePilotProgress(db, session.userId, lesson, section.id, {
         questionId: form.questionId, choice: form.choice,
       });
       return authJson({result});
@@ -99,14 +99,19 @@ export async function POST(request: Request, {params}: {params: Promise<{id: str
     if (conversation.materialId !== lesson.id || conversation.materialVersion !== lesson.version) return failure('STALE');
     const lease = store.beginQuestion(session.sessionId, conversation.conversationId, Number(form.sequence), now);
     try {
-      if (!await allowAuthAttempt(db, 'material-tutor-question', session.user.id, 3)) return failure('RATE_LIMIT');
-      const before = await readAccountSession(request.headers, getDatabase);
-      if (before?.sessionId !== session.sessionId || before.user.id !== session.user.id) return failure('UNSELECTED');
-      if ((await readPublishedPilot(db, lesson.id))?.version !== lesson.version) return failure('STALE');
+      if (!await allowAuthAttempt(db, 'material-tutor-question', session.userId, 3)) return failure('RATE_LIMIT');
+      const [before, beforeLesson] = await Promise.all([
+        readAccountIdentity(request.headers, getDatabase),
+        readPublishedPilot(db, lesson.id),
+      ]);
+      if (before?.sessionId !== session.sessionId || before.userId !== session.userId) return failure('UNSELECTED');
+      if (beforeLesson?.version !== lesson.version) return failure('STALE');
       const reply = await generateTutorReply({lesson: lease.lesson, messages: lease.messages, question}, config);
-      const current = await readAccountSession(request.headers, getDatabase);
-      if (current?.sessionId !== session.sessionId || current.user.id !== session.user.id) return failure('UNSELECTED');
-      const reloaded = await readPublishedPilot(db, lesson.id);
+      const [current, reloaded] = await Promise.all([
+        readAccountIdentity(request.headers, getDatabase),
+        readPublishedPilot(db, lesson.id),
+      ]);
+      if (current?.sessionId !== session.sessionId || current.userId !== session.userId) return failure('UNSELECTED');
       if (reloaded?.version !== lesson.version) return failure('STALE');
       return authJson({conversation: store.finishQuestion(lease, question, reply, Date.now())});
     } finally {

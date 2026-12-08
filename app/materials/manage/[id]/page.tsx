@@ -2,7 +2,7 @@ import Link from 'next/link';
 import {notFound, redirect} from 'next/navigation';
 import {accountFlowHref} from '../../../../shared/account-navigation';
 import {materialIdPattern} from '../../../../shared/materials';
-import {getCurrentUser} from '../../../../server/auth/server';
+import {getCurrentAccountIdentity} from '../../../../server/auth/server';
 import {getDatabase} from '../../../../server/db/client';
 import {editableMaterial, readOwnedMaterial} from '../../../../server/materials/store';
 import {MaterialEditor} from '../MaterialEditor';
@@ -10,11 +10,11 @@ import {MaterialEditor} from '../MaterialEditor';
 export default async function EditMaterialPage({params, searchParams}: {
   params: Promise<{id: string}>; searchParams: Promise<{saved?: string}>;
 }) {
-  const user = await getCurrentUser();
-  if (!user) redirect(accountFlowHref('/login', 'materials-manage'));
+  const identity = await getCurrentAccountIdentity();
+  if (!identity) redirect(accountFlowHref('/login', 'materials-manage'));
   const {id} = await params;
   const creating = id === 'new';
-  const existing = materialIdPattern.test(id) ? await readOwnedMaterial(getDatabase(), user.id, id) : null;
+  const existing = materialIdPattern.test(id) ? await readOwnedMaterial(getDatabase(), identity.userId, id) : null;
   if (!creating && !existing) notFound();
   return <>
     <Link href="/materials/manage">← 自分の教材</Link>
