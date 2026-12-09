@@ -1,3 +1,7 @@
+import {randomUUID} from 'node:crypto';
+import {open, unlink, type FileHandle} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {
   materialCategories, materialDescriptionLimit, materialFiles, materialKinds, materialTitleLimit, type MaterialKind,
 } from '../../shared/materials';
@@ -43,30 +47,62 @@ export function parseMaterialChange(value: unknown): MaterialChange {
   return {action, version, title, description, category, kind} as const;
 }
 
-function validMp4(bytes: Buffer) {
-  if (bytes.length < 24 || bytes.toString('latin1', 4, 8) !== 'ftyp') return false;
+async function readExact(handle: FileHandle, length: number, position: number): Promise<Buffer | null> {
+  const buf = Buffer.allocUnsafe(length);
+  let read = 0;
+  while (read < length) {
+    const res = await handle.read(buf, read, length - read, position + read);
+    if (res.bytesRead === 0) return null;
+    read += res.bytesRead;
+  }
+  return buf;
+}
+
+async function validMp4File(handle: FileHandle, fileSize: number): Promise<boolean> {
+  if (fileSize < 24) return false;
+  const ftyp = await readExact(handle, 8, 0);
+  if (!ftyp || ftyp.toString('latin1', 4, 8) !== 'ftyp') return false;
   let metadata = false, media = false;
-  for (let offset = 0; offset <= bytes.length - 8;) {
-    let size = bytes.readUInt32BE(offset);
+  for (let offset = 0; offset <= fileSize - 8;) {
+    const box = await readExact(handle, 8, offset);
+    if (!box) return false;
+    let size = box.readUInt32BE(0);
     let header = 8;
     if (size === 1) {
-      if (offset > bytes.length - 16) return false;
-      const extendedSize = bytes.readBigUInt64BE(offset + 8);
-      if (extendedSize > BigInt(bytes.length - offset)) return false;
+      if (offset > fileSize - 16) return false;
+      const ext = await readExact(handle, 8, offset + 8);
+      if (!ext) return false;
+      const extendedSize = ext.readBigUInt64BE(0);
+      if (extendedSize > BigInt(fileSize - offset)) return false;
       size = Number(extendedSize);
       header = 16;
-    } else if (size === 0) size = bytes.length - offset;
-    if (size < header || offset + size > bytes.length) return false;
-    const type = bytes.toString('latin1', offset + 4, offset + 8);
+    } else if (size === 0) size = fileSize - offset;
+    if (size < header || offset + size > fileSize) return false;
+    const type = box.toString('latin1', 4, 8);
     if (type === 'moov') metadata = size > header;
     if (type === 'mdat') media = size > header;
     offset += size;
-    if (offset === bytes.length) return metadata && media;
+    if (offset === fileSize) return metadata && media;
   }
   return false;
 }
 
-export async function readMaterialFile(request: Request, kind: MaterialKind) {
+async function validPdfFile(handle: FileHandle, fileSize: number): Promise<boolean> {
+  if (fileSize < 12) return false;
+  const head = await readExact(handle, 8, 0);
+  if (!head || !/^%PDF-\d\.\d/.test(head.toString('latin1'))) return false;
+  const tailLen = Math.min(1024, fileSize);
+  const tail = await readExact(handle, tailLen, fileSize - tailLen);
+  return Boolean(tail && /%%EOF\s*$/.test(tail.toString('latin1')));
+}
+
+export type StagedMaterialFile = {
+  filePath: string;
+  size: number;
+  cleanup: () => Promise<void>;
+};
+
+export async function readMaterialFile(request: Request, kind: MaterialKind): Promise<StagedMaterialFile> {
   const file = materialFiles[kind];
   const limit = file.mib * 1024 ** 2;
   const mime = request.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
@@ -77,9 +113,12 @@ export async function readMaterialFile(request: Request, kind: MaterialKind) {
   if (Number(request.headers.get('content-length')) > limit) throw sizeError();
   const reader = request.body?.getReader();
   if (!reader) throw new MaterialError(400, 'ファイルを選んでください。');
-  const chunks: Uint8Array[] = [];
+  const filePath = join(tmpdir(), `melife-material-${randomUUID()}`);
+  const cleanup = () => unlink(filePath).catch(() => {});
+  let handle: FileHandle | null = null;
   let length = 0;
   try {
+    handle = await open(filePath, 'wx+', 0o600);
     while (true) {
       const {done, value} = await reader.read();
       if (done) break;
@@ -88,14 +127,22 @@ export async function readMaterialFile(request: Request, kind: MaterialKind) {
         void reader.cancel().catch(() => {});
         throw sizeError();
       }
-      chunks.push(value);
+      await handle.write(value);
     }
-  } finally { reader.releaseLock(); }
-  const bytes = Buffer.concat(chunks, length);
-  const valid = kind === 'VIDEO' ? validMp4(bytes)
-    : /^%PDF-\d\.\d/.test(bytes.toString('latin1', 0, 8)) && /%%EOF\s*$/.test(bytes.subarray(-1024).toString('latin1'));
-  if (!valid) throw new MaterialError(415, `ファイルの内容を確認できません。再生できる ${file.extension.toUpperCase()} を選んでください。`);
-  return bytes;
+    const valid = kind === 'VIDEO'
+      ? await validMp4File(handle, length)
+      : await validPdfFile(handle, length);
+    if (!valid) throw new MaterialError(415, `ファイルの内容を確認できません。再生できる ${file.extension.toUpperCase()} を選んでください。`);
+    await handle.close();
+    handle = null;
+    return {filePath, size: length, cleanup};
+  } catch (error) {
+    if (handle) await handle.close().catch(() => {});
+    await cleanup();
+    throw error;
+  } finally {
+    reader.releaseLock();
+  }
 }
 
 export function getMaterialRange(value: string | null, size: number) {

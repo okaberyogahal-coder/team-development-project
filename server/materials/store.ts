@@ -95,15 +95,15 @@ export async function attachMaterialFile(db: PrismaClient, authorId: string, id:
   if (!previous) throw missing();
   if (previous.version !== version) throw conflict();
   const storage = getMaterialStorage();
-  const bytes = await readMaterialFile(request, previous.kind);
+  const staged = await readMaterialFile(request, previous.kind);
   const {mime, extension} = materialFiles[previous.kind];
   const mediaId = randomUUID();
   const key = `materials/${authorId}/${mediaId}.${extension}`;
   try {
-    await storage.put(key, bytes, mime);
+    await storage.put(key, staged, mime);
     const media = await db.$transaction(async tx => {
       const uploaded = await tx.mediaAsset.create({data: {
-        id: mediaId, ownerId: authorId, storageKey: key, kind: previous.kind, mimeType: mime, byteSize: bytes.length, status: 'READY',
+        id: mediaId, ownerId: authorId, storageKey: key, kind: previous.kind, mimeType: mime, byteSize: staged.size, status: 'READY',
       }, select: materialFileSelect});
       const result = await tx.learningMaterial.updateMany({where: {id, authorId, version, deletedAt: null}, data: {
         mediaAssetId: mediaId, version: {increment: 1},
@@ -118,5 +118,7 @@ export async function attachMaterialFile(db: PrismaClient, authorId: string, id:
       if (!await db.mediaAsset.findUnique({where: {id: mediaId}, select: {id: true}})) await storage.remove(key);
     } catch (cleanupError) { console.error('Material upload cleanup failed', mediaId, cleanupError instanceof Error ? cleanupError.name : 'Error'); }
     throw error;
+  } finally {
+    await staged.cleanup();
   }
 }

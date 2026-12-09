@@ -1,0 +1,4 @@
+<linker>
+  <assembly fullname="FutureCity" preserve="all" />
+  <assembly fullname="Melife.AvatarV3" preserve="all" />
+</linker>

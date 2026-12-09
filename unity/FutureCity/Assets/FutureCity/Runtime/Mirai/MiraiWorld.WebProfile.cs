@@ -44,6 +44,8 @@ namespace FutureCity
         Transform defaultWebBody;
         ImportedAvatar webAvatar;
         public string WebNickname => me.name;
+        public bool WebHasV3 => player != null && player.body != null && player.body.TryGetComponent<ImportedAvatar>(out var av) && av.HasV3;
+        public int WebAppearanceVersion => player != null && player.body != null && player.body.TryGetComponent<ImportedAvatar>(out var av) ? av.AppearanceVersion : -1;
         public AvatarAppearance WebAppearance => player.body.GetComponent<ImportedAvatar>()?.Appearance;
 
         public void ApplyWebProfile(WebAvatarProfile profile){TryApplyWebProfile(profile,out _);}
@@ -87,6 +89,7 @@ namespace FutureCity
             if(webSession==null)me.name=profile.nickname;
             webAppearanceOwner=profile.profileId;
             creatingWebAvatar=profile.mode=="avatar";previewingWebAvatar=profile.mode=="profile";
+            if (cam != null) cam.enabled = !previewingWebAvatar;
             if (creatingWebAvatar || previewingWebAvatar) SetPanel(Panel.Profile);
             else if (panel == Panel.Intro) StartPlaza();
             error="";return true;

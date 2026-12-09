@@ -42,7 +42,7 @@ namespace MiraifuAppearancePrototype
         {
             var mesh=AppearanceFit.Fitted(item.mesh,head,fit);transient.Add(mesh);
             var go=new GameObject("PrototypeEquipment_"+item.label);go.transform.SetParent(body.transform,false);visuals.Add(go);
-            var skin=go.AddComponent<SkinnedMeshRenderer>();skin.sharedMesh=mesh;skin.sharedMaterials=item.materials;skin.bones=body.bones;skin.rootBone=body.rootBone;skin.localBounds=mesh.bounds;skin.updateWhenOffscreen=true;
+            var skin=go.AddComponent<SkinnedMeshRenderer>();skin.sharedMesh=mesh;skin.sharedMaterials=item.materials;skin.bones=body.bones;skin.rootBone=body.rootBone;var eqBounds=mesh.bounds;skin.localBounds=new Bounds(eqBounds.center,eqBounds.size+Vector3.one*0.6f);skin.updateWhenOffscreen=false;
             if(beard)
             {
                 var hair=lab.Actor.PartRenderer("hair");var block=new MaterialPropertyBlock();hair.GetPropertyBlock(block);

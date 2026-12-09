@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { Icon } from "./Icon";
 import { useRef, useState } from "react";
 import { PasswordField } from "./PasswordField";
@@ -53,7 +54,7 @@ export function LoginForm({destination, signupHref}: {destination: string; signu
       </form>
       <div className="auth-login-bottom">
         <div className="auth-or-divider"><span>はじめての方はこちら</span></div>
-        <a className="secondary-button" href={signupHref}>アカウントを作成 <span aria-hidden="true">↗</span></a>
+        <Link className="secondary-button" href={signupHref}>アカウントを作成 <span aria-hidden="true">↗</span></Link>
         <p className="auth-demo-note">登録したメールアドレスとパスワードでログインできます。</p>
       </div>
     </div>

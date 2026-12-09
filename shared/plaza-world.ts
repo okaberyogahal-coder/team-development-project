@@ -18,10 +18,16 @@ export type WorldPeer = {
   pose: WorldPose;
 };
 
+export type WorldPoseUpdate = {
+  id: string;
+  pose: WorldPose;
+};
+
 export type WorldMessage =
   | {type: 'snapshot'; peers: WorldPeer[]}
   | {type: 'joined'; peer: WorldPeer}
   | {type: 'pose'; id: string; pose: WorldPose}
+  | {type: 'poses'; updates: WorldPoseUpdate[]}
   | {type: 'left'; id: string};
 
 export function readWorldPose(value: unknown): WorldPose | null {

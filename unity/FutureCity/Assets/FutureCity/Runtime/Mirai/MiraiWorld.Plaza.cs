@@ -27,12 +27,20 @@ namespace FutureCity
         }
 
         [Serializable]
+        sealed class PlazaPoseUpdate
+        {
+            public string id;
+            public PlazaPose pose;
+        }
+
+        [Serializable]
         sealed class PlazaUpdate
         {
             public string type, id;
             public PlazaPeer[] peers;
             public PlazaPeer peer;
             public PlazaPose pose;
+            public PlazaPoseUpdate[] updates;
         }
 
         sealed class PlazaAvatar
@@ -54,6 +62,9 @@ namespace FutureCity
 
         readonly Dictionary<string, PlazaAvatar> plazaAvatars = new Dictionary<string, PlazaAvatar>();
         readonly Dictionary<Collider, string> plazaHitboxes = new Dictionary<Collider, string>();
+        readonly PlazaPose reusablePlazaPose = new PlazaPose();
+        bool sentInitialPlazaPose;
+        int lastSentPoseX, lastSentPoseY, lastSentPoseZ, lastSentPoseYaw, lastSentPoseSpeed;
         float sendPlazaPoseAt;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -82,6 +93,17 @@ namespace FutureCity
                 case "pose":
                     if (update.id != null && update.pose != null && plazaAvatars.TryGetValue(update.id, out var avatar))
                         avatar.peer.pose = update.pose;
+                    break;
+                case "poses":
+                    if (update.updates != null)
+                    {
+                        for (int i = 0; i < update.updates.Length; i++)
+                        {
+                            var item = update.updates[i];
+                            if (item != null && item.id != null && item.pose != null && plazaAvatars.TryGetValue(item.id, out var batched))
+                                batched.peer.pose = item.pose;
+                        }
+                    }
                     break;
             }
         }
@@ -151,9 +173,23 @@ namespace FutureCity
             if (!PlazaSessionReady || Time.unscaledTime < sendPlazaPoseAt) return;
             sendPlazaPoseAt = Time.unscaledTime + 0.1f;
             var position = player.transform.position;
-            MelifePlazaPose(JsonUtility.ToJson(new PlazaPose {
-                x = position.x, y = position.y, z = position.z, yaw = Mathf.Repeat(player.BodyYaw, 360f), speed = player.WalkingSpeed
-            }));
+            float yaw = Mathf.Repeat(player.BodyYaw, 360f);
+            float spd = player.WalkingSpeed;
+            int qx = Mathf.RoundToInt(position.x * 100f);
+            int qy = Mathf.RoundToInt(position.y * 100f);
+            int qz = Mathf.RoundToInt(position.z * 100f);
+            int qYaw = Mathf.RoundToInt(yaw * 100f);
+            int qSpd = Mathf.RoundToInt(spd * 100f);
+            if (sentInitialPlazaPose && qx == lastSentPoseX && qy == lastSentPoseY && qz == lastSentPoseZ && qYaw == lastSentPoseYaw && qSpd == lastSentPoseSpeed)
+                return;
+            sentInitialPlazaPose = true;
+            lastSentPoseX = qx; lastSentPoseY = qy; lastSentPoseZ = qz; lastSentPoseYaw = qYaw; lastSentPoseSpeed = qSpd;
+            reusablePlazaPose.x = position.x;
+            reusablePlazaPose.y = position.y;
+            reusablePlazaPose.z = position.z;
+            reusablePlazaPose.yaw = yaw;
+            reusablePlazaPose.speed = spd;
+            MelifePlazaPose(JsonUtility.ToJson(reusablePlazaPose));
 #endif
         }
 

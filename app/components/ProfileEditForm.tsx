@@ -9,12 +9,23 @@ import {ageBadge} from '../../shared/profile-demographics';
 type Draft=ProfileFields;
 type Editor={draft:Draft;profileVersion:number;preferencesVersion:number;ownerId:string;profileComplete:boolean};
 const tagFields=[['interests','興味のある分野'],['wantsToLearn','学びたいこと'],['teaches','教えられること']] as const;
-export function ProfileEditForm({loginHref,savedHref,cancelHref,editingInterests,cancelRequiresProfile}:{
- loginHref:string;savedHref:string;cancelHref:string;editingInterests:boolean;cancelRequiresProfile:boolean;
+type InitialProfile = AccountProfile & {ownerId: string};
+
+function buildEditor(body: InitialProfile): Editor {
+ const data=profileEditInput(Object.fromEntries(Object.entries(body).filter(([key])=>key!=='ownerId')),true);
+ if(typeof body.ownerId!=='string'||!body.ownerId)throw new Error('プロフィールを確認できませんでした。');
+ return {ownerId:body.ownerId,profileVersion:data.profileVersion,preferencesVersion:data.preferencesVersion,profileComplete:Boolean(data.gender && ageBadge(data.age)),draft:{gender:data.gender,age:data.age,nickname:data.nickname,interests:data.interests.length?data.interests:[''],wantsToLearn:data.wantsToLearn.length?data.wantsToLearn:[''],teaches:data.teaches.length?data.teaches:[''],strengths:data.strengths,goal:data.goal}};
+}
+
+export function ProfileEditForm({initialProfile,loginHref,savedHref,cancelHref,editingInterests,cancelRequiresProfile}:{
+ initialProfile?:InitialProfile;loginHref:string;savedHref:string;cancelHref:string;editingInterests:boolean;cancelRequiresProfile:boolean;
 }){
  const router=useRouter();
- const [editor,setEditor]=useState<Editor|null>(null);
- const [loading,setLoading]=useState(true);
+ const [editor,setEditor]=useState<Editor|null>(()=>{
+  if(!initialProfile)return null;
+  try{return buildEditor(initialProfile);}catch{return null;}
+ });
+ const [loading,setLoading]=useState(!editor);
  const [attempt,setAttempt]=useState(0);
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
@@ -22,6 +33,7 @@ export function ProfileEditForm({loginHref,savedHref,cancelHref,editingInterests
  const [needsLogin,setNeedsLogin]=useState(false);
  const pending=useRef(false);
  useEffect(()=>{
+  if(initialProfile&&attempt===0)return;
   const controller=new AbortController();
   async function load(){
    try{
@@ -29,17 +41,16 @@ export function ProfileEditForm({loginHref,savedHref,cancelHref,editingInterests
     if(controller.signal.aborted)return;
     if(response.status===401){router.replace(loginHref);return;}
     if(!response.ok)throw new Error('プロフィールを読み込めませんでした。');
-    const body=await response.json() as AccountProfile&{ownerId:string};
-    const data=profileEditInput(Object.fromEntries(Object.entries(body).filter(([key])=>key!=='ownerId')),true);
-    if(typeof body.ownerId!=='string'||!body.ownerId)throw new Error('プロフィールを確認できませんでした。');
+    const body=await response.json() as InitialProfile;
+    const next=buildEditor(body);
     if(controller.signal.aborted)return;
-    setEditor({ownerId:body.ownerId,profileVersion:data.profileVersion,preferencesVersion:data.preferencesVersion,profileComplete:Boolean(data.gender && ageBadge(data.age)),draft:{gender:data.gender,age:data.age,nickname:data.nickname,interests:data.interests.length?data.interests:[''],wantsToLearn:data.wantsToLearn.length?data.wantsToLearn:[''],teaches:data.teaches.length?data.teaches:[''],strengths:data.strengths,goal:data.goal}});
+    setEditor(next);
     setError('');
    }catch{if(!controller.signal.aborted)setError('プロフィールを読み込めませんでした。もう一度お試しください。');}
    finally{if(!controller.signal.aborted)setLoading(false);}
   }
   void load();return()=>controller.abort();
- },[attempt,loginHref,router]);
+ },[attempt,initialProfile,loginHref,router]);
  function change<K extends keyof Draft>(key:K,value:Draft[K]){setEditor(current=>current?{...current,draft:{...current.draft,[key]:value}}:null);}
  async function save(event:React.FormEvent<HTMLFormElement>){
   event.preventDefault();if(!editor||pending.current)return;

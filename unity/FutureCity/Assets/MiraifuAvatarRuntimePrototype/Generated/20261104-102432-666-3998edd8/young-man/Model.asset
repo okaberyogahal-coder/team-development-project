@@ -74,9 +74,9 @@ MonoBehaviour:
     paths:
     - Base_Mesh/Outerwear
     meshes:
-    - {fileID: 4300000, guid: d45b23f1842424855858be437b81d3f0, type: 2}
-    - {fileID: 4300000, guid: 765b426a110a340478a34e68e451d26b, type: 2}
-    - {fileID: 4300000, guid: ed080139aa632400d9e1dabc65bcb5ac, type: 2}
+    - {fileID: 4300000, guid: 45b6db57a510141c988280eb2394a5b9, type: 2}
+    - {fileID: 4300000, guid: 0b9cf9363bb984cc2ab96e897b68c088, type: 2}
+    - {fileID: 4300000, guid: 1d2b9d813176d4220b58664dcdd29464, type: 2}
     materials:
     - values:
       - {fileID: 2100000, guid: f639a3e81b01749de862746e221889fa, type: 2}
@@ -89,8 +89,8 @@ MonoBehaviour:
     - Base_Mesh/Pants
     meshes:
     - {fileID: 4300000, guid: 28bddaf7b65ed45c0bc7d29fb25d55c4, type: 2}
-    - {fileID: 4300000, guid: 3bc05e9f2cfc64b5a807e22e25223479, type: 2}
-    - {fileID: 4300000, guid: 189d43023f8304995a40ecc2269eebbd, type: 2}
+    - {fileID: 4300000, guid: 1fa024265c39d40d0b697da2b9408ee4, type: 2}
+    - {fileID: 4300000, guid: 0f804a9f4c96d468ab99c0890d157688, type: 2}
     materials:
     - values:
       - {fileID: 2100000, guid: 776af529689bd46958d08de373f27160, type: 2}
@@ -102,9 +102,9 @@ MonoBehaviour:
     paths:
     - Base_Mesh/Shoes
     meshes:
-    - {fileID: 4300000, guid: 36782cc8e518946a1894643cb0e0f2ab, type: 2}
+    - {fileID: 4300000, guid: 1c21dff1abdfd4b7f850472c9c9fbe65, type: 2}
     - {fileID: 4300000, guid: 0cce90752e51046969ca46deb14bfa61, type: 2}
-    - {fileID: 4300000, guid: 621c6d82d00474c788ae6fcb360f9f95, type: 2}
+    - {fileID: 4300000, guid: 0cca061c93f7145e0aee0e7bbb50cddb, type: 2}
     materials:
     - values:
       - {fileID: 2100000, guid: 56cf77f5d60f847978a3d8d2c9c168d0, type: 2}
@@ -117,8 +117,8 @@ MonoBehaviour:
     - Base_Mesh/Body/Candidate_costume0_0
     - Base_Mesh/Body/Candidate_costume0_1
     meshes:
-    - {fileID: 4300000, guid: 25abb0f39f6e44d5b8be33f049ef8da5, type: 2}
-    - {fileID: 4300000, guid: 9b50dd0924c7d42d19275d4660837adf, type: 2}
+    - {fileID: 4300000, guid: 1224047a3e98d400f85191a6752f0f01, type: 2}
+    - {fileID: 4300000, guid: 5ce45a3abc9e24e04ae1f48726357cfc, type: 2}
     materials:
     - values:
       - {fileID: 2100000, guid: 283ffcc24040b4eefae8d0850934df2b, type: 2}
@@ -128,7 +128,7 @@ MonoBehaviour:
     paths:
     - Base_Mesh/Body/Candidate_costume1_0
     meshes:
-    - {fileID: 4300000, guid: db4eaf925fb89494a8f380f1db6932a0, type: 2}
+    - {fileID: 4300000, guid: 0db200ad057fe44c4b39a07790478535, type: 2}
     materials:
     - values:
       - {fileID: 2100000, guid: 8c508c4eff5a9418b9026baa3529d1e8, type: 2}

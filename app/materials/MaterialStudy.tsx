@@ -73,12 +73,14 @@ export function MaterialStudy({lesson, questions, initialProgress, requestedSect
     return data;
   }, [lesson.id, lesson.version]);
 
+  const persistedSection = useRef<string | null>(initialProgress.sectionId);
   const savePosition = useCallback((id: string) => {
     const pending = writes.current.then(() => request({action: 'section', sectionId: id}));
     const tracking = pending.catch(() => {});
     writes.current = tracking;
     return pending.then(() => {
       if (writes.current === tracking) {
+        persistedSection.current = id;
         setProgressError(undefined);
         setPositionSaved(true);
       }
@@ -89,7 +91,7 @@ export function MaterialStudy({lesson, questions, initialProgress, requestedSect
 
   useEffect(() => {
     if (requestedSection === initialSection) document.getElementById(`study-${initialSection}`)?.scrollIntoView();
-    void savePosition(initialSection);
+    if (persistedSection.current !== initialSection) void savePosition(initialSection);
   }, [initialSection, requestedSection, savePosition]);
 
   useEffect(() => {
@@ -98,8 +100,10 @@ export function MaterialStudy({lesson, questions, initialProgress, requestedSect
 
   function selectSection(id: string, focus: boolean) {
     setSectionId(id);
-    setPositionSaved(false);
-    void savePosition(id);
+    if (persistedSection.current !== id) {
+      setPositionSaved(false);
+      void savePosition(id);
+    }
     if (focus) {
       const target = document.getElementById(`study-${id}`);
       target?.focus({preventScroll: true});

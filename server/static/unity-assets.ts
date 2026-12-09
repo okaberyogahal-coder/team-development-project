@@ -6,6 +6,7 @@ import {pipeline} from 'node:stream/promises';
 
 const UNITY_BUILD_PATH = /^\/unity\/([A-Za-z0-9_-]+)\/Build\/([A-Za-z0-9._-]+)$/;
 const VERSIONED_BUILD_DIR = /20\d{6}/;
+const VERSION_QUERY_VALUE = /^[A-Za-z0-9._-]{4,64}$/;
 
 const CONTENT_TYPES: Record<string, string> = {
   '.wasm': 'application/wasm',
@@ -34,6 +35,13 @@ function etagMatches(ifNoneMatch: string | undefined, etag: string): boolean {
   return ifNoneMatch.split(',').some(candidate => stripWeakPrefix(candidate) === target);
 }
 
+function notModifiedSince(ifModifiedSince: string | undefined, mtimeMs: number): boolean {
+  if (!ifModifiedSince) return false;
+  const parsed = Date.parse(ifModifiedSince);
+  if (!Number.isFinite(parsed)) return false;
+  return Math.floor(mtimeMs / 1000) * 1000 <= parsed;
+}
+
 async function statRegularFile(filePath: string) {
   try {
     const info = await lstat(filePath);
@@ -49,11 +57,14 @@ export function createUnityAssetHandler(publicRoot = resolve(process.cwd(), 'pub
 
   return async function tryServeUnityAsset(request: IncomingMessage, response: ServerResponse): Promise<boolean> {
     if (request.method !== 'GET' && request.method !== 'HEAD') return false;
-    if (!request.url) return false;
+    if (!request.url || !request.url.startsWith('/unity/')) return false;
 
     let pathname: string;
+    let versionParam: string | null = null;
     try {
-      pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+      const parsed = new URL(request.url, 'http://localhost');
+      pathname = decodeURIComponent(parsed.pathname);
+      versionParam = parsed.searchParams.get('v');
     } catch {
       return false;
     }
@@ -101,7 +112,8 @@ export function createUnityAssetHandler(publicRoot = resolve(process.cwd(), 'pub
     }
 
     const etag = `"${servedStat.size.toString(16)}-${Math.trunc(servedStat.mtimeMs).toString(16)}-${encoding}"`;
-    const cacheControl = VERSIONED_BUILD_DIR.test(buildDir)
+    const isImmutable = VERSIONED_BUILD_DIR.test(buildDir) || (versionParam !== null && VERSION_QUERY_VALUE.test(versionParam));
+    const cacheControl = isImmutable
       ? 'public, max-age=31536000, immutable'
       : 'public, max-age=300, stale-while-revalidate=3600';
 
@@ -117,7 +129,10 @@ export function createUnityAssetHandler(publicRoot = resolve(process.cwd(), 'pub
     const ifNoneMatch = typeof request.headers['if-none-match'] === 'string'
       ? request.headers['if-none-match']
       : undefined;
-    if (etagMatches(ifNoneMatch, etag)) {
+    const ifModifiedSince = typeof request.headers['if-modified-since'] === 'string'
+      ? request.headers['if-modified-since']
+      : undefined;
+    if (etagMatches(ifNoneMatch, etag) || (!ifNoneMatch && notModifiedSince(ifModifiedSince, servedStat.mtimeMs))) {
       response.statusCode = 304;
       response.end();
       return true;

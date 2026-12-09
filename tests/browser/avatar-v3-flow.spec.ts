@@ -43,7 +43,6 @@ test('real six-model wardrobe applies the same appearance in existing city and r
  await page.getByRole('button',{name:'元に戻す',exact:true}).click();
  await page.screenshot({path:test.info().outputPath('real-current-world.png')});
  await page.goto('/account');
- await page.getByRole('button',{name:'3Dで表示する'}).click();
  const account=page.frameLocator('iframe[title="現在の3Dアバター"]');
  await expect(page.locator('.account-avatar-stage')).toHaveAttribute('aria-busy','false',{timeout:150000});
  expect(await account.locator('body').evaluate(()=>(window as unknown as {melifeAppliedAvatar:{choice:unknown}}).melifeAppliedAvatar.choice)).toEqual(applied);

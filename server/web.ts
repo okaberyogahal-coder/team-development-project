@@ -2,7 +2,7 @@ import {createServer} from 'node:http';
 import {parseArgs} from 'node:util';
 import next from 'next';
 import {plazaWorldPath} from '../shared/plaza-world';
-import {disconnectSharedDatabase} from './db/connection';
+import {disconnectSharedDatabase, getSharedDatabase} from './db/connection';
 import {createWorldSocket} from './plaza/world-socket';
 import {createUnityAssetHandler} from './static/unity-assets';
 
@@ -51,10 +51,18 @@ async function start() {
       socket.destroy();
     }
   });
+  server.keepAliveTimeout = 65_000;
+  server.headersTimeout = 66_000;
+  const sessionPruneTimer = setInterval(() => {
+    const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    void getSharedDatabase().authSession.deleteMany({where: {expiresAt: {lt: cutoff}}}).catch(() => {});
+  }, 60 * 60 * 1000);
+  sessionPruneTimer.unref();
   let shuttingDown = false;
   const shutdown = (signal: string) => {
     if (shuttingDown) return;
     shuttingDown = true;
+    clearInterval(sessionPruneTimer);
     const forceExit = setTimeout(() => process.exit(0), 8_000);
     forceExit.unref();
     console.log(`Received ${signal}, shutting down gracefully...`);

@@ -10,7 +10,9 @@ namespace FutureCity
         ImportedAvatar avatar;
         Camera previewCamera, worldCamera;
         RenderTexture texture;
-        string lastAppearance;
+        ImportedAvatar lastSource;
+        int lastSourceVersion = -1;
+        string lastSourceGender;
         float angle = 180f;
         bool worldIncludedPreview;
         int lastShownFrame = -10;
@@ -20,23 +22,24 @@ namespace FutureCity
         {
             if (stage == null) Create(camera);
             previewCamera.backgroundColor = background ?? new Color(0.94f, 0.94f, 0.9f);
-            string json = source.Gender + JsonUtility.ToJson(source.V3Choice) + JsonUtility.ToJson(source.Appearance);
-            if (json != lastAppearance)
+            if (source != lastSource || source.AppearanceVersion != lastSourceVersion || source.Gender != lastSourceGender)
             {
-                if(source.V3Choice!=null)
+                if (source.HasV3)
                 {
-                    if(!avatar.TryApplyV3(source.V3Choice,out _))return;
-                    avatar.UpdateMotion(0f,false);
+                    if (!avatar.TryApplyV3(source.V3Choice, out _)) return;
+                    avatar.UpdateMotion(0f, false);
                 }
                 else
                 {
                     avatar.SetGender(source.Gender);
                     avatar.ApplyAppearance(source.Appearance);
-                    var animator=avatar.GetComponentInChildren<Animator>();
-                    avatar.UpdateMotion(0f,false);
-                    if(animator!=null){animator.Play("Idle");animator.Update(0f);}
+                    var animator = avatar.GetComponentInChildren<Animator>();
+                    avatar.UpdateMotion(0f, false);
+                    if (animator != null) { animator.Play("Idle"); animator.Update(0f); }
                 }
-                lastAppearance = json;
+                lastSource = source;
+                lastSourceVersion = source.AppearanceVersion;
+                lastSourceGender = source.Gender;
             }
             avatar.transform.localRotation = Quaternion.Euler(0f, angle, 0f);
             // OnGUI runs inside camera rendering. Let URP render this camera in its normal

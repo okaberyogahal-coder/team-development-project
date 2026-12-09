@@ -1,5 +1,6 @@
+import {createHash} from 'node:crypto';
 import {createReadStream, createWriteStream} from 'node:fs';
-import {readdir, rename, stat, unlink} from 'node:fs/promises';
+import {readdir, readFile, rename, stat, unlink, writeFile} from 'node:fs/promises';
 import {availableParallelism} from 'node:os';
 import {extname, join, resolve} from 'node:path';
 import {pipeline} from 'node:stream/promises';
@@ -11,7 +12,8 @@ const unityRoot = resolve(root, 'public/unity');
 const targetExtensions = new Set(['.data', '.wasm', '.js']);
 const excludedBuildDirs = new Set(['AvatarV3World20261104', 'AvatarPreview']);
 const minBytes = 16 * 1024;
-const brotliQuality = Math.min(11, Math.max(1, Number.parseInt(process.env.UNITY_BROTLI_QUALITY || '5', 10) || 5));
+const defaultBrotliQuality = process.env.RAILWAY_ENVIRONMENT || process.env.CI ? '9' : '5';
+const brotliQuality = Math.min(11, Math.max(1, Number.parseInt(process.env.UNITY_BROTLI_QUALITY || defaultBrotliQuality, 10) || 5));
 const concurrency = Math.max(1, Math.min(4, availableParallelism()));
 
 async function statOrNull(filePath) {
@@ -65,6 +67,50 @@ async function runPool(items, limit, worker) {
   });
   await Promise.all(runners);
   return results;
+}
+
+async function hashFile(filePath) {
+  const hash = createHash('sha256');
+  await new Promise((resolvePromise, rejectPromise) => {
+    const stream = createReadStream(filePath);
+    stream.on('data', chunk => hash.update(chunk));
+    stream.on('error', rejectPromise);
+    stream.on('end', resolvePromise);
+  });
+  return hash.digest('hex');
+}
+
+async function stampBuildVersions(targets) {
+  const byDir = new Map();
+  for (const target of targets) {
+    const dirName = target.relPath.split('/')[0];
+    const list = byDir.get(dirName) || [];
+    list.push(target);
+    byDir.set(dirName, list);
+  }
+  for (const [dirName, items] of byDir.entries()) {
+    const indexPath = join(unityRoot, dirName, 'index.html');
+    const html = await readFile(indexPath, 'utf8').catch(() => null);
+    if (!html) continue;
+    const versionHash = createHash('sha256');
+    const sorted = [...items].sort((a, b) => a.relPath.localeCompare(b.relPath));
+    for (const item of sorted) {
+      if (item.relPath.endsWith('.loader.js')) continue;
+      versionHash.update(item.relPath);
+      versionHash.update(':');
+      versionHash.update(await hashFile(item.fullPath));
+      versionHash.update('\n');
+    }
+    const tag = versionHash.digest('hex').slice(0, 12);
+    const updated = html.replace(
+      /(Build\/[A-Za-z0-9._-]+\.(?:data|wasm|framework\.js))(?:\?v=[a-f0-9]+)?/g,
+      `$1?v=${tag}`,
+    );
+    if (updated !== html) {
+      await writeFile(indexPath, updated, 'utf8');
+      console.log(`compress-unity: stamped ${dirName}/index.html -> ?v=${tag}`);
+    }
+  }
 }
 
 async function main() {
@@ -121,6 +167,7 @@ async function main() {
   console.log(
     `compress-unity: total raw=${(totalRaw / 1048576).toFixed(2)}MB -> br=${(totalBr / 1048576).toFixed(2)}MB (-${((1 - totalBr / totalRaw) * 100).toFixed(1)}%), gz=${(totalGz / 1048576).toFixed(2)}MB (-${((1 - totalGz / totalRaw) * 100).toFixed(1)}%) [updated ${generated} files, concurrency=${concurrency}]`,
   );
+  await stampBuildVersions(targets);
 }
 
 main().catch(error => {

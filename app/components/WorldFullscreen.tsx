@@ -7,41 +7,75 @@ import {usePlazaWorld} from './usePlazaWorld';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {accountFlowHref} from '../../shared/account-navigation';
 
-type SessionHeader={authenticated:boolean;ownerId:string|null;state:string;status:string;avatarId:string|null;busy:boolean;canRetry:boolean;error:string};
+export type SessionHeader={authenticated:boolean;ownerId:string|null;state:string;status:string;avatarId:string|null;busy:boolean;canRetry:boolean;error:string};
 const initialHeader:SessionHeader={authenticated:false,ownerId:null,state:'loading',status:'ログイン状態を確認中…',avatarId:null,busy:false,canRetry:false,error:''};
 const avatars=['sprout','cat','bear','rabbit','penguin','fox'];
 
-export function WorldFullscreen({children}:{children:ReactNode}) {
+function sameSessionHeader(a:SessionHeader,b:SessionHeader){
+ return a.authenticated===b.authenticated&&a.ownerId===b.ownerId&&a.state===b.state&&a.status===b.status&&a.avatarId===b.avatarId&&a.busy===b.busy&&a.canRetry===b.canRetry&&a.error===b.error;
+}
+
+export function WorldFullscreen({children,initialSession}:{children:ReactNode;initialSession?:SessionHeader}) {
  const viewer=useRef<HTMLDivElement>(null);
+ const cachedFrame=useRef<HTMLIFrameElement|null>(null);
  const button=useRef<HTMLButtonElement>(null);
  const wasFullscreen=useRef(false);
  const pending=useRef(false);
  const [fullscreen,setFullscreen]=useState(false);
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
- const [session,setSession]=useState(initialHeader);
+ const [session,setSession]=useState<SessionHeader>(()=>{
+  if(!initialSession)return initialHeader;
+  return {...initialSession,avatarId:initialSession.avatarId&&avatars.includes(initialSession.avatarId)?initialSession.avatarId:null};
+ });
  const world = usePlazaWorld(session.ownerId, viewer);
+ const getFrame=()=>{
+  if(cachedFrame.current&&cachedFrame.current.isConnected)return cachedFrame.current;
+  cachedFrame.current=viewer.current?.querySelector('iframe')??null;
+  return cachedFrame.current;
+ };
  function sessionCommand(action:'logout'|'retry'){
-  viewer.current?.querySelector('iframe')?.contentWindow?.postMessage({type:'melife:host-session-command',action},window.location.origin);
+  getFrame()?.contentWindow?.postMessage({type:'melife:host-session-command',action},window.location.origin);
  }
  useEffect(()=>{
   const root=viewer.current;
   function connect(){
-   root?.querySelector('iframe')?.contentWindow?.postMessage({type:'melife:host-session-header'},window.location.origin);
+   getFrame()?.contentWindow?.postMessage({type:'melife:host-session-header'},window.location.origin);
   }
   function receive(event:MessageEvent){
-   if(event.origin!==window.location.origin||event.source!==root?.querySelector('iframe')?.contentWindow)return;
+   if(event.origin!==window.location.origin||event.source!==getFrame()?.contentWindow)return;
    const data=event.data;
    if(data?.type==='melife:ready'){connect();return;}
    if(data?.type!=='melife:session-header'||typeof data.authenticated!=='boolean'||typeof data.status!=='string'||data.status.length>80||typeof data.busy!=='boolean'||typeof data.canRetry!=='boolean'||typeof data.error!=='string'||data.error.length>200||!['loading','authenticated','guest','unavailable'].includes(data.state))return;
    const ownerId=data.authenticated&&typeof data.ownerId==='string' ? data.ownerId : null;
-   setSession({authenticated:data.authenticated,ownerId,state:data.state,status:data.status,avatarId:avatars.includes(data.avatarId)?data.avatarId:null,busy:data.busy,canRetry:data.canRetry,error:data.error});
+   const next:SessionHeader={authenticated:data.authenticated,ownerId,state:data.state,status:data.status,avatarId:avatars.includes(data.avatarId)?data.avatarId:null,busy:data.busy,canRetry:data.canRetry,error:data.error};
+   setSession(prev=>sameSessionHeader(prev,next)?prev:next);
   }
-  function loaded(event:Event){if(event.target===root?.querySelector('iframe')){setSession(initialHeader);connect();}}
+  function loaded(event:Event){
+   if(event.target instanceof HTMLIFrameElement){
+    cachedFrame.current=event.target;
+    connect();
+   }
+  }
   window.addEventListener('message',receive);
   root?.addEventListener('load',loaded,true);
   connect();
   return()=>{window.removeEventListener('message',receive);root?.removeEventListener('load',loaded,true);};
+ },[]);
+ useEffect(()=>{
+  const root=viewer.current;
+  if(!root||typeof MutationObserver==='undefined')return;
+  let lastOccluded=false;
+  const syncOcclusion=()=>{
+   const occluded=Boolean(root.querySelector('dialog[open]'));
+   if(occluded===lastOccluded)return;
+   lastOccluded=occluded;
+   getFrame()?.contentWindow?.postMessage({type:'melife:occluded',occluded},window.location.origin);
+  };
+  const observer=new MutationObserver(syncOcclusion);
+  observer.observe(root,{subtree:true,attributes:true,attributeFilter:['open']});
+  syncOcclusion();
+  return()=>observer.disconnect();
  },[]);
  useEffect(()=>{
   function changed(){

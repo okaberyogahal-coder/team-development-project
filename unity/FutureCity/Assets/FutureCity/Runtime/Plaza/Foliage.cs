@@ -50,7 +50,12 @@ namespace FutureCity
             {
                 if (kv.Value.IsEmpty) continue;
                 verts += kv.Value.VertexCount;
-                var go = kv.Value.Build("Foliage_" + n, root.transform, lib, ShadowCastingMode.On);
+#if UNITY_WEBGL && !UNITY_EDITOR
+                const ShadowCastingMode foliageShadows = ShadowCastingMode.Off;
+#else
+                const ShadowCastingMode foliageShadows = ShadowCastingMode.On;
+#endif
+                var go = kv.Value.Build("Foliage_" + n, root.transform, lib, foliageShadows, markNoLongerReadable: true);
                 Object.Destroy(go.GetComponent<SurfaceSlots>());
                 n++;
             }
@@ -461,9 +466,14 @@ namespace FutureCity
                 // 世界の軸での半径（生け垣の向きに合わせて入れかえ）
                 Vector3 axAbs = new Vector3(Mathf.Abs(axis.x), 0f, Mathf.Abs(axis.z));
                 Vector3 radii = axAbs * ra + new Vector3(1f - axAbs.x, 0f, 1f - axAbs.z) * rw + Up * rh;
+#if UNITY_WEBGL && !UNITY_EDITOR
+                b.AddSphere(c, radii, 4, 7, S(Mat.Greenery));
+                int cards = Mathf.Clamp((int)(ra * rh * 26f), 6, 16);
+#else
                 b.AddSphere(c, radii, 7, 12, S(Mat.Greenery));
                 // 表面の葉（上と両側。下向きは少なめ）
                 int cards = Mathf.Clamp((int)(ra * rh * 44f), 10, 28);
+#endif
                 for (int k = 0; k < cards; k++)
                 {
                     Vector3 dir = RandomUnit(r);

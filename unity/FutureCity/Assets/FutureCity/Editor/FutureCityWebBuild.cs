@@ -91,7 +91,10 @@ namespace FutureCity.EditorTools
                 bool clean = Environment.GetEnvironmentVariable("MELIFE_UNITY_CLEAN_BUILD") == "1";
                 if(clean)Debug.Log("FutureCity Web build: rebuilding serialized player data without the incremental cache.");
 
-                using (WebGLBuildOptimizer.ApplyWebGLCodeSettings())
+                using (WebGLBuildOptimizer.ApplyWebGLCodeSettings(128))
+                using (WebGLBuildOptimizer.TemporarilyExcludeFilePatterns(
+                    ("Assets/FutureCity/Resources/FutureCityModels", "Chr*.bytes"),
+                    ("Assets/FutureCity/Resources/FutureCityShaders", "MiraiToonLitOutline.shader")))
                 using (animeBuild
                     ? WebGLBuildOptimizer.TemporarilyExcludeFolders(
                         "Assets/FutureCityPhotos/Resources",

@@ -24,7 +24,7 @@ export async function saveAccountAvatar(database: PrismaClient, userId: string, 
       if (version !== 0) throw new ProfileConflictError();
       const user = await tx.user.findUniqueOrThrow({where: {id: userId}, select: {name: true}});
       await tx.userProfile.create({data: {userId, nickname: user.name || '利用者', avatarAppearance: appearance as unknown as Prisma.InputJsonValue, avatarVersion: 1}});
-      return readAccountAvatar(tx, userId);
+      return {ownerId: userId, appearance, version: 1};
     }
     if (existing.age !== null && (existing.age < 18 || existing.age > 130)) {
       throw new ProfileDemographicsRequiredError();
@@ -34,6 +34,6 @@ export async function saveAccountAvatar(database: PrismaClient, userId: string, 
       data: {avatarAppearance: appearance as unknown as Prisma.InputJsonValue, avatarVersion: {increment: 1}},
     });
     if (result.count !== 1) throw new ProfileConflictError();
-    return readAccountAvatar(tx, userId);
+    return {ownerId: userId, appearance, version: version + 1};
   });
 }

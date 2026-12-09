@@ -1,4 +1,4 @@
-import {getCurrentUser} from '../../server/auth/server';
+import {getCurrentWorldUser} from '../../server/auth/server';
 import {redirect} from 'next/navigation';
 import {worldProfileReady} from '../../shared/profile-demographics';
 import type {Metadata} from 'next';
@@ -11,10 +11,20 @@ export const metadata:Metadata={title:'交流空間 | ミライフ',description:
 export default async function PlazaPage({searchParams}: {searchParams: Promise<{navi?: string}>}){
  // Keep the public world available while its session endpoint offers a retry.
  const openNavi = (await searchParams).navi === '1';
- const user=await getCurrentUser().catch(() => null);
+ const user=await getCurrentWorldUser().catch(() => null);
  if(user&&!worldProfileReady(user.profile)) redirect(profileEditHref(openNavi ? 'plaza-navi' : 'plaza'));
+ const initialSession = user && user.profile ? {
+  authenticated: true,
+  ownerId: user.id,
+  state: 'authenticated',
+  status: `${user.profile.nickname || '利用者'}さんで参加中`,
+  avatarId: user.profile.avatarId ?? null,
+  busy: false,
+  canRetry: false,
+  error: '',
+ } : undefined;
  return <main className="unity-page world-page">
-  <WorldFullscreen>
+  <WorldFullscreen initialSession={initialSession}>
    <UnityExperience mode="world" />
    <PlazaAiNavi openOnLoad={openNavi} />
   </WorldFullscreen>

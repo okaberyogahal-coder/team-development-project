@@ -8,10 +8,13 @@ namespace FutureCity
     // Appearance only: the existing actor root, collider, camera and motor never change.
     public sealed class V3AvatarAdapter : MonoBehaviour
     {
+        static V3AvatarLibrary cachedLibrary;
         GameObject runtime;
         MiraifuRuntimeAvatarLab lab;
         MiraifuWebAvatarReceiver.WebChoice applied;
-        public MiraifuWebAvatarReceiver.WebChoice AppliedChoice => applied == null ? null : JsonUtility.FromJson<MiraifuWebAvatarReceiver.WebChoice>(JsonUtility.ToJson(applied));
+        string appliedJson;
+        public bool HasV3 => applied != null;
+        public MiraifuWebAvatarReceiver.WebChoice AppliedChoice => applied == null ? null : JsonUtility.FromJson<MiraifuWebAvatarReceiver.WebChoice>(appliedJson);
         public AvatarMotion Motion => lab == null ? AvatarMotion.Idle : lab.Actor.Motion;
         public bool TryApply(MiraifuWebAvatarReceiver.WebChoice choice,out string error)
         {
@@ -20,8 +23,9 @@ namespace FutureCity
             {
                 if(choice==null)throw new ArgumentException("V3の外見がありません。");
                 string json=JsonUtility.ToJson(choice);
-                if(applied!=null&&json==JsonUtility.ToJson(applied)){error="";return true;}
-                var library=Resources.Load<V3AvatarLibrary>(V3AvatarLibrary.ResourcePath);
+                if(applied!=null&&json==appliedJson){error="";return true;}
+                if(cachedLibrary==null)cachedLibrary=Resources.Load<V3AvatarLibrary>(V3AvatarLibrary.ResourcePath);
+                var library=cachedLibrary;
                 if(library==null)throw new InvalidOperationException("V3のモデルがありません。");
                 library.Validate();
                 next=new GameObject("V3Appearance");next.SetActive(false);next.transform.SetParent(transform,false);
@@ -35,7 +39,7 @@ namespace FutureCity
                 foreach(var collider in next.GetComponentsInChildren<Collider>(true))collider.enabled=false;
                 foreach(var child in next.GetComponentsInChildren<Transform>(true))child.gameObject.layer=gameObject.layer;
                 // Commit only after the complete model + equipment accepted the request.
-                Clear();runtime=next;lab=nextLab;applied=JsonUtility.FromJson<MiraifuWebAvatarReceiver.WebChoice>(json);
+                Clear();runtime=next;lab=nextLab;applied=JsonUtility.FromJson<MiraifuWebAvatarReceiver.WebChoice>(json);appliedJson=json;
                 error="";return true;
             }
             catch(Exception exception){if(next!=null)Remove(next);error=exception.Message;return false;}
@@ -46,7 +50,7 @@ namespace FutureCity
             var motion = sitting ? AvatarMotion.Sit : jumping ? AvatarMotion.Jump : speed > .2f ? AvatarMotion.Walk : AvatarMotion.Idle;
             if(lab.Actor.Motion!=motion)lab.SetMotion(motion);
         }
-        public void Clear(){if(runtime!=null){runtime.SetActive(false);Remove(runtime);}runtime=null;lab=null;applied=null;}
+        public void Clear(){if(runtime!=null){runtime.SetActive(false);Remove(runtime);}runtime=null;lab=null;applied=null;appliedJson=null;}
         void OnDestroy(){Clear();}
         static void Remove(UnityEngine.Object value){if(Application.isPlaying)Destroy(value);else DestroyImmediate(value);}
     }

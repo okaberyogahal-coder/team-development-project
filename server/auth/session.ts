@@ -3,18 +3,57 @@ import {createAuth} from './config';
 
 const sessionCookiePattern = /(?:^|;\s*)(?:__Secure-)?melife\.session_token=/;
 
-/** Lightweight session check that skips joining user_profiles and learning_preferences. */
+type SessionUserStatus = {
+  id: string;
+  status?: string | null;
+  deletedAt?: Date | string | null;
+};
+
+function sessionUserActive(user: SessionUserStatus): boolean | null {
+  if (user.status === undefined) return null;
+  return !user.deletedAt && user.status !== 'SUSPENDED';
+}
+
+/** Lightweight session check that avoids extra DB round-trips using Better Auth's joined user fields. */
 export async function readAccountIdentity(requestHeaders: Headers, database: () => PrismaClient) {
   if (!sessionCookiePattern.test(requestHeaders.get('cookie') || '')) return null;
   const db = database();
   const session = await createAuth(db).api.getSession({headers: requestHeaders});
   if (!session) return null;
-  const user = await db.user.findUnique({
-    where: {id: session.user.id},
-    select: {id: true, status: true, deletedAt: true},
+  const active = sessionUserActive(session.user as SessionUserStatus);
+  if (active === false) return null;
+  if (active === null) {
+    const user = await db.user.findUnique({
+      where: {id: session.user.id},
+      select: {id: true, status: true, deletedAt: true},
+    });
+    if (!user || user.deletedAt || user.status === 'SUSPENDED') return null;
+  }
+  return {userId: session.user.id, sessionId: session.session.id};
+}
+
+/** World/Unity/Friends session lookup without joining learning_preferences or large bio text. */
+export async function readAccountWorldSession(requestHeaders: Headers, database: () => PrismaClient) {
+  const identity = await readAccountIdentity(requestHeaders, database);
+  if (!identity) return null;
+  const db = database();
+  const profile = await db.userProfile.findUnique({
+    where: {userId: identity.userId},
+    select: {
+      nickname: true,
+      avatarId: true,
+      avatarAppearance: true,
+      avatarVersion: true,
+      gender: true,
+      age: true,
+      teaches: true,
+      wantsToLearn: true,
+    },
   });
-  if (!user || user.deletedAt || user.status === 'SUSPENDED') return null;
-  return {userId: user.id, sessionId: session.session.id};
+  return {
+    user: {id: identity.userId, profile},
+    sessionId: identity.sessionId,
+  };
 }
 
 export async function readAccountSession(requestHeaders: Headers, database: () => PrismaClient) {
@@ -22,6 +61,8 @@ export async function readAccountSession(requestHeaders: Headers, database: () =
   const db = database();
   const session = await createAuth(db).api.getSession({headers: requestHeaders});
   if (!session) return null;
+  const active = sessionUserActive(session.user as SessionUserStatus);
+  if (active === false) return null;
   const user = await db.user.findUnique({
     where: {id: session.user.id},
     select: {id: true, email: true, status: true, deletedAt: true, profile: true, preferences: true},

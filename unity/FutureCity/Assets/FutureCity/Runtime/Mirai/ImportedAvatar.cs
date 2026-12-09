@@ -11,6 +11,8 @@ namespace FutureCity
         static readonly int SpeedId = Animator.StringToHash("Speed");
         static readonly int WalkRateId = Animator.StringToHash("WalkRate");
         static readonly int SittingId = Animator.StringToHash("Sitting");
+        static GameObject[] cachedDefaultPrefabs;
+        static AvatarWardrobeCatalog cachedDefaultWardrobe;
         GameObject[] variants;
         GameObject visual;
         Animator animator;
@@ -22,7 +24,14 @@ namespace FutureCity
         GameObject[] defaultVariants;
         AvatarWardrobeCatalog defaultWardrobe;
         bool missingGenderModel;
+        bool isNpc;
+        float lastAnimSpeed = -1f;
+        float lastAnimRate = -1f;
+        bool lastAnimSitting;
+        bool animInitialized;
         V3AvatarAdapter v3;
+        public int AppearanceVersion { get; private set; }
+        public bool HasV3 => v3 != null && v3.HasV3;
         public MiraifuWebAvatarReceiver.WebChoice V3Choice => v3 == null ? null : v3.AppliedChoice;
         public AvatarMotion V3Motion => v3 == null ? AvatarMotion.Idle : v3.Motion;
         public bool TryApplyV3(MiraifuWebAvatarReceiver.WebChoice choice,out string error)
@@ -30,16 +39,17 @@ namespace FutureCity
             if(v3==null)v3=gameObject.AddComponent<V3AvatarAdapter>();
             if(!v3.TryApply(choice,out error))return false;
             if(visual!=null)visual.SetActive(false);
+            AppearanceVersion++;
             return true;
         }
-        public void ClearV3(){if(v3!=null)v3.Clear();UpdateGenderVisibility();}
+        public void ClearV3(){if(v3!=null)v3.Clear();AppearanceVersion++;UpdateGenderVisibility();}
 
         public string Gender => gender;
-        public bool MissingGenderModel => V3Choice == null && missingGenderModel;
+        public bool MissingGenderModel => !HasV3 && missingGenderModel;
 
         public void SetGender(string value)
         {
-            if(V3Choice != null)return;
+            if(HasV3)return;
             value = value == "male" || value == "female" ? value : null;
             if (gender == value) return;
             if (defaultVariants == null) { defaultVariants = variants; defaultWardrobe = wardrobe; }
@@ -60,33 +70,47 @@ namespace FutureCity
         void UpdateGenderVisibility()
         {
             // The installed animal suit is shared. A missing normal female model stays hidden.
-            if (visual != null) visual.SetActive(V3Choice == null && (!missingGenderModel || (appearance != null && appearance.costume == 1)));
+            if (visual != null) visual.SetActive(!HasV3 && (!missingGenderModel || (appearance != null && appearance.costume == 1)));
         }
 
         public AvatarWardrobeCatalog Wardrobe => wardrobe;
-        public AvatarAppearance Appearance => V3Choice != null || appearance == null ? null : appearance.Copy();
+        public AvatarAppearance Appearance => HasV3 || appearance == null ? null : appearance.Copy();
         public int SelectedVariant => selected;
 
         public int VariantCount => variants == null ? 0 : variants.Length;
 
         public static GameObject TryBuild(Transform parent, string name, float scale, int age, bool addCollider)
         {
-            var prefabs = Resources.LoadAll<GameObject>(ResourceFolder);
-            if (prefabs.Length == 0) return null;
-            Array.Sort(prefabs, (a, b) => StringComparer.Ordinal.Compare(a.name, b.name));
+            if (cachedDefaultPrefabs == null)
+            {
+                var loaded = Resources.LoadAll<GameObject>(ResourceFolder);
+                if (loaded.Length == 0) return null;
+                Array.Sort(loaded, (a, b) => StringComparer.Ordinal.Compare(a.name, b.name));
+                cachedDefaultPrefabs = loaded;
+            }
+            var prefabs = cachedDefaultPrefabs;
+            if (cachedDefaultWardrobe == null)
+                cachedDefaultWardrobe = Resources.Load<AvatarWardrobeCatalog>(AvatarWardrobeCatalog.ResourcePath);
             var root = new GameObject(name);
             root.transform.SetParent(parent, false);
             root.transform.localScale = Vector3.one * scale;
             var imported = root.AddComponent<ImportedAvatar>();
+            imported.isNpc = name != "PlayerAvatar" && name != "WardrobePreviewAvatar" && !name.StartsWith("PlazaAvatar_", StringComparison.Ordinal);
             imported.variants = prefabs;
-            imported.wardrobe = Resources.Load<AvatarWardrobeCatalog>(AvatarWardrobeCatalog.ResourcePath);
-            uint hash = 17;
-            foreach (char ch in name) hash = unchecked(hash * 31 + ch);
-            imported.SelectVariant((int)(hash % (uint)prefabs.Length));
+            imported.wardrobe = cachedDefaultWardrobe;
             if (imported.wardrobe != null)
-                imported.ApplyAppearance(name == "PlayerAvatar"
+            {
+                var choice = name == "PlayerAvatar"
                     ? AvatarWardrobePreferences.Load(imported.wardrobe)
-                    : AvatarAppearance.ForNpc(imported.wardrobe, name));
+                    : AvatarAppearance.ForNpc(imported.wardrobe, name);
+                imported.ApplyAppearance(choice);
+            }
+            else
+            {
+                uint hash = 17;
+                foreach (char ch in name) hash = unchecked(hash * 31 + ch);
+                imported.SelectVariant((int)(hash % (uint)prefabs.Length));
+            }
             if (addCollider)
             {
                 var collider = root.AddComponent<CapsuleCollider>();
@@ -132,21 +156,23 @@ namespace FutureCity
                 Remove(collider);
             }
             animator = visual.GetComponentInChildren<Animator>(true);
+            animInitialized = false;
             if (animator != null)
             {
                 animator.applyRootMotion = false;
-                animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                animator.cullingMode = isNpc ? AnimatorCullingMode.CullUpdateTransforms : AnimatorCullingMode.AlwaysAnimate;
             }
         }
 
         public void ApplyAppearance(AvatarAppearance choice)
         {
-            if (wardrobe == null || choice == null || visual == null) return;
-            if(V3Choice!=null)ClearV3();
+            if (wardrobe == null || choice == null) return;
+            if (HasV3) ClearV3();
             appearance = choice.Copy();
             appearance.Normalize(wardrobe);
             appearance.baseVariant %= VariantCount;
             SetVisual(appearance.baseVariant);
+            if (visual == null) return;
             var renderers = visual.GetComponentsInChildren<SkinnedMeshRenderer>(true);
             for (int i = 0; i < wardrobe.SlotCount; i++)
             {
@@ -159,7 +185,18 @@ namespace FutureCity
                     renderer.sharedMesh = renderer.enabled ? slot.meshes[index] : null;
                     if (renderer.enabled)
                     {
-                        renderer.localBounds = renderer.sharedMesh.bounds;
+                        var bounds = renderer.sharedMesh.bounds;
+                        renderer.localBounds = new Bounds(bounds.center, bounds.size + Vector3.one * 0.4f);
+                        renderer.updateWhenOffscreen = false;
+#if UNITY_WEBGL && !UNITY_EDITOR
+                        if (isNpc)
+                        {
+                            bool mainShadow = renderer.name.StartsWith("Body", StringComparison.Ordinal)
+                                || renderer.name.StartsWith("Outerwear", StringComparison.Ordinal)
+                                || renderer.name.StartsWith("Pants", StringComparison.Ordinal);
+                            renderer.shadowCastingMode = mainShadow ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
+                        }
+#endif
                         if (slot.colorable && wardrobe.ColorCount > 0)
                             renderer.sharedMaterial = wardrobe.colors[appearance.colors[i]];
                         else if (wardrobe.originalMaterial != null) renderer.sharedMaterial = wardrobe.originalMaterial;
@@ -178,23 +215,41 @@ namespace FutureCity
                 {
                     if (!renderer.name.StartsWith(piece.rendererPrefix, StringComparison.Ordinal)) continue;
                     renderer.sharedMesh = piece.mesh;
-                    renderer.localBounds = piece.mesh.bounds;
+                    var bounds = piece.mesh.bounds;
+                    renderer.localBounds = new Bounds(bounds.center, bounds.size + Vector3.one * 0.4f);
+                    renderer.updateWhenOffscreen = false;
                     renderer.sharedMaterial = wardrobe.originalMaterial;
                     renderer.enabled = true;
                     break;
                 }
             }
             selected = -1;
+            AppearanceVersion++;
             UpdateGenderVisibility();
         }
 
         public void UpdateMotion(float speed, bool sitting, bool jumping = false)
         {
-            if(V3Choice != null){v3.SetMotion(speed, jumping, sitting);return;}
+            if (HasV3) { v3.SetMotion(speed, jumping, sitting); return; }
             if (animator == null || animator.runtimeAnimatorController == null) return;
-            animator.SetFloat(SpeedId, sitting ? 0f : speed);
-            animator.SetFloat(WalkRateId, Mathf.Clamp(speed / 1.3f, 0.4f, 2f));
-            animator.SetBool(SittingId, sitting);
+            float animSpeed = sitting ? 0f : speed;
+            float animRate = Mathf.Clamp(speed / 1.3f, 0.4f, 2f);
+            if (!animInitialized || Mathf.Abs(animSpeed - lastAnimSpeed) > 0.02f)
+            {
+                animator.SetFloat(SpeedId, animSpeed);
+                lastAnimSpeed = animSpeed;
+            }
+            if (!animInitialized || Mathf.Abs(animRate - lastAnimRate) > 0.03f)
+            {
+                animator.SetFloat(WalkRateId, animRate);
+                lastAnimRate = animRate;
+            }
+            if (!animInitialized || sitting != lastAnimSitting)
+            {
+                animator.SetBool(SittingId, sitting);
+                lastAnimSitting = sitting;
+            }
+            animInitialized = true;
         }
 
         static void SetLayer(Transform target, int layer)

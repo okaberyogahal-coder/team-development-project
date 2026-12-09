@@ -34,12 +34,15 @@ namespace FutureCity
             // アニメ調は MSAA のみ。画面全体への追加フィルタは輪郭をぼかし、描画パスも増やす。
             if (anime) temporalAA = false;
 #if UNITY_WEBGL && !UNITY_EDITOR
-            float shadowDist = photoMode ? 75f : 160f;
+            float shadowDist = photoMode ? 60f : 120f;
             const int msaaSamples = 2;
-            const int cascades = 2;
-            const int shadowRes = 2048;
+            const int cascades = 1;
+            const int shadowRes = 1024;
+            renderScale = Mathf.Min(renderScale, 0.9f);
             QualitySettings.anisotropicFiltering = AnisotropicFiltering.Enable;
             QualitySettings.lodBias = 1.2f;
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = 60;
 #else
             float shadowDist = photoMode ? 150f : 450f;
             const int msaaSamples = 4;
@@ -47,12 +50,11 @@ namespace FutureCity
             const int shadowRes = 4096;
             QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
             QualitySettings.lodBias = 2f;
+            QualitySettings.vSyncCount = 1;
+            Application.targetFrameRate = -1;
 #endif
             cam.allowHDR = true;
             cam.allowMSAA = true;
-
-            QualitySettings.vSyncCount = 1;
-            Application.targetFrameRate = -1;
 
 #if FUTURECITY_URP
             var data = cam.GetUniversalAdditionalCameraData();

@@ -77,6 +77,18 @@ function addEvidenceReasons(suggestions: Suggestion[], data: NaviData): Suggesti
   }));
 }
 
+export function buildNaviDataResponse(session: Session, data: NaviData, config: NaviModelConfig) {
+  const configured = Boolean(config.apiKey.trim() && config.model.trim());
+  const provider = config.provider ?? 'openai';
+  const model = config.model;
+  const scope = {...session, provider, model};
+  const questionRevisions = Object.fromEntries(naviQuestionIds.map(question => [
+    question, questionRevision(scope, data, buildNaviContext(data, question)),
+  ])) as Record<NaviQuestion, string>;
+  const {history, interests, materials, popularity} = data;
+  return {history, interests, materials, popularity, revision: revision(scope, data), questionRevisions, configured, provider};
+}
+
 export function createNaviHandlers(deps: Dependencies) {
   const configured = Boolean(deps.config.apiKey.trim() && deps.config.model.trim());
   const provider = deps.config.provider ?? 'openai';
@@ -89,14 +101,7 @@ export function createNaviHandlers(deps: Dependencies) {
       const session = await deps.session(request.headers);
       if (!session) return failure('UNAUTHENTICATED', 401);
       const data = await deps.read(session.userId);
-      const latestSession = await deps.session(request.headers);
-      if (latestSession?.sessionId !== session.sessionId) return failure('UNAUTHENTICATED', 401);
-      const scope = {...session, provider, model};
-      const questionRevisions = Object.fromEntries(naviQuestionIds.map(question => [
-        question, questionRevision(scope, data, buildNaviContext(data, question)),
-      ])) as Record<NaviQuestion, string>;
-      const {history, interests, materials, popularity} = data;
-      return authJson({history, interests, materials, popularity, revision: revision(scope, data), questionRevisions, configured, provider}, 200, headers);
+      return authJson(buildNaviDataResponse(session, data, deps.config), 200, headers);
     } catch {
       return failure('STORE_FAILED', 503);
     }
@@ -134,8 +139,6 @@ export function createNaviHandlers(deps: Dependencies) {
           return question === 'discover' ? authJson({suggestions: []}, 200, headers) : failure('NO_EVIDENCE', 422);
         }
         if (!await deps.allow(session.userId)) return failure('RATE_LIMIT', 429);
-        const current = await deps.session(request.headers);
-        if (current?.sessionId !== session.sessionId) return failure('UNAUTHENTICATED', 401);
         let suggestions;
         try {
           suggestions = await generate(context, deps.config);

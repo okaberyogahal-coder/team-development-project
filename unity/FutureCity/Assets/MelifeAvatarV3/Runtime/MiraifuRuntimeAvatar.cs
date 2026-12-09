@@ -9,6 +9,7 @@ namespace MiraifuAvatarPrototype
     public enum AvatarMotion { Idle, Walk, Jump, Sit }
     public sealed class MiraifuRuntimeAvatar : MonoBehaviour
     {
+        static readonly Dictionary<string,float> groundOffsetCache=new Dictionary<string,float>();
         public MiraifuRuntimeAvatarModel model;
         AvatarSettings current;public AvatarSettings Current=>current?.Copy();
         public AvatarMotion Motion {get;private set;}
@@ -20,17 +21,28 @@ namespace MiraifuAvatarPrototype
             foreach(var p in model.parts)foreach(string path in p.paths)
             {var t=string.IsNullOrEmpty(path)?transform:transform.Find(path);if(t==null||!t.TryGetComponent<SkinnedMeshRenderer>(out var r))throw new InvalidOperationException("Rendererが見つかりません: "+path);renderers[path]=r;}
             animator=GetComponentInChildren<Animator>();if(animator==null)throw new InvalidOperationException("Animatorがありません。");
-            animator.enabled=true;animator.applyRootMotion=false;animator.cullingMode=AnimatorCullingMode.AlwaysAnimate;animator.Rebind();Apply(settings);GroundNeutral();SetMotion(motion);
+            animator.enabled=true;animator.applyRootMotion=false;animator.cullingMode=AnimatorCullingMode.CullUpdateTransforms;animator.Rebind();Apply(settings);GroundNeutral();SetMotion(motion);
         }
         void Start(){if(current==null&&model!=null)Initialize(model.defaults);}
         // The close camera can hide the actor. Recreate playback when it becomes visible again.
         void OnEnable(){if(current!=null&&model!=null&&!graph.IsValid())SetMotion(Motion);}
         void GroundNeutral()
         {
-            float floor=transform.parent==null?0:transform.parent.position.y,min=float.PositiveInfinity;var mesh=new Mesh();
-            try{foreach(var r in renderers.Values.Where(r=>r.enabled)){r.BakeMesh(mesh);foreach(var v in mesh.vertices)min=Mathf.Min(min,r.transform.TransformPoint(v).y);}}
+            float floor=transform.parent==null?0:transform.parent.position.y;
+            if(model!=null&&groundOffsetCache.TryGetValue(model.modelId,out float cachedOffset))
+            {
+                transform.position+=Vector3.up*(floor-transform.position.y+cachedOffset);
+                return;
+            }
+            float min=float.PositiveInfinity;var mesh=new Mesh();
+            try{foreach(var r in renderers.Values){if(!r.enabled)continue;r.BakeMesh(mesh);var verts=mesh.vertices;for(int i=0;i<verts.Length;i++)min=Mathf.Min(min,r.transform.TransformPoint(verts[i]).y);}}
             finally{Remove(mesh);}
-            if(!float.IsInfinity(min))transform.position+=Vector3.up*(floor-min);
+            if(!float.IsInfinity(min))
+            {
+                float delta=floor-min;
+                transform.position+=Vector3.up*delta;
+                if(model!=null)groundOffsetCache[model.modelId]=transform.position.y-floor;
+            }
         }
         public void Apply(AvatarSettings settings)
         {
@@ -51,7 +63,8 @@ namespace MiraifuAvatarPrototype
             }
             foreach(var c in changes)
             {
-                c.r.sharedMesh=c.mesh;c.r.sharedMaterials=c.mats;c.r.localBounds=c.mesh.bounds;c.r.enabled=c.enabled;c.r.updateWhenOffscreen=true;
+                var bounds=c.mesh.bounds;
+                c.r.sharedMesh=c.mesh;c.r.sharedMaterials=c.mats;c.r.localBounds=new Bounds(bounds.center,bounds.size+Vector3.one*0.6f);c.r.enabled=c.enabled;c.r.updateWhenOffscreen=false;
                 c.r.SetPropertyBlock(null);
                 if(!string.IsNullOrEmpty(c.color))
                 {ColorUtility.TryParseHtmlString(c.color,out var color);var block=new MaterialPropertyBlock();block.SetTexture("_BaseMap",Texture2D.whiteTexture);block.SetTexture("_MainTex",Texture2D.whiteTexture);block.SetColor("_BaseColor",color);block.SetColor("_Color",color);c.r.SetPropertyBlock(block);}

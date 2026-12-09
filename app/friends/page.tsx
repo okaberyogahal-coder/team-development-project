@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { getCurrentUser } from "../../server/auth/server";
+import { getCurrentWorldUser } from "../../server/auth/server";
 import { getDatabase } from "../../server/db/client";
 import { readFriendPage } from "../../server/friends/store";
 import { FriendsClient } from "./FriendsClient";
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 
 export default async function FriendsPage({searchParams}: {searchParams: Promise<Record<string, string | string[] | undefined>>}) {
   const focusIncoming = (await searchParams).section === 'incoming';
-  const user = await getCurrentUser();
+  const user = await getCurrentWorldUser();
   if (!user) redirect(accountFlowHref('/login', focusIncoming ? 'friend-requests' : 'friends'));
   const friends = await readFriendPage(getDatabase(), user.id);
   return <FriendsClient nickname={user.profile?.nickname || "利用者"} initialData={{ ...friends, matches: [] }} focusIncoming={focusIncoming} />;

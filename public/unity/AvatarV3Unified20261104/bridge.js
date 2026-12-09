@@ -32,6 +32,7 @@
     var state = JSON.parse(json);
     window.miraifuFaceSeedState = state;
     window.miraifuAppliedAvatar = state;
+    window.melifeAppliedAvatar = state;
     if (window.parent !== window) {
       window.parent.postMessage({ type: 'miraifu:avatar-state', revision: revision, state: state }, window.location.origin);
     }
@@ -55,5 +56,4 @@
     }
   });
   try { accept(JSON.parse(new URLSearchParams(window.location.search).get('avatar') || localStorage.getItem('miraifu_avatar') || 'null')); } catch (_) {}
-  setInterval(send, 200);
 }());

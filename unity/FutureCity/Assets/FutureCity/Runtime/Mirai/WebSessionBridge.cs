@@ -1,6 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.Scripting;
 
 namespace FutureCity
@@ -64,6 +65,16 @@ namespace FutureCity
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
             WebGLInput.captureAllKeyboardInput = focused == "1";
+#endif
+        }
+
+        [Preserve]
+        public void SetPaused(string paused)
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            bool isPaused = paused == "1";
+            AudioListener.pause = isPaused;
+            OnDemandRendering.renderFrameInterval = isPaused ? 12 : 1;
 #endif
         }
 

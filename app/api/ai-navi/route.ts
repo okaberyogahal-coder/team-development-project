@@ -14,7 +14,7 @@ export const {GET, POST} = createNaviHandlers({
     getDatabase(),
     userId,
     undefined,
-    options?.fresh ? undefined : {popularityCacheTtlMs: 60_000},
+    {popularityCacheTtlMs: 60_000, bypassPopularityCache: Boolean(options?.fresh)},
   ),
   allow: userId => allowAuthAttempt(getDatabase(), 'ai-navi-generate', userId, 3),
   config: readNaviModelConfig('account'),

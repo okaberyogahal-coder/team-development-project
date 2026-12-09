@@ -47,12 +47,12 @@ function Results({data, suggestions, loginHref, from}: {data: NaviDataResponse; 
   </div>;
 }
 
-export function NaviContent({loginDestination = 'ai-navi'}: {loginDestination?: 'ai-navi' | 'plaza-navi'}) {
+export function NaviContent({loginDestination = 'ai-navi', initialData = null}: {loginDestination?: 'ai-navi' | 'plaza-navi'; initialData?: NaviDataResponse | null}) {
   const loginHref = accountFlowHref('/login', loginDestination);
   const from = loginDestination === 'plaza-navi' ? 'plaza' : 'navi';
   const interestsHref = profileEditHref(loginDestination);
-  const [data, setData] = useState<NaviDataResponse | null>(null);
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error' | 'guest'>('loading');
+  const [data, setData] = useState<NaviDataResponse | null>(initialData);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error' | 'guest'>(initialData ? 'ready' : 'loading');
   const [reload, setReload] = useState(0);
   const [pending, setPending] = useState(false);
   const [question, setQuestion] = useState<NaviQuestion>('discover');
@@ -95,7 +95,7 @@ export function NaviContent({loginDestination = 'ai-navi'}: {loginDestination?: 
     function restored(event: PageTransitionEvent) {
       if (event.persisted) invalidate();
     }
-    void load(controller.signal);
+    if (!initialData || reload > 0) void load(controller.signal);
     let channel: BroadcastChannel | undefined;
     try {
       channel = new BroadcastChannel('melife-auth');
@@ -111,7 +111,7 @@ export function NaviContent({loginDestination = 'ai-navi'}: {loginDestination?: 
       window.removeEventListener('pageshow', restored);
       channel?.close();
     };
-  }, [reload]);
+  }, [initialData, reload]);
 
   async function propose(selected: NaviQuestion) {
     if (!data?.configured || generation.current || !hasNaviEvidence(selected, data)) return;

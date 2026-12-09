@@ -57,6 +57,22 @@ export async function GET(request: Request, {params}: Context) {
     if (!stored || !media || !file) {
       return authJson({message: 'ファイルが見つかりません。'}, 404);
     }
+    const storage = getMaterialStorage();
+    // Stream videos directly from Supabase Storage CDN via short-lived signed URLs so seeks do not hit Railway/DB.
+    if (stored.kind === 'VIDEO' && request.method === 'GET' && storage.signReadUrl) {
+      const signedUrl = await storage.signReadUrl(media.storageKey, 180, request.signal).catch(() => null);
+      if (signedUrl) {
+        return new Response(null, {
+          status: 302,
+          headers: {
+            Location: signedUrl,
+            'Cache-Control': 'private, no-store',
+            Vary: 'Cookie',
+            'Cross-Origin-Resource-Policy': 'same-origin',
+          },
+        });
+      }
+    }
     const {mime, extension} = materialFiles[stored.kind];
     const {size} = file;
     const range = getMaterialRange(request.headers.get('range'), size);
@@ -73,7 +89,7 @@ export async function GET(request: Request, {params}: Context) {
     });
     if (range) headers.set('Content-Range', `bytes ${range.start}-${range.end}/${size}`);
     if (request.method === 'HEAD') return new Response(null, {status: range ? 206 : 200, headers});
-    const body = await getMaterialStorage().open(media.storageKey, range, request.signal);
+    const body = await storage.open(media.storageKey, range, request.signal);
     return new Response(body, {status: range ? 206 : 200, headers});
   } catch (error) {
     if (error instanceof MaterialError) return authJson({message: error.message}, error.status);
