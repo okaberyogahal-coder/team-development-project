@@ -109,8 +109,15 @@ half4 MTLitFrag(MTVaryings input, FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC) : 
 #endif
 
     // 絵の具のゆらぎ（同じ色の面がのっぺりしないように、世界座標の低周波ノイズで明るさを少し揺らす）
-    float nz = MT_Fbm3(positionWS * _NoiseScale);
-    albedo *= 1.0 + (nz - 0.5) * _NoiseStrength;
+    if (_NoiseStrength > 0.001)
+    {
+#if defined(SHADER_API_GLES3) || defined(SHADER_API_WEBGPU)
+        float nz = MT_ValueNoise3(positionWS * _NoiseScale);
+#else
+        float nz = MT_Fbm3(positionWS * _NoiseScale);
+#endif
+        albedo *= 1.0 + (nz - 0.5) * _NoiseStrength;
+    }
 
     float3 n = normalize(input.normalWS);
 #if defined(MT_DOUBLE_SIDED) && !defined(MT_FOLIAGE) && !defined(MT_GRASS)
@@ -164,8 +171,11 @@ half4 MTLitFrag(MTVaryings input, FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC) : 
     }
 
     // 空気遠近
-    float3 fogged = MT_ApplyFog(col, _WorldSpaceCameraPos, positionWS, atm);
-    col = lerp(col, fogged, _FogScale);
+    if (_FogScale > 0.001)
+    {
+        float3 fogged = MT_ApplyFog(col, _WorldSpaceCameraPos, positionWS, atm);
+        col = lerp(col, fogged, _FogScale);
+    }
 
     return half4(col, alpha);
 }

@@ -1,6 +1,6 @@
 import {worldProfileReady} from '../../../../shared/profile-demographics';
 import {authJson, checkOrigin} from '../../../../server/auth/http';
-import {getCurrentUserWithSession} from '../../../../server/auth/server';
+import {getCurrentWorldSession} from '../../../../server/auth/server';
 import {getDatabase} from '../../../../server/db/client';
 import {refreshPlazaPeople} from '../../../../server/plaza/people';
 
@@ -9,7 +9,7 @@ export const runtime = 'nodejs';
 export async function POST(request: Request) {
   if (!checkOrigin(request)) return authJson({message: 'この画面からもう一度操作してください。'}, 403);
   try {
-    const account = await getCurrentUserWithSession();
+    const account = await getCurrentWorldSession();
     if (!account) return authJson({message: 'ログインしてください。'}, 401);
     const {user, sessionId} = account;
     if (request.headers.get('x-profile-owner') !== user.id) {

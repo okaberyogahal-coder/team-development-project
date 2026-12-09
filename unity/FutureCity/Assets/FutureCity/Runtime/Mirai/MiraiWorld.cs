@@ -329,7 +329,11 @@ namespace FutureCity
             }
 
             // 交流室：中に入ったら「入室する」を案内、外に出たらロビーへ戻る
-            MiraiRoom inside = campus.Rooms.Find(r => r.Contains(pp));
+            MiraiRoom inside = null;
+            for (int ri = 0; ri < campus.Rooms.Count; ri++)
+            {
+                if (campus.Rooms[ri].Contains(pp)) { inside = campus.Rooms[ri]; break; }
+            }
             if (currentRoom != null && inside != currentRoom) LeaveRoom(false);
             pendingRoom = currentRoom == null ? inside : null;
 
@@ -483,13 +487,14 @@ namespace FutureCity
             }
         }
 
+        static readonly FKey[] MenuKeyList = { FKey.One, FKey.Two, FKey.Three, FKey.Four, FKey.Five, FKey.Six };
+
         /// <summary>下のメニューを数字キーで開く：1 学ぶ／2 教える／3 つながる／4 未来ナビ／5 プロフィール／6 ヘルプ</summary>
         bool MenuKeys()
         {
-            FKey[] keys = { FKey.One, FKey.Two, FKey.Three, FKey.Four, FKey.Five, FKey.Six };
-            for (int i = 0; i < keys.Length; i++)
+            for (int i = 0; i < MenuKeyList.Length; i++)
             {
-                if (!InputBridge.Down(keys[i])) continue;
+                if (!InputBridge.Down(MenuKeyList[i])) continue;
                 OpenMenu(i);
                 return true;
             }
@@ -882,11 +887,16 @@ namespace FutureCity
             return sp.z > 0.5f;
         }
 
+        GUIStyle sTagBig;
+        readonly GUIContent reusableTagContent = new GUIContent();
+
         void TagAt(Vector2 p, string text, bool big = false)
         {
-            var st = big ? new GUIStyle(sTag) { fontSize = 26 } : sTag;
-            var size = st.CalcSize(new GUIContent(text));
-            GUI.Box(new Rect(p.x - size.x * 0.5f, p.y - size.y, size.x, size.y), text, st);
+            if (big && sTagBig == null) sTagBig = new GUIStyle(sTag) { fontSize = 26 };
+            var st = big ? sTagBig : sTag;
+            reusableTagContent.text = text;
+            var size = st.CalcSize(reusableTagContent);
+            GUI.Box(new Rect(p.x - size.x * 0.5f, p.y - size.y, size.x, size.y), reusableTagContent, st);
         }
 
         // ---- 空間の案内ラベル
@@ -1015,9 +1025,10 @@ namespace FutureCity
             if (Btn(new Rect(r.xMax - actionInset - actionWidth, r.y + 22f, actionWidth, 60f), button, col)) ActivatePrompt();
             if (profilePrompt && Btn(new Rect(r.xMax - 68f, r.y + 10f, 56f, 56f), "×")) dismissedProfilePrompts.Add(focus);
         }
+        static readonly string[] BottomBarItems = { "<b>1</b>  学ぶ", "<b>2</b>  教える", "<b>3</b>  つながる", "<b>4</b>  未来ナビ", "<b>5</b>  プロフィール", "<b>6</b>  ヘルプ" };
+
         void DrawBottomBar()
         {
-            var items = new[] { "<b>1</b>  学ぶ", "<b>2</b>  教える", "<b>3</b>  つながる", "<b>4</b>  未来ナビ", "<b>5</b>  プロフィール", "<b>6</b>  ヘルプ" };
             float bw = Mathf.Min(190f, (W - 40f - 5f * 12f) / 6f), bh = 78f;
             float total = bw * 6f + 12f * 5f;
             float x = (W - total) * 0.5f, y = H - bh - 22f;
@@ -1025,7 +1036,7 @@ namespace FutureCity
             for (int i = 0; i < 6; i++)
             {
                 Color? col = i < 4 ? MiraiData.FeatureColor((MiraiFeature)i) : (Color?)null;
-                if (Btn(new Rect(x + i * (bw + 12f), y, bw, bh), items[i], col))
+                if (Btn(new Rect(x + i * (bw + 12f), y, bw, bh), BottomBarItems[i], col))
                 {
                     OpenMenu(i);
                 }

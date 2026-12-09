@@ -46,8 +46,10 @@ export function createFriendHandlers(deps: Dependencies) {
         if (nickname && !await deps.allow(user.id, "search")) {
           return authJson({ message: "検索回数が上限に達しました。少し待ってからお試しください。" }, 429, { "Retry-After": "60" });
         }
-        const data = await deps.read(user.id);
-        const matches = nickname ? await deps.search(user.id, nickname) : [];
+        const [data, matches] = await Promise.all([
+          deps.read(user.id),
+          nickname ? deps.search(user.id, nickname) : Promise.resolve([]),
+        ]);
         return authJson({ ...data, matches }, 200, { Vary: "Cookie", "Cross-Origin-Resource-Policy": "same-origin" });
       } catch {
         return authJson({ message: "フレンド情報を読み込めませんでした。時間をおいてもう一度お試しください。" }, 503);

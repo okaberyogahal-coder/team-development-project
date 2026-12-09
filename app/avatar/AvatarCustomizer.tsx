@@ -83,6 +83,7 @@ function hairLabel(value: number, label: string, baseAvatarId: string) {
 export function AvatarCustomizer({
   genderState = { status: 'unconnected' },
   assets = LEGACY_AVATAR_ASSETS,
+  initialPreviewAvailable = null,
   allCandidatesMode = false,
   saveToAccount = false,
   ownerId, accountAvatar = null,
@@ -91,6 +92,7 @@ export function AvatarCustomizer({
   accountAvatar?:AccountAvatar|null;
   genderState?: AvatarGenderState;
   assets?: AvatarAssetProfile;
+  initialPreviewAvailable?: boolean | null;
   allCandidatesMode?: boolean;
   saveToAccount?: boolean;
 }) {
@@ -117,7 +119,7 @@ export function AvatarCustomizer({
   const [notice, setNotice] = useState('');
   const [saveError, setSaveError] = useState(false);
   const [hydrated, setHydrated] = useState(false);
-  const [hasPreviewBuild, setHasPreviewBuild] = useState<boolean | null>(null);
+  const [hasPreviewBuild, setHasPreviewBuild] = useState<boolean | null>(initialPreviewAvailable);
 
   const current = useRef({choice, revision:0});
   const frameEpoch=useRef(0);
@@ -184,7 +186,11 @@ export function AvatarCustomizer({
       if(event.origin!==window.location.origin||event.source!==iframeRef.current?.contentWindow)return;
       if(event.data?.type==='miraifu:avatar-ready')send();
       if(event.data?.type==='miraifu:avatar-state'){
-        if(previewAccepted(event.data,current.current.revision,current.current.choice))setAck({revision:current.current.revision,fingerprint:v3Fingerprint(current.current.choice)});
+        if(previewAccepted(event.data,current.current.revision,current.current.choice)){
+          const nextRev=current.current.revision;
+          const nextFp=v3Fingerprint(current.current.choice);
+          setAck(prev=>prev&&prev.revision===nextRev&&prev.fingerprint===nextFp?prev:{revision:nextRev,fingerprint:nextFp});
+        }
       }
       if(event.data?.type==='miraifu:avatar-catalog'){
         const catalog=readAvatarCatalog(event.data.catalog);if(!catalog)return;
@@ -199,6 +205,10 @@ export function AvatarCustomizer({
     iframeRef.current?.contentWindow?.postMessage({type:'miraifu:catalog-request'},window.location.origin);
     return ()=>{window.removeEventListener('message',receive);};
   },[hydrated,initialCandidateId,hasPreviewBuild]);
+  useEffect(()=>{
+    const target=iframeRef;
+    return()=>{target.current?.contentWindow?.postMessage({type:'miraifu:quit'},window.location.origin);};
+  },[]);
 
   const updateChoice = (updates:Partial<AvatarChoice>) => {setAck(null);setChoice(prev=>({...prev,...updates}));};
   const changeStep = (next:1|2) => {setStep(next);requestAnimationFrame(()=>document.getElementById('avatar-step-title')?.focus());};
@@ -378,7 +388,7 @@ export function AvatarCustomizer({
                 }}>
                 <span className="avatar-thumbnail">
                   <Image
-                    src={`${assets.baseImageRoot}/${base.id}.${assets.id === 'v3-unified-20261104' ? 'png' : 'webp'}`}
+                    src={`${assets.baseImageRoot}/${base.id}.webp`}
                     alt={`${base.label}の全身像`}
                     width={384}
                     height={512}

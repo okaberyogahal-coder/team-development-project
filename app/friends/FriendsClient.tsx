@@ -184,8 +184,8 @@ export function FriendsClient({
               <div><h2 id="incoming-title" ref={incomingHeading} tabIndex={-1}>届いている申請</h2><p>フレンドになりたい人からの申請です。</p></div>
               {data.incoming.length > 0 && <span className="friends-count">{data.incoming.length}</span>}
             </div>
-            {loading ? <p className="friends-empty">読み込み中…</p> : data.incoming.length === 0
-              ? <p className="friends-empty">届いている申請はありません。</p>
+            {data.incoming.length === 0
+              ? <p className="friends-empty">{loading ? "読み込み中…" : "届いている申請はありません。"}</p>
               : <ul>{data.incoming.map(person => (
                 <li className="friends-person" key={person.id}>
                   <span className="friends-avatar friends-avatar-pink" aria-hidden="true">{person.nickname.slice(0, 1)}</span>
@@ -203,8 +203,8 @@ export function FriendsClient({
               <span className="friends-section-number friends-number-green">03</span>
               <div><h2 id="outgoing-title">送った申請</h2><p>承認されるとフレンドになります。</p></div>
             </div>
-            {loading ? <p className="friends-empty">読み込み中…</p> : data.outgoing.length === 0
-              ? <p className="friends-empty">送っている申請はありません。</p>
+            {data.outgoing.length === 0
+              ? <p className="friends-empty">{loading ? "読み込み中…" : "送っている申請はありません。"}</p>
               : <ul>{data.outgoing.map(person => (
                 <li className="friends-person" key={person.id}>
                   <span className="friends-avatar friends-avatar-green" aria-hidden="true">{person.nickname.slice(0, 1)}</span>
@@ -220,8 +220,8 @@ export function FriendsClient({
               <div><h2 id="friends-list-title">フレンド</h2><p>つながっているフレンドです。</p></div>
               <span className="friends-count">{data.friends.length}</span>
             </div>
-            {loading ? <p className="friends-empty">読み込み中…</p> : data.friends.length === 0
-              ? <p className="friends-empty">まだフレンドはいません。ニックネームで探してみましょう。</p>
+            {data.friends.length === 0
+              ? <p className="friends-empty">{loading ? "読み込み中…" : "まだフレンドはいません。ニックネームで探してみましょう。"}</p>
               : <ul>{data.friends.map(person => (
                 <li className="friends-person" key={person.id}>
                   <span className="friends-avatar" aria-hidden="true">{person.nickname.slice(0, 1)}</span>

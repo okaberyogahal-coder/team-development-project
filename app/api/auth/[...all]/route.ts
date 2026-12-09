@@ -67,8 +67,12 @@ async function handler(request: Request) {
           retryAfter ? { "Retry-After": retryAfter } : undefined,
         );
       }
-      const session = await result.json() as { user?: { id: string } } | null;
-      const user = session?.user ? await getDatabase().user.findUnique({ where: { id: session.user.id }, select: { deletedAt: true, status: true } }) : null;
+      const session = await result.json() as { user?: { id: string; status?: string | null; deletedAt?: string | null } } | null;
+      if (!session?.user) return authJson({ authenticated: false });
+      if (session.user.status !== undefined) {
+        return authJson({ authenticated: !session.user.deletedAt && session.user.status !== "SUSPENDED" });
+      }
+      const user = await getDatabase().user.findUnique({ where: { id: session.user.id }, select: { deletedAt: true, status: true } });
       return authJson({ authenticated: Boolean(user && !user.deletedAt && user.status !== "SUSPENDED") });
     }
     if (retryAfter && !result.headers.has("retry-after")) result.headers.set("Retry-After", retryAfter);

@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -49,6 +51,9 @@ export default async function AvatarPage({ searchParams }: Props) {
     return filter.size ? `/avatar?${filter}` : '/avatar';
   };
 
+  const previewPath = V3_UNIFIED_ASSETS.previewSrc.split('?')[0].replace(/^\/+/, '');
+  const initialPreviewAvailable = existsSync(join(process.cwd(), 'public', previewPath));
+
   return (
     <main className="avatar-page avatar-v3-page">
       <header className="avatar-header">
@@ -75,6 +80,7 @@ export default async function AvatarPage({ searchParams }: Props) {
         accountAvatar={accountAvatarForProfile(user.id, profile)}
         genderState={genderState}
         assets={V3_UNIFIED_ASSETS}
+        initialPreviewAvailable={initialPreviewAvailable}
         allCandidatesMode={!selectedGender}
         saveToAccount={!entry}
       />

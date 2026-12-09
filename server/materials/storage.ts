@@ -1,14 +1,16 @@
-import {createReadStream} from 'node:fs';
-import {mkdir, unlink, writeFile} from 'node:fs/promises';
+import {constants as fsConstants, createReadStream} from 'node:fs';
+import {copyFile, mkdir, unlink, writeFile} from 'node:fs/promises';
 import {dirname, join, resolve} from 'node:path';
 import {Readable} from 'node:stream';
 import {MaterialError} from './validation';
 
 type ByteRange = {start: number; end: number};
+type MaterialUploadSource = Buffer | {filePath: string; size: number};
 type MaterialStorage = {
-  put(key: string, bytes: Buffer, mime: string): Promise<void>;
+  put(key: string, source: MaterialUploadSource, mime: string): Promise<void>;
   remove(key: string): Promise<void>;
   open(key: string, range: ByteRange | null, signal: AbortSignal): Promise<ReadableStream<Uint8Array>>;
+  signReadUrl?(key: string, expiresInSeconds: number, signal: AbortSignal): Promise<string | null>;
 };
 
 function keyParts(key: string) {
@@ -23,10 +25,14 @@ function localStorage(root: string): MaterialStorage {
   const directory = resolve(root);
   const file = (key: string) => join(directory, ...keyParts(key));
   return {
-    async put(key, bytes) {
+    async put(key, source) {
       const path = file(key);
       await mkdir(dirname(path), {recursive: true});
-      await writeFile(path, bytes, {flag: 'wx', mode: 0o600});
+      if (Buffer.isBuffer(source)) {
+        await writeFile(path, source, {flag: 'wx', mode: 0o600});
+      } else {
+        await copyFile(source.filePath, path, fsConstants.COPYFILE_EXCL);
+      }
     },
     async remove(key) {
       await unlink(file(key)).catch(error => { if (error.code !== 'ENOENT') throw error; });
@@ -45,11 +51,24 @@ function supabaseStorage(origin: string, bucket: string, token: string): Materia
   const bucketPath = encodeURIComponent(bucket);
   const url = (key: string, prefix = '') => new URL(`${prefix}${bucketPath}/${keyParts(key).map(encodeURIComponent).join('/')}`, base);
   return {
-    async put(key, bytes, mime) {
-      const response = await fetch(url(key), {
-        method: 'POST', headers: {...credentials, 'Content-Type': mime}, body: bytes as Buffer<ArrayBuffer>,
-        redirect: 'error', signal: AbortSignal.timeout(120_000),
-      });
+    async put(key, source, mime) {
+      const isBuffer = Buffer.isBuffer(source);
+      const body = isBuffer
+        ? (source as Buffer<ArrayBuffer>)
+        : (Readable.toWeb(createReadStream(source.filePath)) as unknown as BodyInit);
+      const requestInit: RequestInit & {duplex?: 'half'} = {
+        method: 'POST',
+        headers: {
+          ...credentials,
+          'Content-Type': mime,
+          'Content-Length': String(isBuffer ? source.length : source.size),
+        },
+        body,
+        redirect: 'error',
+        signal: AbortSignal.timeout(120_000),
+      };
+      if (!isBuffer) requestInit.duplex = 'half';
+      const response = await fetch(url(key), requestInit);
       await response.body?.cancel();
       if (!response.ok) throw new MaterialError(503, 'ファイルを保存できませんでした。もう一度お試しください。');
     },
@@ -70,6 +89,26 @@ function supabaseStorage(origin: string, bucket: string, token: string): Materia
         throw new MaterialError(response.status === 404 ? 404 : 503, 'ファイルを開けませんでした。');
       }
       return response.body;
+    },
+    async signReadUrl(key, expiresInSeconds, signal) {
+      const response = await fetch(url(key, 'sign/'), {
+        method: 'POST',
+        headers: {...credentials, 'Content-Type': 'application/json'},
+        body: JSON.stringify({expiresIn: expiresInSeconds}),
+        cache: 'no-store',
+        redirect: 'error',
+        signal: AbortSignal.any([signal, AbortSignal.timeout(5_000)]),
+      });
+      if (!response.ok) {
+        await response.body?.cancel();
+        return null;
+      }
+      const data = await response.json().catch(() => null) as {signedURL?: string} | null;
+      if (!data?.signedURL || typeof data.signedURL !== 'string') return null;
+      const path = data.signedURL.startsWith('/storage/v1/')
+        ? data.signedURL
+        : `/storage/v1${data.signedURL.startsWith('/') ? '' : '/'}${data.signedURL}`;
+      return new URL(path, origin).toString();
     },
   };
 }

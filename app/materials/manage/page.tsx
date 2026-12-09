@@ -9,7 +9,7 @@ export default async function ManageMaterialsPage() {
   const identity = await getCurrentAccountIdentity();
   if (!identity) redirect(accountFlowHref('/login', 'materials-manage'));
   const materials = await getDatabase().learningMaterial.findMany({
-    where: {authorId: identity.userId, deletedAt: null}, orderBy: [{updatedAt: 'desc'}, {id: 'asc'}],
+    where: {authorId: identity.userId, deletedAt: null}, orderBy: [{updatedAt: 'desc'}, {id: 'asc'}], take: 200,
     select: {id: true, title: true, category: true, kind: true, status: true},
   });
   return <>

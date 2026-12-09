@@ -49,9 +49,9 @@ function MaterialDetails({id, loginHref, from}: {id: string; loginHref: string; 
 }
 
 export function MaterialEntry({material, loginHref, from = 'navi'}: {material: Pick<Material, 'id' | 'title'>; loginHref: string; from?: MaterialSource}) {
-  const [open, setOpen] = useState(false);
-  return <details className="navi-related" onToggle={event => setOpen(event.currentTarget.open)}>
+  const [hasOpened, setHasOpened] = useState(false);
+  return <details className="navi-related" onToggle={event => { if (event.currentTarget.open) setHasOpened(true); }}>
     <summary>{material.title}の詳細</summary>
-    {open && <MaterialDetails id={material.id} loginHref={loginHref} from={from}/>}
+    {hasOpened && <MaterialDetails id={material.id} loginHref={loginHref} from={from}/>}
   </details>;
 }

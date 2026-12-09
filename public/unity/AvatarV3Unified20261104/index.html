@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>ミライフ アバタープレビュー</title>
+  <link rel="preload" href="Build/AvatarV3Unified20261104.framework.js?v=09249974a0b3" as="script">
+  <link rel="preload" href="Build/AvatarV3Unified20261104.wasm?v=09249974a0b3" as="fetch" crossorigin>
+  <link rel="preload" href="Build/AvatarV3Unified20261104.data?v=09249974a0b3" as="fetch" crossorigin>
   <style>
     * { box-sizing: border-box; }
     html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #edf5fa; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
@@ -39,27 +42,50 @@
       }
       if (typeof createUnityInstance !== 'function') {
         document.body.dataset.unityState = 'error';
+        if (window.parent !== window) window.parent.postMessage({ type: 'miraifu:error' }, window.location.origin);
         setStatus('起動エラー', 'Unityローダーが見つかりませんでした。再読み込みしてください。');
         return;
       }
+      var quitting = false;
+      function syncPaused() {
+        if (!window.unityInstance || quitting) return;
+        try { window.unityInstance.SendMessage('MiraifuFaceSeedWeb', 'SetPaused', document.hidden ? '1' : '0'); } catch (_) {}
+      }
+      function quitInstance() {
+        if (!window.unityInstance || quitting) return;
+        quitting = true;
+        var inst = window.unityInstance;
+        window.unityInstance = null;
+        try { if (typeof inst.Quit === 'function') inst.Quit().catch(function () {}); } catch (_) {}
+      }
+      document.addEventListener('visibilitychange', syncPaused);
+      window.addEventListener('pagehide', function (event) { if (!event.persisted) quitInstance(); });
+      window.addEventListener('message', function (event) {
+        if (window.parent === window || event.origin !== window.location.origin || event.source !== window.parent) return;
+        if (event.data && event.data.type === 'miraifu:quit') quitInstance();
+      });
       document.body.dataset.unityState = 'loading';
       createUnityInstance(canvas, {
-        dataUrl: 'Build/AvatarV3Unified20261104.data',
-        frameworkUrl: 'Build/AvatarV3Unified20261104.framework.js',
-        codeUrl: 'Build/AvatarV3Unified20261104.wasm',
+        dataUrl: 'Build/AvatarV3Unified20261104.data?v=09249974a0b3',
+        frameworkUrl: 'Build/AvatarV3Unified20261104.framework.js?v=09249974a0b3',
+        codeUrl: 'Build/AvatarV3Unified20261104.wasm?v=09249974a0b3',
         companyName: 'melife',
         productName: 'ミライフ アバター',
         productVersion: '3',
+        cacheControl: function (url) { return /\.(data|bundle)(\?|$)/i.test(url) ? 'immutable' : 'no-store'; },
         devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.5)
       }, function (progress) {
-        textEl.textContent = '3Dアバターを読み込み中… (' + Math.round(progress * 100) + '%)';
+        textEl.textContent = progress >= 0.9 ? '3Dアバターを準備中…' : '3Dアバターを読み込み中… (' + Math.round(progress * 100) + '%)';
       }).then(function (instance) {
+        if (quitting) { try { instance.Quit().catch(function () {}); } catch (_) {} return; }
         window.unityInstance = instance;
         document.body.dataset.unityState = 'ready';
         document.getElementById('loading').hidden = true;
+        syncPaused();
         if (typeof window.avatarInstanceReady === 'function') window.avatarInstanceReady();
       }).catch(function (error) {
         document.body.dataset.unityState = 'error';
+        if (window.parent !== window) window.parent.postMessage({ type: 'miraifu:error' }, window.location.origin);
         setStatus('3Dの起動に失敗しました。', '再読み込みしてください。');
         console.error(error);
       });

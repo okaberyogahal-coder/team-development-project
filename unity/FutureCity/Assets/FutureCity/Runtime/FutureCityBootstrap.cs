@@ -89,6 +89,7 @@ namespace FutureCity
             // 葉・花・草のカード：実写風は実写テクスチャがあるとき、アニメ調は常に（アニメ調の葉の絵を使う）
             bool cards = anime || (photo && Library.HasPhotoTextures);
             MeshBuilder.AlwaysEmitColors = anime;
+            MeshBuilder.DefaultComputeTangents = !anime;
 
             // ---- カメラ
             var cam = Camera.main;
@@ -276,6 +277,7 @@ namespace FutureCity
                 else LawnGrass.Populate(Library, transform, campus.Center, campus.Half, 0.6f, City.landRadius - 1f, 0.9f, seed);
             }
             MeshBuilder.AlwaysEmitColors = false;
+            MeshBuilder.DefaultComputeTangents = true;
             if (Atmosphere != null) Atmosphere.player = playerGo.transform;
 
             // ---- ミライフ（3D空間の上のパネル・案内・デモ人物）
@@ -286,8 +288,10 @@ namespace FutureCity
             mirai.RegisterParkSeats(park);
             if (ambientPeople) AmbientPeople.Spawn(Library, campus, park, playerGo.transform, transform, mirai);
 
-            // ---- 戦闘モード（F で切りかえ）。広場の人はシールドに守られていて、当たるとよろけ・倒れ・起き上がる
+#if !(UNITY_WEBGL && !UNITY_EDITOR)
+            // ---- 戦闘モード（F で切りかえ）。WebGL では封印中のため起動時PCM生成・毎フレームコールバックを省略
             playerGo.AddComponent<CombatSystem>().Init(player, cam, Library);
+#endif
         }
 
         void Start()

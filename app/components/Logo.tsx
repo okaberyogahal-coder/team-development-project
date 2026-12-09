@@ -1,8 +1,9 @@
 import Image from "next/image";
+import Link from "next/link";
 
 export function Logo({ href = "/", priority = false }: { href?: string; priority?: boolean }) {
   return (
-    <a aria-label="ミライフ トップへ" className="home-brand-logo" href={href}>
+    <Link aria-label="ミライフ トップへ" className="home-brand-logo" href={href}>
       <Image
         className="home-brand-logo-image"
         src="/images/milife-logo-matte.png"
@@ -13,6 +14,6 @@ export function Logo({ href = "/", priority = false }: { href?: string; priority
         sizes="(min-width: 1320px) 190px, (min-width: 541px) 14vw, 145px"
         priority={priority}
       />
-    </a>
+    </Link>
   );
 }

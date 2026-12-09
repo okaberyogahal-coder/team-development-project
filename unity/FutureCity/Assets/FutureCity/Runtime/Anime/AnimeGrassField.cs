@@ -16,11 +16,12 @@ namespace FutureCity
     {
         public Material material;
         public Mesh[] patches;
-        public float cellSize = 1f;
 #if UNITY_WEBGL && !UNITY_EDITOR
+        public float cellSize = 1.5f;
         public float drawDistance = 24f;
         public float fadeStart = 16f;
 #else
+        public float cellSize = 1f;
         public float drawDistance = 40f;
         public float fadeStart = 30f;
 #endif
@@ -35,6 +36,8 @@ namespace FutureCity
         readonly Dictionary<long, List<int>> buckets = new Dictionary<long, List<int>>();
         readonly Matrix4x4[][] batches = new Matrix4x4[3][];
         readonly int[] counts = new int[3];
+        Matrix4x4[] staticMatrices;
+        Camera cachedCam;
         static readonly Quaternion[] Rots = { Quaternion.identity, Quaternion.Euler(0f, 90f, 0f), Quaternion.Euler(0f, 180f, 0f), Quaternion.Euler(0f, 270f, 0f) };
 
         static long Key(int bx, int bz) => ((long)bx << 32) ^ (uint)bz;
@@ -47,12 +50,22 @@ namespace FutureCity
             var f = go.AddComponent<AnimeGrassField>();
             f.material = lib.Get(Mat.GrassCard);
             f.patches = new Mesh[3];
-            for (int v = 0; v < 3; v++) f.patches[v] = BuildPatch(seed + v * 101, 30, f.cellSize);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            const int patchBlades = 26;
+#else
+            const int patchBlades = 30;
+#endif
+            for (int v = 0; v < 3; v++)
+            {
+                f.patches[v] = BuildPatch(seed + v * 101, patchBlades, f.cellSize);
+                f.patches[v].UploadMeshData(true);
+            }
             Physics.SyncTransforms();
             int mask = ~(1 << PlayerWalker.PeopleLayer);
             int n = Mathf.CeilToInt(halfExtent * 2f / f.cellSize);
             var lawn = new bool[n, n];
             var hitY = new float[n, n];
+            var slotCache = new Dictionary<Collider, SurfaceSlots>();
             for (int iz = 0; iz < n; iz++)
             for (int ix = 0; ix < n; ix++)
             {
@@ -61,7 +74,12 @@ namespace FutureCity
                 if (dx * dx + dz * dz > radius * radius) continue;
                 if (!Physics.Raycast(new Vector3(x, center.y + 30f, z), Vector3.down, out RaycastHit hit, 60f, mask, QueryTriggerInteraction.Ignore)) continue;
                 if (hit.normal.y < 0.85f) continue;
-                var info = hit.collider.GetComponent<SurfaceSlots>();
+                var col = hit.collider;
+                if (!slotCache.TryGetValue(col, out var info))
+                {
+                    info = col.GetComponent<SurfaceSlots>();
+                    slotCache[col] = info;
+                }
                 if (info == null || info.SlotOfTriangle(hit.triangleIndex) != (int)Mat.Grass) continue;
                 lawn[ix, iz] = true;
                 hitY[ix, iz] = hit.point.y;
@@ -96,8 +114,10 @@ namespace FutureCity
         void BuildBuckets()
         {
             buckets.Clear();
+            staticMatrices = new Matrix4x4[cellPos.Length];
             for (int i = 0; i < cellPos.Length; i++)
             {
+                staticMatrices[i] = Matrix4x4.TRS(cellPos[i], Rots[cellRot[i]], new Vector3(1f, cellH[i], 1f));
                 long k = Key(Mathf.FloorToInt(cellPos[i].x / Bucket), Mathf.FloorToInt(cellPos[i].z / Bucket));
                 if (!buckets.TryGetValue(k, out var list)) { list = new List<int>(); buckets[k] = list; }
                 list.Add(i);
@@ -142,7 +162,8 @@ namespace FutureCity
         void LateUpdate()
         {
             if (material == null || patches == null || cellPos == null) return;
-            var cam = Camera.main;
+            if (cachedCam == null || !cachedCam.isActiveAndEnabled) cachedCam = Camera.main;
+            var cam = cachedCam;
             if (cam == null) return;
             Vector3 c = cam.transform.position;
             Vector3 fwd = cam.transform.forward;
@@ -150,6 +171,8 @@ namespace FutureCity
             float fwdX = fwdLen > 0.001f ? fwd.x / fwdLen : 0f;
             float fwdZ = fwdLen > 0.001f ? fwd.z / fwdLen : 0f;
             float d2max = drawDistance * drawDistance;
+            float fadeStartSq = fadeStart * fadeStart;
+            float invFadeSpan = 1f / Mathf.Max(0.01f, drawDistance - fadeStart);
             int b0x = Mathf.FloorToInt((c.x - drawDistance) / Bucket), b1x = Mathf.FloorToInt((c.x + drawDistance) / Bucket);
             int b0z = Mathf.FloorToInt((c.z - drawDistance) / Bucket), b1z = Mathf.FloorToInt((c.z + drawDistance) / Bucket);
             for (int v = 0; v < 3; v++) counts[v] = 0;
@@ -173,9 +196,16 @@ namespace FutureCity
                     if (dd > d2max) continue;
                     // Skip grass cells clearly behind the camera to reduce CPU & GPU instancing load.
                     if (fwdLen > 0.001f && dd > 36f && (dx * fwdX + dz * fwdZ) < -2f) continue;
-                    float fade = 1f - Mathf.Clamp01((Mathf.Sqrt(dd) - fadeStart) / Mathf.Max(0.01f, drawDistance - fadeStart));
                     int v = cellVar[i];
-                    batches[v][counts[v]++] = Matrix4x4.TRS(p, Rots[cellRot[i]], new Vector3(1f, cellH[i] * Mathf.Lerp(0.15f, 1f, fade), 1f));
+                    if (dd <= fadeStartSq && staticMatrices != null)
+                    {
+                        batches[v][counts[v]++] = staticMatrices[i];
+                    }
+                    else
+                    {
+                        float fade = 1f - Mathf.Clamp01((Mathf.Sqrt(dd) - fadeStart) * invFadeSpan);
+                        batches[v][counts[v]++] = Matrix4x4.TRS(p, Rots[cellRot[i]], new Vector3(1f, cellH[i] * Mathf.Lerp(0.15f, 1f, fade), 1f));
+                    }
                     if (counts[v] == 1023)
                     {
                         Graphics.RenderMeshInstanced(rp, patches[v], 0, batches[v], counts[v], 0);

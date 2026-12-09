@@ -47,8 +47,10 @@ namespace FutureCity
 
         public bool IsEmpty => verts.Count == 0;
         public int VertexCount => verts.Count;
+        /// <summary>新規 MeshBuilder の接線計算デフォルト（MiraiToon アニメ調では不要のため false で高速化）</summary>
+        public static bool DefaultComputeTangents = true;
         /// <summary>接線を計算する（法線マップを使う素材に必要。草のカードなど不要なものは false で軽くする）</summary>
-        public bool computeTangents = true;
+        public bool computeTangents = DefaultComputeTangents;
 
         /// <summary>
         /// 0 より大きいと、AddBox が角を丸めた（面取りした）箱になる（ベンチ・植え込み・壁などに柔らかなハイライトが出る）。
@@ -570,11 +572,13 @@ namespace FutureCity
         }
 
         public GameObject Build(string name, Transform parent, MaterialLibrary lib,
-                                ShadowCastingMode shadows = ShadowCastingMode.On)
+                                ShadowCastingMode shadows = ShadowCastingMode.On,
+                                bool markNoLongerReadable = false)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             var mesh = ToMesh(name, out var slots);
+            if (markNoLongerReadable) mesh.UploadMeshData(true);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var mr = go.AddComponent<MeshRenderer>();
             mr.sharedMaterials = lib.GetMany(slots);

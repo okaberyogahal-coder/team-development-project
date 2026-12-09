@@ -6,23 +6,26 @@ async function main() {
   const client = new Client({ connectionString, connectionTimeoutMillis: 15000, query_timeout: 5000 });
   try {
     await client.connect();
-    await client.query('SELECT id FROM app.users LIMIT 0');
-    await client.query('SELECT avatar_appearance, avatar_version FROM app.user_profiles LIMIT 0');
-    const {rows: [permissions]} = await client.query(`
-      SELECT has_column_privilege('app.users', 'updated_at', 'UPDATE')
-        AND has_column_privilege('app.user_profiles', 'avatar_appearance', 'UPDATE')
-        AND has_column_privilege('app.user_profiles', 'avatar_version', 'UPDATE')
-        AND has_column_privilege('app.user_profiles', 'updated_at', 'UPDATE') AS can_save_avatar
+    const {rows: [check]} = await client.query(`
+      SELECT
+        EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'app' AND table_name = 'users' AND column_name = 'id')
+          AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'app' AND table_name = 'user_profiles' AND column_name = 'avatar_appearance')
+          AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'app' AND table_name = 'user_profiles' AND column_name = 'avatar_version')
+          AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'app' AND table_name = 'plaza_presence' AND column_name = 'last_seen_at') AS schema_ok,
+        has_column_privilege('app.users', 'updated_at', 'UPDATE')
+          AND has_column_privilege('app.user_profiles', 'avatar_appearance', 'UPDATE')
+          AND has_column_privilege('app.user_profiles', 'avatar_version', 'UPDATE')
+          AND has_column_privilege('app.user_profiles', 'updated_at', 'UPDATE') AS can_save_avatar,
+        has_table_privilege('app.plaza_presence', 'INSERT')
+          AND has_table_privilege('app.plaza_presence', 'UPDATE') AS can_refresh_presence
     `);
-    if (!permissions.can_save_avatar) {
+    if (!check?.schema_ok) {
+      throw Object.assign(new Error('Required application schema columns are missing.'), {code: 'SCHEMA_MISMATCH'});
+    }
+    if (!check.can_save_avatar) {
       throw Object.assign(new Error('Avatar columns are not writable by the application role.'), {code: 'AVATAR_UPDATE_PRIVILEGE'});
     }
-    await client.query('SELECT session_id, last_seen_at FROM app.plaza_presence LIMIT 0');
-    const {rows: [presence]} = await client.query(`
-      SELECT has_table_privilege('app.plaza_presence', 'INSERT')
-        AND has_table_privilege('app.plaza_presence', 'UPDATE') AS can_refresh_presence
-    `);
-    if (!presence.can_refresh_presence) {
+    if (!check.can_refresh_presence) {
       throw Object.assign(new Error('The application role cannot refresh plaza presence.'), {code: 'PLAZA_PRESENCE_PRIVILEGE'});
     }
     console.log('Railway verified Supabase access for avatars and plaza presence.');

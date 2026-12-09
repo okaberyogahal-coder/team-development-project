@@ -21,6 +21,9 @@ export function createDatabase(connectionString: string) {
     max: readPoolMax(),
     connectionTimeoutMillis: 5000,
     idleTimeoutMillis: 30000,
+    query_timeout: 15000,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10000,
   });
   // Callers handle failures; do not automatically log queries or personal data.
   return new PrismaClient({ adapter, log: [], errorFormat: "minimal" });

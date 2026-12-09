@@ -81,24 +81,23 @@ export async function readFriendPage(database: Database, userId: string) {
   };
 }
 
-export async function searchFriendCandidates(database: Database, userId: string, nickname: string) {
-  // Prisma uses PostgreSQL ILIKE for case-insensitive equality.
-  const exactNickname = nickname.replace(/[\\%_]/g, "\\$&");
-  const users = await database.user.findMany({
-    where: {
-      id: { not: userId },
-      status: { not: "SUSPENDED" },
-      deletedAt: null,
-      profile: { is: { nickname: { equals: exactNickname, mode: "insensitive" } } },
-    },
-    select: { id: true, name: true, profile: { select: { nickname: true } } },
-    orderBy: { createdAt: "asc" },
-    take: 10,
-  });
-  const stateByUser = await readFriendConnectionStates(database, userId, users.map(user => user.id));
-  return users.map(user => ({
-    ...profile(user),
-    connectionStatus: stateByUser.get(user.id) ?? "none",
+export async function searchFriendCandidates(database: Pick<PrismaClient, "friendConnection" | "user" | "$queryRaw">, userId: string, nickname: string) {
+  const rows = await database.$queryRaw<Array<{ id: string; name: string; nickname: string }>>`
+    SELECT u.id, u.name, p.nickname
+    FROM app.user_profiles p
+    JOIN app.users u ON u.id = p.user_id
+    WHERE lower(p.nickname) = lower(${nickname})
+      AND u.id <> ${userId}::uuid
+      AND u.status <> 'SUSPENDED'
+      AND u.deleted_at IS NULL
+    ORDER BY u.created_at ASC
+    LIMIT 10
+  `;
+  const stateByUser = await readFriendConnectionStates(database, userId, rows.map(row => row.id));
+  return rows.map(row => ({
+    id: row.id,
+    nickname: row.nickname || row.name || "利用者",
+    connectionStatus: stateByUser.get(row.id) ?? "none",
   }));
 }
 

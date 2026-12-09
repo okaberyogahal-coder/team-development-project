@@ -97,12 +97,6 @@ export async function POST(request: Request, {params}: {params: Promise<{id: str
       }
     }
     if (!await allowAuthAttempt(db, 'material-tutor-question', session.userId, 3)) return failure('RATE_LIMIT');
-    const [before, beforeLesson] = await Promise.all([
-      readAccountIdentity(request.headers, getDatabase),
-      readPublishedPilot(db, lesson.id),
-    ]);
-    if (before?.sessionId !== session.sessionId || before.userId !== session.userId) return failure('UNSELECTED');
-    if (beforeLesson?.version !== lesson.version) return failure('STALE');
 
     const conversation = form.conversationId
       ? store.get(ownerKey, form.conversationId, Date.now())

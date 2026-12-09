@@ -36,7 +36,7 @@ namespace FutureCity.EditorTools
             string previous=PlayerSettings.WebGL.template;
             try
             {
-                using (WebGLBuildOptimizer.ApplyWebGLCodeSettings())
+                using (WebGLBuildOptimizer.ApplyWebGLCodeSettings(64))
                 using (WebGLBuildOptimizer.TemporarilyExcludeFolders("Assets/FutureCity/Resources", "Assets/FutureCityPhotos/Resources"))
                 {
                     PlayerSettings.WebGL.template="PROJECT:AvatarV3";

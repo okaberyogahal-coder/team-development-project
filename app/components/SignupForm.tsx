@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { Icon } from "./Icon";
 import { useRef, useState } from "react";
 import { PasswordField } from "./PasswordField";
@@ -61,8 +62,8 @@ export function SignupForm({ destinationHref, destinationLabel, loginHref, regis
           <div className="auth-complete-avatar"><span aria-hidden="true"><Icon name={defaultAvatar} /></span><span className="auth-complete-star" aria-hidden="true"><Icon name="spark-pink" /></span></div>
           <p className="auth-complete-name">{nickname}さん、はじめの一歩、おめでとう！</p>
           <p className="auth-demo-note" role="status">アカウントを作成しました。</p>
-          <a href={signedIn ? destinationHref : registeredLoginHref} className="primary-button">{signedIn ? destinationLabel : "ログインして続ける"} <span aria-hidden="true">→</span></a>
-          {signedIn && destinationHref === "/plaza" && <a href="/avatar?next=plaza" className="auth-text-link">先にアバターを編集する</a>}
+          <Link href={signedIn ? destinationHref : registeredLoginHref} className="primary-button">{signedIn ? destinationLabel : "ログインして続ける"} <span aria-hidden="true">→</span></Link>
+          {signedIn && destinationHref === "/plaza" && <Link href="/avatar?next=plaza" className="auth-text-link">先にアバターを編集する</Link>}
         </div>
       ) : (
         <>
@@ -131,7 +132,7 @@ export function SignupForm({ destinationHref, destinationLabel, loginHref, regis
             <footer className="auth-form-footer">
               <div className="auth-error-slot">{error && <p id="signup-error" role="alert" className="form-alert">{error}</p>}</div>
               <div className="auth-actions">{step > 0 && <button type="button" className="auth-back-button" disabled={pending} onClick={() => move(0)}><span aria-hidden="true">←</span> 戻る</button>}<button type="submit" className="primary-button" disabled={pending}>{pending ? "登録中…" : step === 1 ? "アカウントを作成" : "次へ"}<span aria-hidden="true">→</span></button></div>
-              <p className="auth-switch-link">すでにアカウントをお持ちの方は <a href={loginHref}>ログイン</a></p>
+              <p className="auth-switch-link">すでにアカウントをお持ちの方は <Link href={loginHref}>ログイン</Link></p>
             </footer>
           </form>
         </>

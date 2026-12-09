@@ -3,6 +3,7 @@ using System.Linq;
 using System.Collections;
 using System.Runtime.InteropServices;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using UnityEngine.InputSystem;
 using MiraifuAvatarPrototype;
@@ -16,7 +17,7 @@ namespace MiraifuFaceSeedWeb
         [Serializable] public class Catalog {public CatalogModel[] models;public Slot[] slots;public bool skinColorSupported=true;public string profile="face-seed-20261103";}
         [Serializable] public class State {public bool accepted,pairMatched,world;public string error,sourceJsonSha,bodyMesh,faceMesh;public float yaw;public Vector3 position;public MiraifuWebAvatarReceiver.WebChoice choice;}
         public bool world;public MiraifuRuntimeAvatarLab lab;public MiraifuWebAvatarReceiver receiver;public Camera viewCamera;public Catalog catalog;
-        bool mouseDragging,touchDragging;Vector2 pointer;int width,height;MiraifuWebAvatarReceiver.WebChoice last;
+        bool mouseDragging,touchDragging,tabPaused,dragDirty;Vector2 pointer;int width,height;float lastActiveAt,lastDragPublishAt;MiraifuWebAvatarReceiver.WebChoice last;
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")] static extern void MiraifuFaceSeedCatalog(string json);
         [DllImport("__Internal")] static extern void MiraifuFaceSeedReady();
@@ -40,15 +41,36 @@ namespace MiraifuFaceSeedWeb
         }
         IEnumerator Start()
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            Application.targetFrameRate = 60;
+#endif
+            MarkActive();
             EnsureCatalogSlots();
             yield return null;string first=Application.absoluteURL.Contains("gender=female")?"young-woman":"young-man";var choice=catalog.models.Single(m=>m.id==first).defaults;ApplyJson(JsonUtility.ToJson(choice));
 #if UNITY_WEBGL && !UNITY_EDITOR
             MiraifuFaceSeedCatalog(JsonUtility.ToJson(catalog));MiraifuFaceSeedReady();
 #endif
         }
+        void MarkActive()
+        {
+            lastActiveAt = Time.unscaledTime;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if (!tabPaused && OnDemandRendering.renderFrameInterval != 1) OnDemandRendering.renderFrameInterval = 1;
+#endif
+        }
+        [UnityEngine.Scripting.Preserve]
+        public void SetPaused(string paused)
+        {
+            tabPaused = paused == "1";
+#if UNITY_WEBGL && !UNITY_EDITOR
+            OnDemandRendering.renderFrameInterval = tabPaused ? 60 : 1;
+            if (!tabPaused) lastActiveAt = Time.unscaledTime;
+#endif
+        }
         [UnityEngine.Scripting.Preserve]
         public void ApplyJson(string json)
         {
+            MarkActive();
             bool accepted=receiver.TryApplyWebJson(json,out var error);if(accepted){last=JsonUtility.FromJson<MiraifuWebAvatarReceiver.WebChoice>(json);Frame();}Publish(accepted,error);
         }
         void Frame()
@@ -58,12 +80,24 @@ namespace MiraifuFaceSeedWeb
         }
         void RotateByDeltaX(float delta)
         {
+            if(Mathf.Abs(delta)<=0.01f)return;
+            MarkActive();
             lab.anchor.Rotate(Vector3.up,-delta*360f/Mathf.Max(1,Screen.width),Space.World);
-            if(Mathf.Abs(delta)>.1f)Publish(true,"");
+            if(Mathf.Abs(delta)>.1f)
+            {
+                dragDirty = true;
+                if(Time.unscaledTime - lastDragPublishAt >= 0.25f)
+                {
+                    lastDragPublishAt = Time.unscaledTime;
+                    dragDirty = false;
+                    Publish(true,"");
+                }
+            }
         }
         void Update()
         {
-            if(world)return;if(width!=Screen.width||height!=Screen.height){width=Screen.width;height=Screen.height;Frame();}
+            if(world)return;
+            if(width!=Screen.width||height!=Screen.height){width=Screen.width;height=Screen.height;MarkActive();Frame();}
             var touchscreen=Touchscreen.current;
             if(touchscreen!=null)
             {
@@ -71,15 +105,28 @@ namespace MiraifuFaceSeedWeb
                 if(touch.press.isPressed)
                 {
                     mouseDragging=false;
+                    MarkActive();
                     var tp=touch.position.ReadValue();
                     if(!touchDragging||touch.press.wasPressedThisFrame){touchDragging=true;pointer=tp;}
                     else{float delta=tp.x-pointer.x;pointer=tp;RotateByDeltaX(delta);}
                     return;
                 }
-                if(touchDragging){touchDragging=false;return;}
+                if(touchDragging){touchDragging=false;if(dragDirty){dragDirty=false;Publish(true,"");}return;}
             }
-            var mouse=Mouse.current;if(mouse==null)return;var p=mouse.position.ReadValue();if(mouse.leftButton.wasPressedThisFrame){mouseDragging=true;pointer=p;}if(mouse.leftButton.wasReleasedThisFrame)mouseDragging=false;
-            if(mouseDragging){float delta=p.x-pointer.x;pointer=p;RotateByDeltaX(delta);}
+            var mouse=Mouse.current;
+            if(mouse!=null)
+            {
+                var p=mouse.position.ReadValue();
+                if(mouse.leftButton.wasPressedThisFrame){mouseDragging=true;pointer=p;MarkActive();}
+                if(mouse.leftButton.wasReleasedThisFrame){mouseDragging=false;if(dragDirty){dragDirty=false;Publish(true,"");}}
+                if(mouseDragging){float delta=p.x-pointer.x;pointer=p;RotateByDeltaX(delta);}
+            }
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if (!tabPaused && !mouseDragging && !touchDragging && Time.unscaledTime - lastActiveAt > 0.8f)
+            {
+                if (OnDemandRendering.renderFrameInterval != 6) OnDemandRendering.renderFrameInterval = 6;
+            }
+#endif
         }
         void Publish(bool accepted,string error)
         {

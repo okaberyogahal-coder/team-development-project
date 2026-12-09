@@ -6,6 +6,8 @@ import Link from 'next/link';
 import {resolveAccountAvatar} from '../../shared/account-avatar';
 import type {AccountAvatar} from '../../shared/account-avatar-save';
 import {isV3Appearance} from '../../shared/avatar-v3';
+import {V3_UNIFIED_ASSETS} from '../../shared/avatar-development-assets';
+import {previewAccepted} from '../../shared/avatar-v3-preview';
 import type {DemoProfile} from '../../shared/demo-profile';
 
 type PreviewState = 'idle' | 'loading' | 'ready' | 'missing' | 'incomplete' | 'error';
@@ -15,7 +17,7 @@ const v3BaseIds = new Set(['young-man', 'young-woman', 'middle-aged-man', 'middl
 function posterSrc(profile: DemoProfile | null): string | null {
  if (!profile || !isV3Appearance(profile.appearance)) return null;
  const id = profile.appearance.choice.baseAvatarId;
- return v3BaseIds.has(id) ? `/images/avatar-v3-unified-20261104/base/${id}.png` : null;
+ return v3BaseIds.has(id) ? `/images/avatar-v3-unified-20261104/base/${id}.webp` : null;
 }
 
 export function AccountAvatarPreview({ownerId,nickname,gender,accountAvatar}:{ownerId:string;nickname:string;gender:string|null;accountAvatar:AccountAvatar}) {
@@ -41,13 +43,35 @@ export function AccountAvatarPreview({ownerId,nickname,gender,accountAvatar}:{ow
   catch { readyRef.current=false; setDisplayProfile(null); setLoad3d(false); setState('error'); return; }
   if (!profile) { readyRef.current=false; setDisplayProfile(null); setLoad3d(false); setState('missing'); return; }
   setDisplayProfile(profile);
-  if (!load3d) { readyRef.current=false; setState('idle'); return; }
+  const v3Appearance = isV3Appearance(profile.appearance) ? profile.appearance : null;
+  const shouldLoad3d = Boolean(v3Appearance) || load3d;
+  if (!shouldLoad3d) { readyRef.current=false; setState('idle'); return; }
+  const sendV3 = () => {
+   if (v3Appearance) {
+    frame.current?.contentWindow?.postMessage({type:'miraifu:avatar',revision:1,choice:v3Appearance.choice},window.location.origin);
+   }
+  };
   const alreadyReady = readyRef.current && Boolean(frame.current?.contentWindow);
   if (!alreadyReady) setState('loading');
+  else if (v3Appearance) sendV3();
   else frame.current?.contentWindow?.postMessage({type:'melife:initialize',mode:'profile',profile:{...profile,gender}},window.location.origin);
   const timer = alreadyReady ? undefined : setTimeout(()=>{readyRef.current=false;setState('error');},90000);
   function receive(event:MessageEvent) {
    if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow) return;
+   if (v3Appearance) {
+    if (event.data?.type === 'miraifu:avatar-ready') {
+     sendV3();
+    } else if (event.data?.type === 'miraifu:avatar-state' && previewAccepted(event.data, 1, v3Appearance.choice)) {
+     if (timer) clearTimeout(timer);
+     readyRef.current = true;
+     setState('ready');
+    } else if (event.data?.type === 'miraifu:error' || event.data?.type === 'melife:error') {
+     if (timer) clearTimeout(timer);
+     readyRef.current = false;
+     setState('error');
+    }
+    return;
+   }
    if (event.data?.type === 'melife:ready') {
     frame.current?.contentWindow?.postMessage({type:'melife:initialize',mode:'profile',profile:{...profile,gender}},window.location.origin);
    } else if (event.data?.type === 'melife:profile-ready') {
@@ -63,10 +87,18 @@ export function AccountAvatarPreview({ownerId,nickname,gender,accountAvatar}:{ow
   window.addEventListener('message',receive);
   return ()=>{if (timer) clearTimeout(timer);window.removeEventListener('message',receive);};
  },[ownerId,nickname,gender,attempt,stableAccountAvatar,load3d]);
+ useEffect(()=>{
+  const target=frame;
+  return()=>{target.current?.contentWindow?.postMessage({type:'miraifu:quit'},window.location.origin);};
+ },[]);
  /* eslint-enable react-hooks/set-state-in-effect */
+ const v3Appearance = displayProfile && isV3Appearance(displayProfile.appearance) ? displayProfile.appearance : null;
  const poster = posterSrc(displayProfile);
+ const iframeSrc = v3Appearance ? V3_UNIFIED_ASSETS.previewSrc : '/unity/FutureCity/index.html?experience=profile';
  return <div className="account-avatar-stage" aria-busy={state==='loading'}>
-  {load3d&&displayProfile?.id===ownerId&&(state==='loading'||state==='ready')&&<iframe key={`${ownerId}-${attempt}`} ref={frame} title="現在の3Dアバター" src="/unity/FutureCity/index.html?experience=profile" onError={()=>{readyRef.current=false;setState('error');}} />}
+  {(Boolean(v3Appearance) || load3d)&&displayProfile?.id===ownerId&&(state==='loading'||state==='ready')&&<iframe key={`${ownerId}-${v3Appearance ? 'v3' : 'legacy'}-${attempt}`} ref={frame} title="現在の3Dアバター" src={iframeSrc} onLoad={()=>{
+   if (v3Appearance) frame.current?.contentWindow?.postMessage({type:'miraifu:avatar',revision:1,choice:v3Appearance.choice},window.location.origin);
+  }} onError={()=>{readyRef.current=false;setState('error');}} />}
   {state==='idle'&&displayProfile?.id===ownerId&&<div className="account-avatar-poster-wrap">
    {poster ? <Image className="account-avatar-poster" src={poster} alt={`${nickname}さんのアバター`} width={256} height={256} sizes="(min-width: 1024px) 260px, 200px" priority />
     : <span className="account-avatar-empty" aria-hidden="true">3D</span>}

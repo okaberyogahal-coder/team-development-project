@@ -1,4 +1,4 @@
-import { getCurrentUser } from "../../../../server/auth/server";
+import { getCurrentWorldUser } from "../../../../server/auth/server";
 import { authJson } from "../../../../server/auth/http";
 import { AUTH_AVATARS } from "../../../../shared/auth/validation";
 import { accountAvatarForProfile } from "../../../../server/account/avatar-store";
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const headers = { Vary: "Cookie", "Cross-Origin-Resource-Policy": "same-origin" };
   try {
-    const user = await getCurrentUser();
+    const user = await getCurrentWorldUser();
     if (!user) return authJson({ authenticated: false, profile: null }, 200, headers);
     const profile = user.profile;
     if (!worldProfileReady(profile)) return authJson({authenticated:false,profile:null,requiresProfileCompletion:true},200,headers);

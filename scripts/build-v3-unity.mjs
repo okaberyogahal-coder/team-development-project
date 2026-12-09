@@ -23,5 +23,7 @@ const result = spawnSync(unity, [
   '-logFile', '-',
 ], { stdio: 'inherit' });
 if (result.error) console.error(result.error.message);
-process.exit(result.status ?? 1);
+if ((result.status ?? 1) !== 0) process.exit(result.status ?? 1);
+const compress = spawnSync(process.execPath, [path.join(root, 'scripts/compress-unity.mjs')], { stdio: 'inherit' });
+process.exit(compress.status ?? 1);
 

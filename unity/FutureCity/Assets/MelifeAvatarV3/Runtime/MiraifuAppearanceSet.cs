@@ -17,7 +17,9 @@ namespace MiraifuAppearancePrototype
         public static Mesh Fitted(Mesh source,int head,AppearanceFit fit)
         {
             fit.Validate();var mesh=UnityEngine.Object.Instantiate(source);if(fit.positionMm==Vector3.zero&&fit.rotation==Vector3.zero&&fit.scale==Vector3.one)return mesh;var toHead=source.bindposes[head];var fromHead=toHead.inverse;var rotation=Quaternion.Euler(fit.rotation);
-            mesh.vertices=source.vertices.Select(p=>fromHead.MultiplyPoint3x4(rotation*Vector3.Scale(toHead.MultiplyPoint3x4(p),fit.scale)+fit.positionMm*.001f)).ToArray();
+            var srcVerts=source.vertices;var fittedVerts=new Vector3[srcVerts.Length];var offset=fit.positionMm*.001f;
+            for(int i=0;i<srcVerts.Length;i++)fittedVerts[i]=fromHead.MultiplyPoint3x4(rotation*Vector3.Scale(toHead.MultiplyPoint3x4(srcVerts[i]),fit.scale)+offset);
+            mesh.vertices=fittedVerts;
             mesh.RecalculateNormals();mesh.RecalculateBounds();return mesh;
         }
     }

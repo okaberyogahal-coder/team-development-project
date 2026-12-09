@@ -100,8 +100,22 @@ namespace FutureCity
             PushGlobals();
         }
 
+        Vector3 lastPushedPlayerPos = new Vector3(float.NaN, float.NaN, float.NaN);
+
         void OnEnable() => PushGlobals();
-        void LateUpdate() => PushGlobals();
+        void LateUpdate()
+        {
+#if UNITY_EDITOR
+            PushGlobals();
+#else
+            Vector3 p = player != null ? player.position : new Vector3(0f, -1000f, 0f);
+            if ((p - lastPushedPlayerPos).sqrMagnitude > 1e-6f)
+            {
+                lastPushedPlayerPos = p;
+                Shader.SetGlobalVector(PlayerId, new Vector4(p.x, p.y, p.z, pushRadius));
+            }
+#endif
+        }
 #if UNITY_EDITOR
         void OnValidate() { if (isActiveAndEnabled) ApplyLightingSettings(null); }
 #endif

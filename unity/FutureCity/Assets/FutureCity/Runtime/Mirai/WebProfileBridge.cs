@@ -20,7 +20,8 @@ namespace FutureCity
     public sealed class WebProfileBridge : MonoBehaviour
     {
         MiraiWorld world;
-        string profileId, lastState;
+        string profileId, lastState, lastNickname;
+        int lastVersion = -1;
         bool editing, readOnly;
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")] static extern void MelifeAvatarEvent(string json);
@@ -58,7 +59,7 @@ namespace FutureCity
             bool accepted=world.TryApplyWebProfile(profile,out var error);
             if(accepted)
             {
-                profileId=profile.profileId;editing=profile.mode=="avatar";readOnly=profile.mode=="profile";lastState=null;
+                profileId=profile.profileId;editing=profile.mode=="avatar";readOnly=profile.mode=="profile";lastState=null;lastVersion=-1;lastNickname=null;
             }
 #if UNITY_WEBGL && !UNITY_EDITOR
             if(profile.appearanceV3!=null)MelifeAvatarApplied(JsonUtility.ToJson(new V3Receipt{accepted=accepted,error=error,profileId=profile.profileId,mode=profile.mode,choice=accepted?profile.appearanceV3:null}));
@@ -73,7 +74,13 @@ namespace FutureCity
 
         void LateUpdate()
         {
-            if (string.IsNullOrEmpty(profileId) || world == null) return;
+            if (readOnly || editing || string.IsNullOrEmpty(profileId) || world == null) return;
+            if (world.WebHasV3) return;
+            int version = world.WebAppearanceVersion;
+            string nick = world.WebNickname;
+            if (version == lastVersion && nick == lastNickname) return;
+            lastVersion = version;
+            lastNickname = nick;
             Publish(false);
         }
 

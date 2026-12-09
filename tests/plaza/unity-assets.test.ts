@@ -61,6 +61,26 @@ test('serves pre-compressed Unity build assets with caching, 304, HEAD, and stal
     });
     assert.equal(weakNotModified.status, 304);
 
+    // 1b. If-Modified-Since revalidation (used by Unity loader UnityCache)
+    const lastModified = brRes.headers.get('last-modified');
+    assert.ok(lastModified);
+    const imsNotModified = await fetch(`${base}/unity/FutureCity/Build/FutureCity.wasm`, {
+      headers: {'Accept-Encoding': 'br', 'If-Modified-Since': lastModified, 'Cache-Control': 'no-cache'},
+    });
+    assert.equal(imsNotModified.status, 304);
+
+    const imsOlder = await fetch(`${base}/unity/FutureCity/Build/FutureCity.wasm`, {
+      headers: {'Accept-Encoding': 'br', 'If-Modified-Since': new Date(0).toUTCString()},
+    });
+    assert.equal(imsOlder.status, 200);
+
+    // 1c. Version query parameter enables immutable long-term caching on unversioned build dir
+    const versionedFuture = await fetch(`${base}/unity/FutureCity/Build/FutureCity.wasm?v=abc123def4`, {
+      headers: {'Accept-Encoding': 'br'},
+    });
+    assert.equal(versionedFuture.status, 200);
+    assert.equal(versionedFuture.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+
     // 2. Gzip negotiation
     const gzRes = await fetch(`${base}/unity/FutureCity/Build/FutureCity.wasm`, {
       headers: {'Accept-Encoding': 'gzip'},

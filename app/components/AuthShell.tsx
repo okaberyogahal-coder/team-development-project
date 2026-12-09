@@ -22,7 +22,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           </div>
           <div className="auth-artwork">
             <span className="auth-artwork-spark" aria-hidden="true"><Icon name="spark" /></span>
-            <Image src="/images/milife-auth-welcome.jpg" alt="明るい学びの空間で、若者とシニアが笑顔で迎え合う様子" width={1448} height={1086} priority sizes="(min-width: 1024px) 38vw, 80vw" />
+            <Image src="/images/milife-auth-welcome.jpg" alt="明るい学びの空間で、若者とシニアが笑顔で迎え合う様子" width={1448} height={1086} sizes="(min-width: 1024px) 38vw, 80vw" />
             <span className="auth-artwork-sticker">いっしょなら、<br /><strong>もっと楽しい！</strong></span>
           </div>
           <div className="auth-value-tags" aria-label="ミライフでできること"><span><Icon name="open-book" /> 学ぶ</span><span><Icon name="sprout" /> 教える</span><span><Icon name="chat" /> つながる</span></div>

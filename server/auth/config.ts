@@ -58,7 +58,13 @@ function createAuthInstance(
     secret,
     trustedOrigins: origins,
     database: prismaAdapter(database, { provider: "postgresql", transaction }),
-    user: { modelName: "User" },
+    user: {
+      modelName: "User",
+      additionalFields: {
+        status: { type: "string", input: false },
+        deletedAt: { type: "date", input: false },
+      },
+    },
     account: { modelName: "AuthAccount" },
     verification: { modelName: "AuthVerification" },
     emailAndPassword: {

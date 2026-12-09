@@ -117,12 +117,14 @@ export async function readNaviData(
   db: PrismaClient,
   userId: string,
   customNow?: Date,
-  options?: {popularityCacheTtlMs?: number},
+  options?: {popularityCacheTtlMs?: number; bypassPopularityCache?: boolean},
 ): Promise<NaviData> {
   const now = customNow ?? new Date();
   const cacheTtlMs = !customNow && options?.popularityCacheTtlMs ? options.popularityCacheTtlMs : 0;
   const cacheEpoch = readPopularityEpoch();
-  const reusablePopularity = cacheTtlMs > 0 ? readCachedNaviPopularity(db, now.getTime()) : null;
+  const reusablePopularity = cacheTtlMs > 0 && !options?.bypassPopularityCache
+    ? readCachedNaviPopularity(db, now.getTime())
+    : null;
 
   return db.$transaction(async tx => {
     const profile = await tx.user.findUnique({

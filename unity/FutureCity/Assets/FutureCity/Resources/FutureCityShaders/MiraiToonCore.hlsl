@@ -259,8 +259,9 @@ float MT_FogAmount(float3 camPos, float3 posWS, MTAtmos a)
 
 float3 MT_ApplyFog(float3 col, float3 camPos, float3 posWS, MTAtmos a)
 {
-    float3 v = posWS - camPos;
     float f = MT_FogAmount(camPos, posWS, a);
+    if (f <= 0.0005) return col;
+    float3 v = posWS - camPos;
     float3 fc = MT_FogColor(normalize(v), a);
     return lerp(col, fc, f);
 }
@@ -288,10 +289,16 @@ float3 MT_WaterNormal(float2 xz, float time, float strength)
 {
     float e = 0.15;
     float2 p1 = xz * 0.55 + float2(time * 0.05, time * 0.032);
+#if defined(SHADER_API_GLES3) || defined(SHADER_API_WEBGPU)
+    float h0 = MT_ValueNoise2(p1);
+    float hx = MT_ValueNoise2(p1 + float2(e * 0.55, 0.0));
+    float hz = MT_ValueNoise2(p1 + float2(0.0, e * 0.55));
+#else
     float2 p2 = xz * 1.3 + float2(-time * 0.04, time * 0.06);
     float h0 = MT_ValueNoise2(p1) * 0.6 + MT_ValueNoise2(p2) * 0.4;
     float hx = MT_ValueNoise2(p1 + float2(e * 0.55, 0.0)) * 0.6 + MT_ValueNoise2(p2 + float2(e * 1.3, 0.0)) * 0.4;
     float hz = MT_ValueNoise2(p1 + float2(0.0, e * 0.55)) * 0.6 + MT_ValueNoise2(p2 + float2(0.0, e * 1.3)) * 0.4;
+#endif
     return normalize(float3((h0 - hx) / e * strength, 1.0, (h0 - hz) / e * strength));
 }
 

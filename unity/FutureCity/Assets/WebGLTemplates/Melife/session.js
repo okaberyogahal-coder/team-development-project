@@ -26,6 +26,9 @@
   var channel = null;
   var avatarChannel = null;
   var hostedHeader = false;
+  var wsConnected = false;
+  var lastPayload = '';
+  var lastVisibilityRefreshAt = 0;
 
   function publishHeader() {
     if (!hostedHeader || window.parent === window) return;
@@ -58,6 +61,9 @@
     } else if (hostedHeader && event.data && event.data.type === 'melife:host-session-command') {
       if (event.data.action === 'logout') logout.click();
       else if (event.data.action === 'retry') retry.click();
+      else if (event.data.action === 'refresh') refresh();
+    } else if (event.data && event.data.type === 'melife:ws-connected') {
+      wsConnected = Boolean(event.data.connected);
     }
   });
 
@@ -76,6 +82,9 @@
   }
 
   function apply(session) {
+    var payload = JSON.stringify(session);
+    if (payload === lastPayload) return;
+    lastPayload = payload;
     latest = Object.assign({}, session, { revision: ++revision });
     sendLatest();
   }
@@ -178,10 +187,10 @@
       apply({ authenticated: false, profile: null, status: 'guest' });
       if (channel) channel.postMessage('changed');
       logoutBusy = false;
-      await refresh();
+      await refresh(true);
     } catch (failure) {
       logoutBusy = false;
-      await refresh();
+      await refresh(true);
       if (!latest || latest.status !== 'guest') showError('ログアウトできませんでした。もう一度お試しください。');
     } finally {
       clearTimeout(timeout);
@@ -192,9 +201,14 @@
   });
 
   retry.addEventListener('click', refresh);
-  window.addEventListener('focus', refresh);
+  window.addEventListener('focus', function () {
+    if (Date.now() - lastVisibilityRefreshAt < 150) return;
+    refresh();
+  });
   window.addEventListener('pageshow', function (event) { if (event.persisted) refresh(); });
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) { lastVisibilityRefreshAt = Date.now(); refresh(); }
+  });
   try {
     channel = new BroadcastChannel('melife-auth');
     channel.addEventListener('message', function (event) { if (event.data === 'changed') refresh(); });
@@ -205,7 +219,7 @@
       if (latest && latest.authenticated && latest.profile && event.data && event.data.ownerId === latest.profile.userId) refresh();
     });
   } catch (failure) { /* Periodic session refresh remains available. */ }
-  var interval = setInterval(function () { if (!document.hidden) refresh(); }, 15000);
+  var interval = setInterval(function () { if (!document.hidden && !wsConnected) refresh(); }, 15000);
   window.addEventListener('pagehide', function (event) {
     if (event.persisted) return;
     ++requestGeneration;

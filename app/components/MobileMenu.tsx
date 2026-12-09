@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { homeNavItems } from "./home-nav";
 
@@ -51,11 +52,17 @@ export function MobileMenu({ authenticated = false }: { authenticated?: boolean 
         id="home-mobile-menu-panel"
       >
         {homeNavItems.map(item => (
-          <a href={item.href} key={item.href} onClick={() => setIsOpen(false)}>
-            {item.label}
-          </a>
+          item.href.startsWith("#") ? (
+            <a href={item.href} key={item.href} onClick={() => setIsOpen(false)}>
+              {item.label}
+            </a>
+          ) : (
+            <Link href={item.href} key={item.href} onClick={() => setIsOpen(false)}>
+              {item.label}
+            </Link>
+          )
         ))}
-        <a href={authenticated ? "/account" : "/login"} onClick={() => setIsOpen(false)}>{authenticated ? "マイページ" : "ログイン"}</a>
+        <Link href={authenticated ? "/account" : "/login"} onClick={() => setIsOpen(false)}>{authenticated ? "マイページ" : "ログイン"}</Link>
       </nav>
     </div>
   );

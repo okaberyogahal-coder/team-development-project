@@ -27,12 +27,20 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
     let sent = '';
     let blocked = false;
 
-    const frame = () => root.querySelector('iframe');
+    let cachedFrame: HTMLIFrameElement | null = null;
+    const frame = () => {
+      if (cachedFrame && cachedFrame.isConnected) return cachedFrame;
+      cachedFrame = root.querySelector('iframe');
+      return cachedFrame;
+    };
     function publish() {
       setState({ownerId: ownerId!, ids: rosterReady ? new Set(ids) : null, selection, status});
     }
     function render(message: WorldMessage) {
       frame()?.contentWindow?.postMessage({type: 'melife:plaza-world', message}, window.location.origin);
+    }
+    function notifyWsConnected(connected: boolean) {
+      frame()?.contentWindow?.postMessage({type: 'melife:ws-connected', connected}, window.location.origin);
     }
     function sendPose() {
       if (!pose || socket?.readyState !== WebSocket.OPEN || socket.bufferedAmount > 8192) return;
@@ -60,13 +68,15 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
             delay = 500;
             status = '';
             rosterReady = true;
+            notifyWsConnected(true);
             break;
           case 'joined': ids.add(message.peer.id); break;
           case 'left': ids.delete(message.id); break;
-          case 'pose': break;
+          case 'pose':
+          case 'poses': break;
         }
         render(message);
-        if (message.type !== 'pose') publish();
+        if (message.type !== 'pose' && message.type !== 'poses') publish();
       });
       current.addEventListener('close', ({code}) => {
         if (socket !== current) return;
@@ -75,13 +85,18 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
         ids.clear();
         rosterReady = false;
         selection = null;
+        notifyWsConnected(false);
         render({type: 'snapshot', peers: []});
+        if (code === 4401) {
+          frame()?.contentWindow?.postMessage({type: 'melife:host-session-command', action: 'refresh'}, window.location.origin);
+        }
         blocked = code === 4401 || code === 4409;
         status = code === 4409 ? '別の画面で広場に参加しています。' : code === 4401
           ? 'ログイン状態を確認してください。' : '広場の同期に再接続しています。';
         publish();
         if (blocked) return;
-        retry = window.setTimeout(() => { retry = undefined; connect(); }, delay);
+        const jittered = Math.round(delay * (0.5 + Math.random()));
+        retry = window.setTimeout(() => { retry = undefined; connect(); }, jittered);
         delay = Math.min(delay * 2, 8000);
       });
     }
@@ -109,10 +124,12 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
       sent = '';
       ids.clear();
       selection = null;
+      notifyWsConnected(false);
       render({type: 'snapshot', peers: []});
     }
     function reloaded(event: Event) {
       if (event.target !== frame()) return;
+      cachedFrame = event.target as HTMLIFrameElement;
       disconnect();
       rosterReady = false;
       blocked = false;

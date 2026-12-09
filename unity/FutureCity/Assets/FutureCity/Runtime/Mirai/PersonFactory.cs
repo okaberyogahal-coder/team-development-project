@@ -309,13 +309,20 @@ namespace FutureCity
         Transform legL, legR, armL, armR, head, kneeL, kneeR;
         ImportedAvatar imported;
         PlayerWalker player;
+        CharacterController controller;
+        bool seatedAligned;
+        int seatedAlignFrames;
         Vector3 lastPos;
         float speed, phase, seed;
 
         void Start()
         {
             imported = GetComponent<ImportedAvatar>();
-            if (imported != null) player = GetComponentInParent<PlayerWalker>();
+            if (imported != null)
+            {
+                player = GetComponentInParent<PlayerWalker>();
+                controller = GetComponentInParent<CharacterController>();
+            }
             legL = transform.Find("LegL");
             legR = transform.Find("LegR");
             armL = transform.Find("ArmL");
@@ -349,12 +356,21 @@ namespace FutureCity
             {
                 // PlayerWalker owns the motion and seat alignment for the local avatar.
                 if (player != null && player.body == transform) return;
-                var controller=GetComponentInParent<CharacterController>();
-                imported.UpdateMotion(speed, sitting,controller!=null&&!controller.isGrounded&&Mathf.Abs(controller.velocity.y)>.5f);
+                bool jumping = controller != null && !controller.isGrounded && Mathf.Abs(controller.velocity.y) > 0.5f;
+                imported.UpdateMotion(speed, sitting, jumping);
                 if (sitting && SeatSurfaceY.HasValue)
                 {
-                    if (seatedAnimator == null) seatedAnimator = GetComponentInChildren<Animator>();
-                    BenchSeat.AlignVisual(transform, seatedAnimator, SeatSurfaceY.Value);
+                    if (!seatedAligned)
+                    {
+                        if (seatedAnimator == null) seatedAnimator = GetComponentInChildren<Animator>();
+                        BenchSeat.AlignVisual(transform, seatedAnimator, SeatSurfaceY.Value);
+                        if (++seatedAlignFrames >= 3) seatedAligned = true;
+                    }
+                }
+                else
+                {
+                    seatedAligned = false;
+                    seatedAlignFrames = 0;
                 }
                 return;
             }

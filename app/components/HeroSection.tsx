@@ -1,5 +1,6 @@
 import { Icon } from "./Icon";
 import Image from "next/image";
+import Link from "next/link";
 
 export function HeroSection({authenticated}: {authenticated: boolean}) {
   return (
@@ -11,8 +12,8 @@ export function HeroSection({authenticated}: {authenticated: boolean}) {
           <h1>いくつになっても、<br /><span className="home-marker">「はじめて」は</span><br />おもしろい。</h1>
           <p className="home-hero-description">あなたの得意が、誰かのきっかけに。<br />誰かとの出会いが、次の一歩に。<br /><strong>世代をこえて学び合う、ミライフ。</strong></p>
           <div className="home-hero-actions">
-            <a className="home-button home-button-blue" href={authenticated ? "/plaza" : "/signup"}>{authenticated ? "広場に入る" : "アカウントを作成"}</a>
-            <a className="home-hero-more" href={authenticated ? "/account" : "/plaza"}>{authenticated ? "マイページへ" : "広場を体験"} <span aria-hidden="true">→</span></a>
+            <Link className="home-button home-button-blue" href={authenticated ? "/plaza" : "/signup"}>{authenticated ? "広場に入る" : "アカウントを作成"}</Link>
+            <Link className="home-hero-more" href={authenticated ? "/account" : "/plaza"}>{authenticated ? "マイページへ" : "広場を体験"} <span aria-hidden="true">→</span></Link>
           </div>
           <p className="home-fine-print">18歳以上の方が対象です · PCブラウザー推奨</p>
         </div>

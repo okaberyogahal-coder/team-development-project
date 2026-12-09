@@ -308,6 +308,7 @@ namespace FutureCity
             Vector3 L = c.W(0f, 0f, MiraiCampus.DeckTop + FloorLift);
             Vector3 orbPos = L + Up * 5.4f;
             var orb = MiraiModels.Place(lib, "SculptureOrb", root, orbPos, 0f, 1f, 0, ShadowCastingMode.Off);
+#if !(UNITY_WEBGL && !UNITY_EDITOR)
             if (orb != null)
             {
                 var light = new GameObject("OrbLight").AddComponent<Light>();
@@ -318,6 +319,7 @@ namespace FutureCity
                 light.intensity = 1.2f;
                 light.shadows = LightShadows.None;
             }
+#endif
             Quaternion[] tilts = { Quaternion.Euler(0f, 0f, 72f), Quaternion.Euler(64f, 50f, 0f), Quaternion.Euler(-58f, -40f, 20f) };
             for (int k = 0; k < 3; k++)
             {

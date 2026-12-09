@@ -44,6 +44,28 @@ namespace FutureCity
             skyRev.Reverse();
 
             int n = 0;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // WebGL: keep lively plaza crowd while cutting single-threaded CPU skinning by ~55%.
+            for (int k = 0; k < 3; k++) n += Walker(lib, root, ringCCW, k / 3f, rnd, player, n, k == 0);
+            for (int k = 0; k < 2; k++) n += Walker(lib, root, ringCW, k / 2f + 0.1f, rnd, player, n, false);
+            foreach (var r in routes)
+                for (int k = 0; k < 2; k++) n += Walker(lib, root, r, k / 2f + (float)rnd.NextDouble() * 0.1f, rnd, player, n, false);
+            for (int k = 0; k < 2; k++) n += Walker(lib, root, sky, k / 2f, rnd, player, n, false);
+            for (int k = 0; k < 2; k++) n += Walker(lib, root, skyRev, k / 2f + 0.12f, rnd, player, n, false);
+
+            for (int i = 0; i < park.cafeSeats.Count; i++)
+            {
+                if (rnd.NextDouble() < 0.72) continue;
+                Vector3 surface = park.cafeSeats[i];
+                Sitter(lib, root, surface - Vector3.up * MiraiPark.CafeSeatHeight, surface.y, park.cafeYaw[i], rnd, n++, mirai);
+            }
+            for (int i = 0; i < c.BenchSeats.Count; i++)
+            {
+                if (rnd.NextDouble() < 0.78) continue;
+                Vector3 footPoint = c.BenchSeats[i];
+                Sitter(lib, root, footPoint, footPoint.y + MiraiCampus.BenchSeatHeight, c.BenchYaw[i], rnd, n++, mirai);
+            }
+#else
             // ロビーのまわり（ペアで歩く人も）
             for (int k = 0; k < 6; k++) n += Walker(lib, root, ringCCW, k / 6f, rnd, player, n, k % 3 == 0);
             for (int k = 0; k < 4; k++) n += Walker(lib, root, ringCW, k / 4f + 0.1f, rnd, player, n, false);
@@ -67,6 +89,7 @@ namespace FutureCity
                 Vector3 footPoint = c.BenchSeats[i];
                 Sitter(lib, root, footPoint, footPoint.y + MiraiCampus.BenchSeatHeight, c.BenchYaw[i], rnd, n++, mirai);
             }
+#endif
         }
 
         static int RandomAge(System.Random rnd)
@@ -183,12 +206,12 @@ namespace FutureCity
 
             Vector3 goal = pos + dir * spd * dt;
             // 経路の線から少し横にずれて歩く（すれ違い・2人並び）
-            Vector3 ideal = ClosestOnSegment(route[(next - 1 + route.Count) % route.Count], target, goal) + side * lateral;
+            Vector3 segPoint = ClosestOnSegment(route[(next - 1 + route.Count) % route.Count], target, goal);
+            Vector3 ideal = segPoint + side * lateral;
             goal = Vector3.Lerp(goal, new Vector3(ideal.x, goal.y, ideal.z), 1f - Mathf.Exp(-2f * dt));
 
-            // 地面（橋・回廊も）の高さに合わせる
-            if (Physics.Raycast(goal + Vector3.up * 1.2f, Vector3.down, out RaycastHit hit, 3f, ~(1 << PlayerWalker.PeopleLayer), QueryTriggerInteraction.Ignore))
-                goal.y = Mathf.Lerp(pos.y, hit.point.y, 1f - Mathf.Exp(-12f * dt));
+            // 地面の高さは経路ウェイポイントの補間Yを使用（毎フレームの Physics.Raycast を回避）
+            goal.y = Mathf.Lerp(pos.y, segPoint.y, 1f - Mathf.Exp(-12f * dt));
             transform.position = goal;
 
             float want = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;

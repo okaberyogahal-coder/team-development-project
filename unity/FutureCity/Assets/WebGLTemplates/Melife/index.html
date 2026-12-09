@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ミライフ ワールド</title>
+  <link rel="preload" href="Build/{{{ FRAMEWORK_FILENAME }}}" as="script">
+  <link rel="preload" href="Build/{{{ CODE_FILENAME }}}" as="fetch" crossorigin>
+  <link rel="preload" href="Build/{{{ DATA_FILENAME }}}" as="fetch" crossorigin>
   <style>
     *{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#17251f;font-family:system-ui,sans-serif}body{display:flex;flex-direction:column}[hidden]{display:none!important}
     #session-bar{flex:none;display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;padding:8px 12px;background:#fffdf7;color:#213d35;font-size:14px;min-height:52px;border-bottom:1px solid #c7dace}
@@ -44,8 +47,24 @@
     if(experienceMode==='avatar'||experienceMode==='profile')document.documentElement.classList.add('avatar-experience');
     if(experienceMode==='profile')document.documentElement.classList.add('host-session-header');
     const canvas = document.getElementById('unity-canvas');
+    let hostOccluded = false;
+    let quitting = false;
+    function syncPaused() {
+      if (!window.unityInstance || quitting) return;
+      try { window.unityInstance.SendMessage('MelifeSessionBridge', 'SetPaused', document.hidden || hostOccluded ? '1' : '0'); } catch {}
+    }
+    function quitInstance() {
+      if (!window.unityInstance || quitting) return;
+      quitting = true;
+      clearInterval(hostReadyTimer);
+      const inst = window.unityInstance;
+      window.unityInstance = null;
+      try { if (typeof inst.Quit === 'function') inst.Quit().catch(() => {}); } catch {}
+    }
+    document.addEventListener('visibilitychange', syncPaused);
+    window.addEventListener('pagehide', event => { if (!event.persisted) quitInstance(); });
     function syncKeyboardFocus() {
-      if(window.unityInstance)window.unityInstance.SendMessage('MelifeSessionBridge','SetKeyboardFocus',document.hasFocus() && document.activeElement === canvas ? '1':'0');
+      if(window.unityInstance && !quitting)window.unityInstance.SendMessage('MelifeSessionBridge','SetKeyboardFocus',document.hasFocus() && document.activeElement === canvas ? '1':'0');
     }
     canvas.addEventListener('pointerdown',()=>{canvas.focus({preventScroll:true});syncKeyboardFocus();},true);
     canvas.addEventListener('focus',syncKeyboardFocus);
@@ -65,7 +84,10 @@
     }
     // Only the same-origin host iframe may initialize a display profile.
     window.addEventListener('message', event => {
-      if (window.parent === window || event.source !== window.parent || event.origin !== window.location.origin || event.data?.type !== 'melife:initialize' || !window.unityInstance) return;
+      if (window.parent === window || event.source !== window.parent || event.origin !== window.location.origin) return;
+      if (event.data?.type === 'melife:occluded') { hostOccluded = Boolean(event.data.occluded); syncPaused(); return; }
+      if (event.data?.type === 'melife:quit') { quitInstance(); return; }
+      if (event.data?.type !== 'melife:initialize' || !window.unityInstance) return;
       const {mode, profile} = event.data;
       if ((mode === 'avatar' || mode === 'world' || mode === 'profile') && profile && typeof profile.id === 'string' && typeof profile.nickname === 'string') {
         window.unityInstance.SendMessage('MiraiLife', 'Initialize', JSON.stringify({mode,profileId:profile.id,nickname:profile.nickname,gender:profile.gender,appearance:profile.appearance?.version===3?null:profile.appearance,appearanceV3:profile.appearance?.version===3?profile.appearance.choice:null}));
@@ -109,11 +131,18 @@
         companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
         productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
         productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+        cacheControl: url => /\.(data|bundle)(\?|$)/i.test(url) ? (/[?&]v=/.test(url) ? 'immutable' : 'must-revalidate') : 'no-store',
         devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.25),
-      }, value => { document.getElementById('progress').value = value; }).then(instance => {
+      }, value => {
+        document.getElementById('progress').value = value;
+        const statusEl = document.getElementById('status');
+        if (statusEl) statusEl.textContent = value >= 0.9 ? 'ワールドを準備中…' : `ワールドを読み込んでいます… (${Math.round(value * 100)}%)`;
+      }).then(instance => {
+        if (quitting) { try { instance.Quit().catch(() => {}); } catch {} return; }
         window.unityInstance = instance;
         window.melifeUnityReady(instance);
         syncKeyboardFocus();
+        syncPaused();
         loading.hidden = window.parent === window;
 
         document.body.dataset.unityState = 'ready';

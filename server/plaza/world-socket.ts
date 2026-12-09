@@ -3,16 +3,18 @@ import type {Duplex} from 'node:stream';
 import {WebSocket, WebSocketServer} from 'ws';
 import {AUTH_AVATARS} from '../../shared/auth/validation';
 import {validAppearance} from '../../shared/demo-profile';
-import {readWorldPose, type WorldMessage, type WorldPeer} from '../../shared/plaza-world';
+import {readWorldPose, type WorldMessage, type WorldPeer, type WorldPose} from '../../shared/plaza-world';
 import {worldProfileReady} from '../../shared/profile-demographics';
 import {authOrigins} from '../auth/config';
-import {readAccountSession} from '../auth/session';
+import {readAccountWorldSession} from '../auth/session';
 import {getSharedDatabase} from '../db/connection';
 
 const heartbeatMs = 10_000;
 const presenceTouchMs = 15_000;
+const poseFlushMs = 100;
 const maxConnections = 50;
 const maxPending = 20;
+const maxHeartbeatErrors = 3;
 
 type Connection = {
   ws: WebSocket;
@@ -32,9 +34,12 @@ function reject(socket: Duplex, status: string) {
 export function createWorldSocket() {
   const wss = new WebSocketServer({noServer: true, maxPayload: 1024});
   const connections = new Map<string, Connection>();
+  const pendingPoses = new Map<string, WorldPose>();
   let pending = 0;
   let heartbeat: ReturnType<typeof setInterval> | null = null;
+  let poseFlusher: ReturnType<typeof setInterval> | null = null;
   let validating = false;
+  let heartbeatFailures = 0;
   let lastPresenceTouchAt = 0;
   const getDatabase = () => getSharedDatabase();
 
@@ -55,16 +60,50 @@ export function createWorldSocket() {
     }
   }
 
+  function flushPendingPoses() {
+    if (pendingPoses.size === 0) return;
+    const entries = Array.from(pendingPoses.entries());
+    pendingPoses.clear();
+    if (connections.size <= 1) return;
+    if (entries.length === 1) {
+      const [senderId, pose] = entries[0];
+      const payload = JSON.stringify({type: 'poses', updates: [{id: senderId, pose}]} satisfies WorldMessage);
+      for (const other of connections.values()) {
+        if (other.id !== senderId && other.peer) sendSerialized(other.ws, payload);
+      }
+      return;
+    }
+    const allUpdates = entries.map(([id, pose]) => ({id, pose}));
+    const allPayload = JSON.stringify({type: 'poses', updates: allUpdates} satisfies WorldMessage);
+    for (const other of connections.values()) {
+      if (!other.peer) continue;
+      if (!entries.some(([id]) => id === other.id)) {
+        sendSerialized(other.ws, allPayload);
+      } else {
+        const filtered = allUpdates.filter(item => item.id !== other.id);
+        if (filtered.length > 0) sendSerialized(other.ws, JSON.stringify({type: 'poses', updates: filtered} satisfies WorldMessage));
+      }
+    }
+  }
+
   function stopHeartbeatIfIdle() {
-    if (connections.size === 0 && heartbeat) {
-      clearInterval(heartbeat);
-      heartbeat = null;
+    if (connections.size === 0) {
+      if (heartbeat) {
+        clearInterval(heartbeat);
+        heartbeat = null;
+      }
+      if (poseFlusher) {
+        clearInterval(poseFlusher);
+        poseFlusher = null;
+      }
+      pendingPoses.clear();
     }
   }
 
   function remove(connection: Connection) {
     if (connections.get(connection.id) !== connection) return;
     connections.delete(connection.id);
+    pendingPoses.delete(connection.id);
     if (connection.peer) broadcast(connection, {type: 'left', id: connection.id});
     stopHeartbeatIfIdle();
   }
@@ -104,6 +143,7 @@ export function createWorldSocket() {
           validSessionIds.push(connection.sessionId);
         }
       }
+      heartbeatFailures = 0;
       if (validSessionIds.length > 0 && now - lastPresenceTouchAt >= presenceTouchMs) {
         lastPresenceTouchAt = now;
         await getDatabase().plazaPresence.updateMany({
@@ -112,8 +152,12 @@ export function createWorldSocket() {
         });
       }
     } catch {
-      for (const connection of active) {
-        if (connections.get(connection.id) === connection && !connection.stopping) connection.stop(1011);
+      heartbeatFailures++;
+      if (heartbeatFailures >= maxHeartbeatErrors) {
+        heartbeatFailures = 0;
+        for (const connection of active) {
+          if (connections.get(connection.id) === connection && !connection.stopping) connection.stop(1011);
+        }
       }
     } finally {
       validating = false;
@@ -121,9 +165,14 @@ export function createWorldSocket() {
   }
 
   function ensureHeartbeat() {
-    if (heartbeat) return;
-    heartbeat = setInterval(() => { void runHeartbeat(); }, heartbeatMs);
-    heartbeat.unref();
+    if (!heartbeat) {
+      heartbeat = setInterval(() => { void runHeartbeat(); }, heartbeatMs);
+      heartbeat.unref();
+    }
+    if (!poseFlusher) {
+      poseFlusher = setInterval(flushPendingPoses, poseFlushMs);
+      poseFlusher.unref();
+    }
   }
 
   async function upgrade(request: IncomingMessage, socket: Duplex, head: Buffer) {
@@ -135,7 +184,7 @@ export function createWorldSocket() {
     pending++;
     try {
       const headers = new Headers({cookie: request.headers.cookie || ''});
-      const account = await readAccountSession(headers, getDatabase);
+      const account = await readAccountWorldSession(headers, getDatabase);
       const profile = account?.user.profile;
       if (!account) return reject(socket, '401 Unauthorized');
       if (!profile || !worldProfileReady(profile)) return reject(socket, '403 Forbidden');
@@ -181,17 +230,19 @@ export function createWorldSocket() {
         ws.on('message', (data, binary) => {
           if (connection.stopping || ws.readyState !== WebSocket.OPEN) return;
           const now = Date.now();
-          if (now - lastPoseAt < 60) return;
-          lastPoseAt = now;
           try {
             if (binary) { connection.stop(1003); return; }
             const pose = readWorldPose(JSON.parse(data.toString()));
             if (!pose) { connection.stop(1008); return; }
             if (connection.peer) {
+              const isStop = pose.speed === 0 && connection.peer.pose.speed > 0;
+              if (!isStop && now - lastPoseAt < 40) return;
+              lastPoseAt = now;
               connection.peer.pose = pose;
-              broadcast(connection, {type: 'pose', id, pose});
+              pendingPoses.set(id, pose);
               return;
             }
+            lastPoseAt = now;
             const peer: WorldPeer = {
               id, gender: profile.gender!,
               avatarId: AUTH_AVATARS.find(avatar => avatar === profile.avatarId) || 'sprout',
@@ -219,6 +270,11 @@ export function createWorldSocket() {
       clearInterval(heartbeat);
       heartbeat = null;
     }
+    if (poseFlusher) {
+      clearInterval(poseFlusher);
+      poseFlusher = null;
+    }
+    pendingPoses.clear();
     for (const connection of Array.from(connections.values())) {
       connection.stopping = true;
       connections.delete(connection.id);
