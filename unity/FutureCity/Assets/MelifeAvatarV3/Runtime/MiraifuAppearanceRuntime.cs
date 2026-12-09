@@ -55,8 +55,8 @@ namespace MiraifuAppearancePrototype
         {
             try
             {
-                if(web==null)throw new ArgumentException("Web設定がありません。");var next=Get(web.baseAvatarId).Copy();next.glasses=web.glasses;next.accessory=web.accessory;next.Validate();
-                var baseChoice=JsonUtility.FromJson<MiraifuWebAvatarReceiver.WebChoice>(JsonUtility.ToJson(web));baseChoice.glasses=-1;baseChoice.accessory=-1;
+                if(web==null)throw new ArgumentException("Web設定がありません。");var next=Get(web.baseAvatarId).Copy();next.glasses=web.glasses;next.accessory=web.accessory;next.hat=web.hat;next.Validate();
+                var baseChoice=JsonUtility.FromJson<MiraifuWebAvatarReceiver.WebChoice>(JsonUtility.ToJson(web));baseChoice.glasses=-1;baseChoice.accessory=-1;baseChoice.hat=-1;
                 MiraifuWebAvatarReceiver.Convert(baseChoice,lab.models.Select(m=>m.modelId));
                 // Stage equipment before the base event. Roll back if the base request is rejected.
                 var old=Get(web.baseAvatarId).Copy();memory[web.baseAvatarId]=next;

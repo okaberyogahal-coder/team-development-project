@@ -11,6 +11,8 @@ namespace MiraifuAvatarPrototype
         {
             public string baseAvatarId;
             public int body=-999,face=-999,hair=-999,outerwear=-999,pants=-999,shoes=-999,glasses=-999,accessory=-999,costume=-999;
+            // Default -1 preserves backward compatibility with saved V3 JSON created before hat support.
+            public int hat=-1;
             public string hairColor,topColor,pantsColor,skinColor;
         }
         public MiraifuRuntimeAvatarLab lab;
@@ -43,7 +45,7 @@ namespace MiraifuAvatarPrototype
         {
             if(web==null||!registeredIds.Contains(web.baseAvatarId))throw new ArgumentException("未登録のbaseAvatarIdです。旧標準IDの自動変換はしません。");
             if(web.body!=0)throw new ArgumentException("bodyは0だけ対応しています。");
-            if(web.glasses!=-1||web.accessory!=-1)throw new ArgumentException("現在の候補にはメガネ・小物Meshがありません。glasses/accessoryは-1のみ対応です。");
+            if(web.glasses!=-1||web.accessory!=-1||web.hat!=-1)throw new ArgumentException("現在の候補にはメガネ・小物・帽子Meshがありません。glasses/accessory/hatは-1のみ対応です。");
             CheckColor(web.hairColor,false);CheckColor(web.topColor,false);CheckColor(web.pantsColor,false);CheckColor(web.skinColor,true);
             var value=new AvatarSettings{modelId=web.baseAvatarId,expression=web.face,hair=web.hair,top=web.outerwear,pants=web.pants,shoes=web.shoes,costume=web.costume,skinColor=web.skinColor,hairColor=web.hairColor};
             value.Validate();return value;

@@ -85,8 +85,9 @@ function shouldCopy(src) {
   if (!rel || rel === '.') return true;
   if (rel === 'data/material-uploads' || rel.startsWith('data/material-uploads/')) return false;
   if (rel === 'public/unity/FutureCity' || rel.startsWith('public/unity/FutureCity/')) return false;
+  if (rel === 'public/unity/AvatarV3World20261104' || rel.startsWith('public/unity/AvatarV3World20261104/')) return false;
   if (rel === 'public/unity/AvatarFaceSeed20261103' || rel.startsWith('public/unity/AvatarFaceSeed20261103/')) return false;
-  if (rel === 'public/unity/AvatarPreview/Build' || rel.startsWith('public/unity/AvatarPreview/Build/')) return false;
+  if (rel === 'public/unity/AvatarPreview' || rel.startsWith('public/unity/AvatarPreview/')) return false;
   if (rel.startsWith('public/unity/') && rel.includes('/Build/') && excludedUnityBinaryExts.has(extname(rel).toLowerCase())) {
     return false;
   }

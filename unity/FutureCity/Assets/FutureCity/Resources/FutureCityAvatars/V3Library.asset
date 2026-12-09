@@ -40,6 +40,7 @@ MonoBehaviour:
         glasses: -1
         accessory: -1
         costume: -1
+        hat: -1
         hairColor: '#60412E'
         topColor: '#8CCBE6'
         pantsColor: '#627B99'
@@ -56,6 +57,7 @@ MonoBehaviour:
         glasses: -1
         accessory: -1
         costume: -1
+        hat: -1
         hairColor: '#60412E'
         topColor: '#E8A6B8'
         pantsColor: '#627B99'
@@ -72,6 +74,7 @@ MonoBehaviour:
         glasses: -1
         accessory: -1
         costume: -1
+        hat: -1
         hairColor: '#403B38'
         topColor: '#8CCBE6'
         pantsColor: '#627B99'
@@ -88,6 +91,7 @@ MonoBehaviour:
         glasses: -1
         accessory: -1
         costume: -1
+        hat: -1
         hairColor: '#654A3C'
         topColor: '#E8A6B8'
         pantsColor: '#627B99'
@@ -104,6 +108,7 @@ MonoBehaviour:
         glasses: -1
         accessory: -1
         costume: -1
+        hat: -1
         hairColor: '#E5E7EB'
         topColor: '#8CCBE6'
         pantsColor: '#D7C4A5'
@@ -120,6 +125,7 @@ MonoBehaviour:
         glasses: -1
         accessory: -1
         costume: -1
+        hat: -1
         hairColor: '#D4D4D8'
         topColor: '#E8A6B8'
         pantsColor: '#627B99'
@@ -143,5 +149,7 @@ MonoBehaviour:
       count: 5
     - key: costume
       count: 2
+    - key: hat
+      count: 4
     skinColorSupported: 1
     profile: v3-unified-20261104

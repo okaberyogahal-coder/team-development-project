@@ -450,7 +450,7 @@ namespace FutureCity
                 }
                 Vector3 sitPos = nearSeat.seatPoint;
                 float sitYaw = nearSeat.yaw;
-                Vector3 approach = sitPos + Quaternion.Euler(0f, sitYaw, 0f) * Vector3.back * 0.65f;
+                Vector3 approach = sitPos + Quaternion.Euler(0f, sitYaw, 0f) * Vector3.forward * 0.65f;
                 float? surfaceY = nearSeat.SurfaceY;
                 currentSeat = nearSeat;
                 player.MoveTo(approach, () =>
@@ -576,8 +576,14 @@ namespace FutureCity
             Toast("ロビーに戻りました。ロビーでは通話はありません。");
         }
 
-        /// <summary>部屋の使用枠。デモ人物は数えない（仕様 §9）。このデモの実参加者はあなただけ。</summary>
-        int RoomCount(MiraiRoom r) => currentRoom == r ? 1 : 0;
+        /// <summary>部屋の使用枠。デモ人物は数えず、自分と同期中の他プレイヤーのみ数える（仕様 §9）。</summary>
+        int RoomCount(MiraiRoom r)
+        {
+            int count = currentRoom == r ? 1 : 0;
+            foreach (var avatar in plazaAvatars.Values)
+                if (avatar.model != null && r.Contains(avatar.model.transform.position)) count++;
+            return count;
+        }
 
         // ---- 学ぶ
         void OpenCourse(Course c, Panel back)
@@ -923,7 +929,9 @@ namespace FutureCity
             Box(r, sPanel);
             string where = currentRoom != null ? $"{currentRoom.name}（{RoomCount(currentRoom)}/8人）" : "ロビー・庭";
             GUI.Label(new Rect(r.x + 20f, r.y + 12f, r.width - 40f, 36f), $"<b>現在地：</b>{where}", sBody);
-            GUI.Label(new Rect(r.x + 20f, r.y + 52f, r.width - 40f, 36f), "広場の参加者：<b>1</b>/50人（あなた）", sSmall);
+            int participantCount = 1 + plazaAvatars.Count;
+            string participantSuffix = plazaAvatars.Count == 0 ? "（あなた）" : "（あなた含む）";
+            GUI.Label(new Rect(r.x + 20f, r.y + 52f, r.width - 40f, 36f), $"広場の参加者：<b>{participantCount}</b>/50人{participantSuffix}", sSmall);
             if (webSession != null)
                 GUI.Label(new Rect(r.x + 20f, r.yMax - 40f, r.width - 40f, 36f), webSession.authenticated ? $"{Plain(me.name)}さんとして参加中" : "ゲストとして見学中", sSmall);
             if (currentRoom != null)

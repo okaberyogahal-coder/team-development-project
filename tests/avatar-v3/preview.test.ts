@@ -8,6 +8,9 @@ test('only the current accepted model/face pair enables completion',()=>{
  assert.equal(previewAccepted(receipt,4,choice),true);
  assert.equal(previewAccepted(receipt,5,choice),false);
  assert.equal(previewAccepted(receipt,4,{...choice,face:1}),false);
+ assert.equal(previewAccepted(receipt,4,{...choice,hat:0}),false);
+ const withoutHat={...choice};delete withoutHat.hat;
+ assert.equal(previewAccepted(receipt,4,withoutHat),true);
  assert.equal(previewAccepted({...receipt,state:{...receipt.state,pairMatched:false}},4,choice),false);
  assert.equal(previewAccepted({...receipt,state:{...receipt.state,accepted:false}},4,choice),false);
  assert.equal(previewAccepted({type:'miraifu:avatar-ready'},4,choice),false);

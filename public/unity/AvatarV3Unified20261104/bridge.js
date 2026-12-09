@@ -14,23 +14,45 @@
     send();
   }
   function sendCatalog() {
-    if (catalog) window.parent.postMessage({ type: 'miraifu:avatar-catalog', catalog: catalog }, window.location.origin);
+    if (catalog && window.parent !== window) {
+      window.parent.postMessage({ type: 'miraifu:avatar-catalog', catalog: catalog }, window.location.origin);
+    }
   }
-  window.faceSeedCatalog = function (json) { catalog = JSON.parse(json); window.miraifuFaceSeedCatalog = catalog; sendCatalog(); };
-  window.faceSeedReady = function () { ready = true; send(); window.parent.postMessage({ type: 'miraifu:avatar-ready' }, window.location.origin); };
+  window.faceSeedCatalog = function (json) {
+    catalog = JSON.parse(json);
+    window.miraifuFaceSeedCatalog = catalog;
+    sendCatalog();
+  };
+  window.faceSeedReady = function () {
+    ready = true;
+    send();
+    if (window.parent !== window) window.parent.postMessage({ type: 'miraifu:avatar-ready' }, window.location.origin);
+  };
   window.faceSeedState = function (json) {
     var state = JSON.parse(json);
     window.miraifuFaceSeedState = state;
-    window.parent.postMessage({ type: 'miraifu:avatar-state', revision: revision, state: state }, window.location.origin);
+    window.miraifuAppliedAvatar = state;
+    if (window.parent !== window) {
+      window.parent.postMessage({ type: 'miraifu:avatar-state', revision: revision, state: state }, window.location.origin);
+    }
+  };
+  window.avatarInstanceReady = function () {
+    if (ready) {
+      send();
+      if (window.parent !== window) window.parent.postMessage({ type: 'miraifu:avatar-ready' }, window.location.origin);
+    }
   };
   window.addEventListener('message', function (event) {
-    if (event.origin !== window.location.origin || event.source !== window.parent) return;
+    if (window.parent === window || event.origin !== window.location.origin || event.source !== window.parent) return;
     if (event.data && event.data.type === 'miraifu:avatar' && Number.isSafeInteger(event.data.revision)) {
       if (revision !== event.data.revision) lastSent = '';
       revision = event.data.revision;
       accept(event.data.choice);
     }
-    if (event.data && event.data.type === 'miraifu:catalog-request') sendCatalog();
+    if (event.data && event.data.type === 'miraifu:catalog-request') {
+      sendCatalog();
+      if (ready) window.parent.postMessage({ type: 'miraifu:avatar-ready' }, window.location.origin);
+    }
   });
   try { accept(JSON.parse(new URLSearchParams(window.location.search).get('avatar') || localStorage.getItem('miraifu_avatar') || 'null')); } catch (_) {}
   setInterval(send, 200);

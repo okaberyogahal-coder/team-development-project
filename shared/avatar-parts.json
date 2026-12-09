@@ -154,6 +154,31 @@
           "prefab": "Face Accessories/Pacifier_001.prefab"
         }
       ]
+    },
+    {
+      "key": "hat",
+      "parts": [
+        {
+          "value": 0,
+          "label": "ハット",
+          "prefab": "Hat/Hat_010.prefab"
+        },
+        {
+          "value": 1,
+          "label": "ヘッドギア1",
+          "prefab": "Hat Single/Hat_Single_008.prefab"
+        },
+        {
+          "value": 2,
+          "label": "ヘッドギア2",
+          "prefab": "Hat Single/Hat_Single_013.prefab"
+        },
+        {
+          "value": 3,
+          "label": "ヘッドギア3",
+          "prefab": "Hat Single/Hat_Single_016.prefab"
+        }
+      ]
     }
   ]
 }
