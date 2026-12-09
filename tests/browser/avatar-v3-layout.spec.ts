@@ -11,7 +11,7 @@ async function fits(page:Page){
 for(const viewport of [{width:1440,height:900},{width:1024,height:600},{width:390,height:844},{width:844,height:390}])test(`wardrobe has no scrolling at ${viewport.width}x${viewport.height}`,async({page})=>{
  await page.setViewportSize(viewport);const owner=await avatarUser(page);await mockPreview(page);await page.goto('/avatar');await expect(page.locator('.avatar-base-card').first()).toBeEnabled();await fits(page);
  await page.getByRole('button',{name:'このアバターで編集へ →'}).click();
- for(const name of ['上着・服','ズボン','髪型','表情','靴','メガネ','小物','色の調整','コスチューム']){
+ for(const name of ['上着・服','ズボン','髪型','表情','靴','帽子','メガネ','小物','色の調整','コスチューム']){
   await page.locator('.avatar-tabs').getByRole('button',{name,exact:true}).click();await fits(page);
   await expect(page.getByRole('button',{name:'変更を保存'})).toBeVisible();
  }

@@ -14,7 +14,7 @@ export async function avatarUser(page:Page){
 export async function legacySave(page:Page,ownerId:string){
  await page.addInitScript(({ownerId,key,appearance})=>localStorage.setItem(key,JSON.stringify({version:1,id:ownerId,nickname:'以前の外見',appearance})),{ownerId,key:DEMO_PROFILE_KEY,appearance:DEFAULT_AVATAR});
 }
-const catalog={models:BASE_AVATARS.map(base=>({id:base.id,defaults:{...DEFAULT_AVATAR_CHOICE,baseAvatarId:base.id}})),slots:Object.entries({body:1,face:3,hair:3,outerwear:3,pants:3,shoes:3,glasses:2,accessory:5,costume:2}).map(([key,count])=>({key,count})),skinColorSupported:false};
+const catalog={models:BASE_AVATARS.map(base=>({id:base.id,defaults:{...DEFAULT_AVATAR_CHOICE,baseAvatarId:base.id}})),slots:Object.entries({body:1,face:3,hair:3,outerwear:3,pants:3,shoes:3,glasses:2,accessory:5,hat:4,costume:2}).map(([key,count])=>({key,count})),skinColorSupported:false};
 export async function mockPreview(page:Page,autoAck=true){
  await page.route('**/unity/AvatarV3Unified20261104/index.html*',route=>route.fulfill({contentType:'text/html',body:`<!doctype html><body><script>
  window.autoAck=${autoAck};window.catalog=${JSON.stringify(catalog)};

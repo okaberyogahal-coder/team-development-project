@@ -20,6 +20,7 @@ namespace FutureCity.EditorTools
             try
             {
                 var bridge=scene.GetRootGameObjects().SelectMany(g=>g.GetComponentsInChildren<MiraifuFaceSeedWebBridge>(true)).Single();
+                bridge.EnsureCatalogSlots();
                 var library=AssetDatabase.LoadAssetAtPath<V3AvatarLibrary>(LibraryAsset);
                 if(library==null){library=ScriptableObject.CreateInstance<V3AvatarLibrary>();AssetDatabase.CreateAsset(library,LibraryAsset);}
                 library.models=bridge.lab.models;
@@ -28,6 +29,7 @@ namespace FutureCity.EditorTools
             }
             finally {EditorSceneManager.CloseScene(scene,true);}
         }
+        [MenuItem("Tools/Future City/Build Avatar V3 Preview (WebGL)")]
         public static void BuildPreview()
         {
             PrepareLibrary();

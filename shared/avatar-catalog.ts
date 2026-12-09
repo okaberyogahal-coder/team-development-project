@@ -26,8 +26,8 @@ export function readAvatarCatalog(value: unknown): AvatarCatalog | null {
     const restored = restoreAvatarChoice(model.defaults);
     if (!restored || restored.adjusted || restored.choice.baseAvatarId !== model.id) continue;
     const choice = restored.choice;
-    const supported = (['body', 'face', 'hair', 'outerwear', 'pants', 'shoes', 'glasses', 'accessory'] as const)
-      .every(key => choice[key] === -1 || choice[key] < (partCounts[key] ?? 0));
+    const supported = (['body', 'face', 'hair', 'outerwear', 'pants', 'shoes', 'glasses', 'accessory', 'hat'] as const)
+      .every(key => (choice[key] ?? -1) === -1 || (choice[key] ?? -1) < (partCounts[key] ?? 0));
     if (supported && !models.some(entry => entry.id === model.id)) models.push({ id: model.id, defaults: choice });
   }
   return { models, partCounts, skinColorSupported: value.skinColorSupported === true };

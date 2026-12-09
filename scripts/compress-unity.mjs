@@ -9,6 +9,7 @@ import {constants as zlibConstants, createBrotliCompress, createGzip} from 'node
 const root = fileURLToPath(new URL('../', import.meta.url));
 const unityRoot = resolve(root, 'public/unity');
 const targetExtensions = new Set(['.data', '.wasm', '.js']);
+const excludedBuildDirs = new Set(['AvatarV3World20261104', 'AvatarPreview']);
 const minBytes = 16 * 1024;
 const brotliQuality = Math.min(11, Math.max(1, Number.parseInt(process.env.UNITY_BROTLI_QUALITY || '5', 10) || 5));
 const concurrency = Math.max(1, Math.min(4, availableParallelism()));
@@ -36,7 +37,7 @@ async function collectTargets() {
   const entries = await readdir(unityRoot, {withFileTypes: true}).catch(() => []);
   const targets = [];
   for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
+    if (!entry.isDirectory() || excludedBuildDirs.has(entry.name)) continue;
     const buildDir = join(unityRoot, entry.name, 'Build');
     const files = await readdir(buildDir, {withFileTypes: true}).catch(() => []);
     for (const file of files) {

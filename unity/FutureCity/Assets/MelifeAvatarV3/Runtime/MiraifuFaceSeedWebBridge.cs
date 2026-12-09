@@ -16,15 +16,31 @@ namespace MiraifuFaceSeedWeb
         [Serializable] public class Catalog {public CatalogModel[] models;public Slot[] slots;public bool skinColorSupported=true;public string profile="face-seed-20261103";}
         [Serializable] public class State {public bool accepted,pairMatched,world;public string error,sourceJsonSha,bodyMesh,faceMesh;public float yaw;public Vector3 position;public MiraifuWebAvatarReceiver.WebChoice choice;}
         public bool world;public MiraifuRuntimeAvatarLab lab;public MiraifuWebAvatarReceiver receiver;public Camera viewCamera;public Catalog catalog;
-        bool dragging;Vector2 pointer;int width,height;MiraifuWebAvatarReceiver.WebChoice last;
+        bool mouseDragging,touchDragging;Vector2 pointer;int width,height;MiraifuWebAvatarReceiver.WebChoice last;
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")] static extern void MiraifuFaceSeedCatalog(string json);
         [DllImport("__Internal")] static extern void MiraifuFaceSeedReady();
         [DllImport("__Internal")] static extern void MiraifuFaceSeedState(string json);
 #endif
+        public void EnsureCatalogSlots()
+        {
+            if(catalog==null)return;
+            var appearance=lab!=null?lab.GetComponent<MiraifuAppearanceRuntime>():null;
+            int hatCount=appearance!=null&&appearance.sets!=null&&appearance.sets.Length>0&&appearance.sets.All(s=>s!=null&&s.hats!=null)
+                ?appearance.sets.Min(s=>s.hats.Length):0;
+            if(hatCount>0&&(catalog.slots==null||!catalog.slots.Any(s=>s.key=="hat")))
+            {
+                var list=(catalog.slots??Array.Empty<Slot>()).ToList();
+                list.Add(new Slot{key="hat",count=hatCount});
+                catalog.slots=list.ToArray();
+            }
+            if(catalog.models!=null)
+                foreach(var model in catalog.models)
+                    if(model?.defaults!=null&&model.defaults.hat<-1)model.defaults.hat=-1;
+        }
         IEnumerator Start()
         {
-            if(!world&&Application.absoluteURL.Contains("mode=world")){SceneManager.LoadScene("FaceSeedWorld");yield break;}
+            EnsureCatalogSlots();
             yield return null;string first=Application.absoluteURL.Contains("gender=female")?"young-woman":"young-man";var choice=catalog.models.Single(m=>m.id==first).defaults;ApplyJson(JsonUtility.ToJson(choice));
 #if UNITY_WEBGL && !UNITY_EDITOR
             MiraifuFaceSeedCatalog(JsonUtility.ToJson(catalog));MiraifuFaceSeedReady();
@@ -39,11 +55,30 @@ namespace MiraifuFaceSeedWeb
             if(world||lab.Actor==null)return;var renderers=lab.Actor.GetComponentsInChildren<SkinnedMeshRenderer>().Where(r=>r.enabled).ToArray();if(renderers.Length==0)return;var bounds=renderers[0].bounds;foreach(var renderer in renderers.Skip(1))bounds.Encapsulate(renderer.bounds);
             viewCamera.orthographic=true;viewCamera.transform.SetPositionAndRotation(new Vector3(bounds.center.x,bounds.center.y,-4),Quaternion.identity);viewCamera.orthographicSize=Mathf.Max(1.15f,Mathf.Max(bounds.extents.y*1.15f,bounds.extents.x/Mathf.Max(.2f,viewCamera.aspect)*1.2f));
         }
+        void RotateByDeltaX(float delta)
+        {
+            lab.anchor.Rotate(Vector3.up,-delta*360f/Mathf.Max(1,Screen.width),Space.World);
+            if(Mathf.Abs(delta)>.1f)Publish(true,"");
+        }
         void Update()
         {
             if(world)return;if(width!=Screen.width||height!=Screen.height){width=Screen.width;height=Screen.height;Frame();}
-            var mouse=Mouse.current;if(mouse==null)return;var p=mouse.position.ReadValue();if(mouse.leftButton.wasPressedThisFrame){dragging=true;pointer=p;}if(mouse.leftButton.wasReleasedThisFrame)dragging=false;
-            if(dragging){float delta=p.x-pointer.x;lab.anchor.Rotate(Vector3.up,-delta*360f/Mathf.Max(1,Screen.width),Space.World);pointer=p;if(Mathf.Abs(delta)>.1f)Publish(true,"");}
+            var touchscreen=Touchscreen.current;
+            if(touchscreen!=null)
+            {
+                var touch=touchscreen.primaryTouch;
+                if(touch.press.isPressed)
+                {
+                    mouseDragging=false;
+                    var tp=touch.position.ReadValue();
+                    if(!touchDragging||touch.press.wasPressedThisFrame){touchDragging=true;pointer=tp;}
+                    else{float delta=tp.x-pointer.x;pointer=tp;RotateByDeltaX(delta);}
+                    return;
+                }
+                if(touchDragging){touchDragging=false;return;}
+            }
+            var mouse=Mouse.current;if(mouse==null)return;var p=mouse.position.ReadValue();if(mouse.leftButton.wasPressedThisFrame){mouseDragging=true;pointer=p;}if(mouse.leftButton.wasReleasedThisFrame)mouseDragging=false;
+            if(mouseDragging){float delta=p.x-pointer.x;pointer=p;RotateByDeltaX(delta);}
         }
         void Publish(bool accepted,string error)
         {

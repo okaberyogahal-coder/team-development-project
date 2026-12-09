@@ -24,7 +24,51 @@ import {saveAvatar,type AccountAvatar} from '../../shared/account-avatar-save';
 import {previewAccepted} from '../../shared/avatar-v3-preview';
 import { readAvatarCatalog } from '../../shared/avatar-catalog';
 
+function HatIcon({ value }: { value: number }) {
+  return (
+    <svg className="avatar-part-image avatar-hat-icon" viewBox="0 0 96 96" aria-hidden="true">
+      {value === -1 && (
+        <>
+          <circle cx="48" cy="48" r="24" fill="none" stroke="#94a3b8" strokeWidth="5" />
+          <line x1="31" y1="65" x2="65" y2="31" stroke="#94a3b8" strokeWidth="5" strokeLinecap="round" />
+        </>
+      )}
+      {value === 0 && (
+        <>
+          <path d="M24 54 C26 30, 70 30, 72 54 Z" fill="#3b82f6" />
+          <rect x="26" y="48" width="44" height="7" rx="3" fill="#1d4ed8" />
+          <ellipse cx="48" cy="57" rx="34" ry="8" fill="#60a5fa" />
+        </>
+      )}
+      {value === 1 && (
+        <>
+          <path d="M22 58 C22 30, 74 30, 74 58 Z" fill="#0ea5e9" />
+          <rect x="18" y="54" width="60" height="10" rx="5" fill="#0369a1" />
+          <circle cx="48" cy="34" r="6" fill="#e0f2fe" />
+        </>
+      )}
+      {value === 2 && (
+        <>
+          <path d="M24 58 C24 32, 72 32, 72 58 Z" fill="#f97316" />
+          <path d="M20 58 Q48 68 76 58 L74 50 Q48 58 22 50 Z" fill="#c2410c" />
+          <rect x="34" y="38" width="28" height="10" rx="5" fill="#fef3c7" />
+        </>
+      )}
+      {value === 3 && (
+        <>
+          <path d="M20 56 C24 28, 72 28, 76 56 Z" fill="#10b981" />
+          <path d="M32 34 L48 22 L64 34" fill="none" stroke="#047857" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+          <rect x="20" y="53" width="56" height="9" rx="4.5" fill="#047857" />
+        </>
+      )}
+    </svg>
+  );
+}
+
 function AvatarPartThumbnail({ slot, value, baseAvatarId, headImageRoot }: { slot: string; value: number; baseAvatarId: string; headImageRoot?: string }) {
+  if (slot === 'hat') {
+    return <><HatIcon value={value} /><span className="avatar-option-check" aria-hidden="true">✓</span></>;
+  }
   const src = avatarPartThumbnail(slot, value, baseAvatarId, headImageRoot);
   return <><Image className={`avatar-part-image ${slot === 'costume' ? 'avatar-costume-image' : ''}`} src={src} alt="" width={slot === 'costume' ? 384 : 256} height={slot === 'costume' ? 512 : 256} loading="lazy" decoding="async" unoptimized /><span className="avatar-option-check" aria-hidden="true">✓</span></>;
 }
@@ -56,8 +100,9 @@ export function AvatarCustomizer({
   const initialDefaultPending = useRef(assets.id !== 'legacy');
   const router = useRouter();
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const [activeTab, setActiveTab] = useState<'outerwear' | 'pants' | 'hair' | 'face' | 'shoes' | 'accessories' | 'glasses' | 'colors' | 'costume'>('outerwear');
+  const [activeTab, setActiveTab] = useState<'outerwear' | 'pants' | 'hair' | 'face' | 'shoes' | 'hat' | 'accessories' | 'glasses' | 'colors' | 'costume'>('outerwear');
   const [accessoryPage,setAccessoryPage]=useState(0);
+  const [hatPage,setHatPage]=useState(0);
   const [{choice,revision},setSelection] = useState(() => ({
     choice:{...DEFAULT_AVATAR_CHOICE,baseAvatarId:initialCandidateId || 'young-man',face:2},revision:0,
   }));
@@ -67,7 +112,7 @@ export function AvatarCustomizer({
   const [catalogReceived, setCatalogReceived] = useState(false);
   const [skinColorSupported, setSkinColorSupported] = useState(false);
   const [models, setModels] = useState<{ id: string; defaults: AvatarChoice }[]>([]);
-  const [partCounts, setPartCounts] = useState<Record<string, number>>({ body: 1, face: 3, hair: 2, outerwear: 3, pants: 2, shoes: 3, glasses: 2, accessory: 5 });
+  const [partCounts, setPartCounts] = useState<Record<string, number>>({ body: 1, face: 3, hair: 2, outerwear: 3, pants: 2, shoes: 3, glasses: 2, accessory: 5, hat: 4 });
   const [step, setStep] = useState<1 | 2>(1);
   const [notice, setNotice] = useState('');
   const [saveError, setSaveError] = useState(false);
@@ -196,6 +241,7 @@ export function AvatarCustomizer({
         hairColor: '#60412E',
         glasses: -1,
         accessory: -1,
+        hat: -1,
       });
     } else if (presetName === 'chic') {
       updateChoice({
@@ -207,6 +253,7 @@ export function AvatarCustomizer({
         hairColor: '#1C1917',
         glasses: 0,
         accessory: -1,
+        hat: -1,
       });
     } else if (presetName === 'active') {
       updateChoice({
@@ -218,6 +265,7 @@ export function AvatarCustomizer({
         hairColor: '#8B7355',
         glasses: -1,
         accessory: 1, // イヤホン
+        hat: -1,
       });
     }
   };
@@ -395,6 +443,7 @@ export function AvatarCustomizer({
             >
               靴
             </button>
+            <button type="button" className={`avatar-tab-btn ${activeTab === 'hat' ? 'active' : ''}`} aria-pressed={activeTab === 'hat'} onClick={() => setActiveTab('hat')}>帽子</button>
             <button
               type="button"
               className={`avatar-tab-btn ${activeTab === 'accessories' ? 'active' : ''}`}
@@ -417,6 +466,7 @@ export function AvatarCustomizer({
 
           <div className="avatar-category-content">
           {(choice.costume >= 0 || activeTab === 'costume') && <p className="avatar-inline-hint" role="status">{choice.costume >= 0 ? '着用中は一部のパーツが隠れます。「通常の服」で戻せます。' : '衣装を選んでも、元の着せ替えは残ります。'}</p>}
+          {choice.costume < 0 && activeTab === 'hat' && <p className="avatar-inline-hint" role="status">{(choice.hat ?? -1) >= 0 ? '帽子をかぶると髪型は隠れます。「なし」で戻せます。' : '帽子を選ぶと3Dプレビューに反映されます。'}</p>}
           {activeTab === 'costume' && <div>
             <div className="avatar-options-grid">
               {COSTUME_OPTIONS.map(option => (
@@ -589,6 +639,31 @@ export function AvatarCustomizer({
             </div>
           )}
 
+          {activeTab === 'hat' && (
+            <div>
+              <div className="avatar-color-title">帽子</div>
+              <div className="avatar-options-grid">
+                {AVATAR_OPTIONS.hat.slice(hatPage * 3, hatPage * 3 + 3).map(opt => (
+                  <button
+                    type="button"
+                    key={opt.value}
+                    className={`avatar-option-card ${(choice.hat ?? -1) === opt.value ? 'selected' : ''}`}
+                    aria-pressed={(choice.hat ?? -1) === opt.value}
+                    disabled={opt.value >= (partCounts.hat ?? 0)}
+                    onClick={() => updateChoice({ hat: opt.value })}
+                  >
+                    <AvatarPartThumbnail headImageRoot={assets.headImageRoot} slot="hat" value={opt.value} baseAvatarId={choice.baseAvatarId} />
+                    <div className="avatar-option-label">{opt.label}</div>
+                  </button>
+                ))}
+              </div>
+              <nav className="avatar-option-pages" aria-label="帽子のページ">
+                <button type="button" aria-label="前の帽子" disabled={hatPage === 0} onClick={() => setHatPage(page => page - 1)}>← 前へ</button>
+                <span aria-live="polite">{hatPage + 1} / {Math.ceil(AVATAR_OPTIONS.hat.length / 3)}</span>
+                <button type="button" aria-label="次の帽子" disabled={(hatPage + 1) * 3 >= AVATAR_OPTIONS.hat.length} onClick={() => setHatPage(page => page + 1)}>次へ →</button>
+              </nav>
+            </div>
+          )}
           {activeTab === 'glasses' && (
             <div>
               <div className="avatar-color-title">メガネ</div>

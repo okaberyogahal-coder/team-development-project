@@ -1,37 +1,30 @@
 [
   {
     "path": "public/unity/AvatarV3Unified20261104/Build/AvatarV3Unified20261104.data",
-    "size": 103047143,
-    "sha256": "34d54a9225fa5f55387d32c8bcf82102e91ad72ddd5415ce2dc9bb5ea8bbb685"
+    "size": 113974426,
+    "sha256": "2c8407256103ea934e20f9deceea03a827773b3d42788f4a5e63416aa1bb2877",
+    "source": "gzip",
+    "encodedSize": 98452172
   },
   {
     "path": "public/unity/AvatarV3Unified20261104/Build/AvatarV3Unified20261104.wasm",
-    "size": 48053535,
-    "sha256": "220daf715da9a9964baccf58c44ffc083ccd4c03cc241ad12f5dd34236555c54"
-  },
-  {
-    "path": "public/unity/AvatarV3World20261104/Build/AvatarV3World20261104.data",
-    "size": 110864677,
-    "sha256": "cf7689ae06e300ac4a7a344e99d2f925922e7af6b449f9299055fbc9ada82d58",
-    "source": "github"
-  },
-  {
-    "path": "public/unity/AvatarV3World20261104/Build/AvatarV3World20261104.wasm",
-    "size": 48053535,
-    "sha256": "220daf715da9a9964baccf58c44ffc083ccd4c03cc241ad12f5dd34236555c54"
+    "size": 48527042,
+    "sha256": "55dcdb1418c53e47d1932336e1f54e5ec190ddfbe868ad2ae8b40f9c6a1f9ebc",
+    "source": "gzip",
+    "encodedSize": 13055258
   },
   {
     "path": "public/unity/FutureCity/Build/FutureCity.data",
-    "size": 124312944,
-    "sha256": "954817496442e383b9d43c11a064a906b7075a65a2b1140377acca0e38764daf",
+    "size": 124314312,
+    "sha256": "de9636596a339034f45b1b566a33df3116fd2b044da0b6d7de68b065128b34cd",
     "source": "gzip",
-    "encodedSize": 107127192
+    "encodedSize": 107126733
   },
   {
     "path": "public/unity/FutureCity/Build/FutureCity.wasm",
-    "size": 48532402,
-    "sha256": "8c022768c052616f0d1562ca1deaf74b11b2063b9950193933c354d2a27786a3",
+    "size": 48527042,
+    "sha256": "55dcdb1418c53e47d1932336e1f54e5ec190ddfbe868ad2ae8b40f9c6a1f9ebc",
     "source": "gzip",
-    "encodedSize": 13056283
+    "encodedSize": 13055258
   }
 ]

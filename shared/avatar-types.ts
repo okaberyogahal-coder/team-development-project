@@ -22,6 +22,7 @@ export interface AvatarChoice {
   shoes: number;
   glasses: number;
   accessory: number;
+  hat?: number;
   costume: number;
   hairColor: string;
   topColor: string;
@@ -39,6 +40,7 @@ export const DEFAULT_AVATAR_CHOICE: AvatarChoice = {
   shoes: 0,
   glasses: -1,
   accessory: -1,
+  hat: -1,
   costume: -1,
   hairColor: '#60412E',
   topColor: '#2563EB',
@@ -55,6 +57,7 @@ export const AVATAR_OPTIONS = {
   pants: slotOptions('pants'), shoes: slotOptions('shoes'),
   glasses: [{ label: 'なし', value: -1, prefab: '' }, ...slotOptions('glasses')],
   accessory: [{ label: 'なし', value: -1, prefab: '' }, ...slotOptions('accessory')],
+  hat: [{ label: 'なし', value: -1, prefab: '' }, ...slotOptions('hat')],
 };
 
 export const COSTUME_OPTIONS = [
@@ -111,7 +114,7 @@ export function restoreAvatarChoice(value: unknown): { choice: AvatarChoice; adj
   let adjusted = false;
   if (typeof saved.baseAvatarId === 'string' && BASE_AVATARS.some(base => base.id === saved.baseAvatarId)) choice.baseAvatarId = saved.baseAvatarId;
   else if (saved.baseAvatarId !== undefined && saved.baseAvatarId !== LEGACY_BASE_AVATAR_ID) adjusted = true;
-  for (const key of ['body', 'face', 'hair', 'outerwear', 'pants', 'shoes', 'glasses', 'accessory'] as const) {
+  for (const key of ['body', 'face', 'hair', 'outerwear', 'pants', 'shoes', 'glasses', 'accessory', 'hat'] as const) {
     const options = key === 'body' ? [0] : AVATAR_OPTIONS[key].map(option => option.value);
     if (saved[key] === undefined) continue;
     if (typeof saved[key] === 'number' && options.includes(saved[key])) choice[key] = saved[key];

@@ -9,7 +9,10 @@ const appearance:V3Appearance={version:3,assetProfile:'v3-unified-20261104',choi
 function storage(){const data=new Map<string,string>();return {getItem:(k:string)=>data.get(k)||null,setItem:(k:string,v:string)=>{data.set(k,v);}};}
 test('all six models validate and invalid V3 values are not silently repaired',()=>{
  for(const model of BASE_AVATARS)assert.equal(isV3Appearance({...appearance,choice:{...appearance.choice,baseAvatarId:model.id}}),true);
- for(const choice of [{...appearance.choice,baseAvatarId:'unknown'},{...appearance.choice,face:3},{...appearance.choice,hairColor:'red'},{...appearance.choice,teaches:['secret']}])assert.equal(isV3Appearance({...appearance,choice}),false);
+ for(const hat of [-1,0,1,2,3])assert.equal(isV3Appearance({...appearance,choice:{...appearance.choice,hat}}),true);
+ const legacyWithoutHat={...appearance.choice};delete legacyWithoutHat.hat;
+ assert.equal(isV3Appearance({...appearance,choice:legacyWithoutHat}),true);
+ for(const choice of [{...appearance.choice,baseAvatarId:'unknown'},{...appearance.choice,face:3},{...appearance.choice,hat:-2},{...appearance.choice,hat:4},{...appearance.choice,hairColor:'red'},{...appearance.choice,teaches:['secret']}])assert.equal(isV3Appearance({...appearance,choice}),false);
 });
 test('drafts are owner scoped and never replace completed legacy appearances',()=>{
  const s=storage();s.setItem(DEMO_PROFILE_KEY,JSON.stringify({version:1,id:'a',nickname:'以前',appearance:DEFAULT_AVATAR}));
