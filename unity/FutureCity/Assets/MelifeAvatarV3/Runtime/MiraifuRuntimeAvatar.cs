@@ -14,6 +14,7 @@ namespace MiraifuAvatarPrototype
         public AvatarMotion Motion {get;private set;}
         public float MotionTime=>graph.IsValid()?(float)playable.GetTime():0;
         readonly Dictionary<string,SkinnedMeshRenderer> renderers=new Dictionary<string,SkinnedMeshRenderer>();PlayableGraph graph;AnimationClipPlayable playable;Animator animator;
+        AnimationMixerPlayable seatMixer;bool mixingSeat;
         public void Initialize(AvatarSettings settings,AvatarMotion motion=AvatarMotion.Idle)
         {
             model.Validate();renderers.Clear();
@@ -69,9 +70,27 @@ namespace MiraifuAvatarPrototype
                 AvatarMotion.Sit => Resources.Load<AnimationClip>("FutureCityAvatars/SitIdle"),
                 _ => model.idle,
             };
-            if(graph.IsValid())graph.Destroy();
+            if(graph.IsValid())graph.Destroy();mixingSeat=false;
             Motion = motion;
             graph=PlayableGraph.Create("Runtime Avatar Prototype");graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);playable=AnimationClipPlayable.Create(graph,clip);playable.SetApplyFootIK(false);var output=AnimationPlayableOutput.Create(graph,"Avatar",animator);output.SetSourcePlayable(playable);graph.Play();
+        }
+        // The walker supplies the same weight used for its seat trajectory and pelvis height.
+        // Keep both clips in one graph; never rebuild the avatar or its equipment to blend a pose.
+        public void SetSeatBlend(float weight)
+        {
+            if(!mixingSeat||!graph.IsValid())
+            {
+                if(graph.IsValid())graph.Destroy();
+                graph=PlayableGraph.Create("Runtime Avatar Seat Transition");graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
+                var standing=AnimationClipPlayable.Create(graph,model.idle);standing.SetApplyFootIK(false);
+                playable=AnimationClipPlayable.Create(graph,Resources.Load<AnimationClip>("FutureCityAvatars/SitIdle"));playable.SetApplyFootIK(false);
+                seatMixer=AnimationMixerPlayable.Create(graph,2);graph.Connect(standing,0,seatMixer,0);graph.Connect(playable,0,seatMixer,1);
+                var output=AnimationPlayableOutput.Create(graph,"Avatar",animator);output.SetSourcePlayable(seatMixer);
+                Motion=AvatarMotion.Sit;mixingSeat=true;graph.Play();
+            }
+            weight=Mathf.Clamp01(weight);seatMixer.SetInputWeight(0,1f-weight);seatMixer.SetInputWeight(1,weight);
+            // Evaluate before the walker reads the thigh joints for seat-height alignment.
+            graph.Evaluate(0);
         }
         void LateUpdate()
         {

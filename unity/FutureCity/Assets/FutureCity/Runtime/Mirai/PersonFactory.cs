@@ -308,12 +308,14 @@ namespace FutureCity
 
         Transform legL, legR, armL, armR, head, kneeL, kneeR;
         ImportedAvatar imported;
+        PlayerWalker player;
         Vector3 lastPos;
         float speed, phase, seed;
 
         void Start()
         {
             imported = GetComponent<ImportedAvatar>();
+            if (imported != null) player = GetComponentInParent<PlayerWalker>();
             legL = transform.Find("LegL");
             legR = transform.Find("LegR");
             armL = transform.Find("ArmL");
@@ -345,6 +347,8 @@ namespace FutureCity
 
             if (imported != null)
             {
+                // PlayerWalker owns the motion and seat alignment for the local avatar.
+                if (player != null && player.body == transform) return;
                 var controller=GetComponentInParent<CharacterController>();
                 imported.UpdateMotion(speed, sitting,controller!=null&&!controller.isGrounded&&Mathf.Abs(controller.velocity.y)>.5f);
                 if (sitting && SeatSurfaceY.HasValue)

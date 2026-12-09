@@ -1,4 +1,5 @@
 using UnityEngine;
+using MiraifuAvatarPrototype;
 
 namespace FutureCity
 {
@@ -55,9 +56,16 @@ namespace FutureCity
         Transform cachedBody;
         PersonAnimator bodyPersonAnimator;
         bool isSitting;
+        bool isJumping;
         Vector3? sitStandPos;
         float sitStandYaw;
         float? sitSurfaceY;
+        enum SeatPhase { None, Turning, Lowering, Rising }
+        SeatPhase seatPhase;
+        const float SeatTurnDuration = 0.2f, SeatMoveDuration = 0.65f;
+        float seatElapsed, seatWeight, seatStartYaw, standingHipOffset;
+        Vector3 seatStart, seatTarget, seatFloor;
+        public bool IsSeatTransitioning => seatPhase != SeatPhase.None;
 
         // ドラッグで見回す
         bool pressing, dragging;
@@ -79,6 +87,8 @@ namespace FutureCity
         float autoStuck;
         Vector3 lastPos;
         System.Action onArrive;
+        float autoArrivalDistance = 0.6f, seatApproachStepOffset;
+        bool approachingSeat;
 
         public bool AutoMoving => autoTarget.HasValue;
         public float Yaw => yaw;
@@ -107,6 +117,9 @@ namespace FutureCity
 
         public void Teleport(Vector3 pos, float yawDeg)
         {
+            seatPhase = SeatPhase.None;
+            seatWeight = 0f;
+            isJumping = false;
             if (isSitting)
             {
                 isSitting = false;
@@ -128,55 +141,137 @@ namespace FutureCity
         /// <summary>指定した場所まで歩く。着いたら onArrived を呼ぶ。</summary>
         public void MoveTo(Vector3 target, System.Action onArrived = null)
         {
-            if (isSitting) StandUp();
+            if (IsSeatTransitioning) return;
+            if (isSitting) { StandUp(); if (!IsSeatTransitioning) return; }
+            StopAuto();
             autoTarget = target;
+            autoArrivalDistance = 0.6f;
             onArrive = onArrived;
             autoStuck = 0f;
             lastPos = transform.position;
         }
 
+        public void MoveToSeat(Vector3 target, System.Action onArrived)
+        {
+            if (isSitting || IsSeatTransitioning) return;
+            MoveTo(target, onArrived);
+            // Seat waypoints need tighter arrival bounds so a turn cannot cut across the bench.
+            autoArrivalDistance = 0.15f;
+            approachingSeat = true;
+            seatApproachStepOffset = cc.stepOffset;
+            cc.stepOffset = 0f;
+        }
+
         public void StopAuto()
         {
+            if (approachingSeat && cc != null) cc.stepOffset = seatApproachStepOffset;
+            approachingSeat = false;
             autoTarget = null;
             onArrive = null;
+        }
+
+        /// <summary>地面に立っているときにジャンプを始める。</summary>
+        public void TryJump()
+        {
+            if (isSitting || IsSeatTransitioning || !cc.isGrounded) return;
+            vy = Mathf.Sqrt(jumpHeight * -2f * gravity);
+            isJumping = true;
         }
 
         /// <summary>ベンチに座る。seatWorldPos は足元の床面座標、seatYaw は座ったときに向く方向（度）。座面の高さではなく床面を渡す。</summary>
         public void Sit(Vector3 seatWorldPos, float seatYaw, Vector3? standWorldPos = null, float? surfaceY = null)
         {
-            if (isSitting) StandUp();
+            if (isSitting || IsSeatTransitioning) return;
             StopAuto();
             if (cc == null) cc = GetComponent<CharacterController>();
+            ApplySittingState(false);
+            standingHipOffset = StandingHipHeight();
             cc.enabled = false;
-            MoveBetweenSeatPositions(seatWorldPos);
-            cc.enabled = true;
-
+            seatStart = transform.position;
+            seatTarget = seatFloor = seatWorldPos;
+            seatStartYaw = bodyYaw;
+            seatElapsed = seatWeight = 0f;
+            seatPhase = SeatPhase.Turning;
             isSitting = true;
+            isJumping = false;
             sitSurfaceY = surfaceY;
             sitStandPos = standWorldPos;
             sitStandYaw = seatYaw;
             planarVel = Vector3.zero;
             vy = 0f;
-            bodyYaw = seatYaw;
             strideAmount = 0f;
-            ApplySittingState(true);
         }
 
         /// <summary>ベンチから立ち上がる。</summary>
         public void StandUp()
         {
-            if (!isSitting) return;
-            isSitting = false;
-            ApplySittingState(false);
+            if (!isSitting || IsSeatTransitioning) return;
             if (cc == null) cc = GetComponent<CharacterController>();
-            cc.enabled = false;
-            Vector3 standPosition = sitStandPos.HasValue
+            Vector3 standPosition = sitStandPos.HasValue && IsSeatExitClear(sitStandPos.Value + Vector3.up * 0.05f)
                 ? sitStandPos.Value + Vector3.up * 0.05f
                 : FindSeatExit();
-            MoveBetweenSeatPositions(standPosition);
-            cc.enabled = true;
+            // If every exit is blocked, remain seated instead of standing inside the bench.
+            if ((standPosition - transform.position).sqrMagnitude < 0.01f) return;
+            cc.enabled = false;
+            seatStart = transform.position;
+            seatTarget = standPosition;
+            seatElapsed = 0f;
+            seatWeight = 1f;
+            seatPhase = SeatPhase.Rising;
             planarVel = Vector3.zero;
-            vy = -2f;
+            vy = 0f;
+        }
+
+        float StandingHipHeight()
+        {
+            if (bodyAnimator == null || !bodyAnimator.isHuman) return 0.9f;
+            var left = bodyAnimator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+            var right = bodyAnimator.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+            return left != null && right != null ? (left.position.y + right.position.y) * 0.5f - transform.position.y : 0.9f;
+        }
+
+        void AdvanceSeatTransition(float dt)
+        {
+            seatElapsed += dt;
+            float duration = seatPhase == SeatPhase.Turning ? SeatTurnDuration : SeatMoveDuration;
+            float t = Mathf.Clamp01(seatElapsed / duration);
+            float eased = Mathf.SmoothStep(0f, 1f, t);
+            if (seatPhase == SeatPhase.Turning)
+            {
+                bodyYaw = Mathf.LerpAngle(seatStartYaw, sitStandYaw, eased);
+                if (t < 1f) return;
+                seatPhase = SeatPhase.Lowering; seatElapsed = 0f;
+                ApplySittingState(true);
+                return;
+            }
+            seatWeight = seatPhase == SeatPhase.Lowering ? eased : 1f - eased;
+            // Bend before moving onto the seat; on exit, leave it before straightening.
+            float travel = seatPhase == SeatPhase.Lowering
+                ? Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - 0.2f) / 0.8f))
+                : Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.8f));
+            MoveBetweenSeatPositions(Vector3.Lerp(seatStart, seatTarget, travel));
+            if (t < 1f) return;
+            bool stoodUp = seatPhase == SeatPhase.Rising;
+            seatPhase = SeatPhase.None;
+            if (stoodUp)
+            {
+                isSitting = false; sitSurfaceY = null; seatWeight = 0f;
+                ApplySittingState(false); cc.enabled = true; vy = -2f;
+            }
+            else { seatWeight = 1f; cc.enabled = true; }
+        }
+
+        void AlignSeatVisual()
+        {
+            if (!sitSurfaceY.HasValue || seatPhase == SeatPhase.Turning) return;
+            if (!IsSeatTransitioning) { BenchSeat.AlignVisual(body, bodyAnimator, sitSurfaceY.Value); return; }
+            if (bodyAnimator == null || !bodyAnimator.isHuman) return;
+            var left = bodyAnimator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+            var right = bodyAnimator.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+            if (left == null || right == null) return;
+            float clearance = 0.08f * bodyAnimator.humanScale * Mathf.Abs(bodyAnimator.transform.lossyScale.y);
+            float desiredOffset = Mathf.Lerp(standingHipOffset, sitSurfaceY.Value - seatFloor.y + clearance, seatWeight);
+            body.position += Vector3.up * (transform.position.y + desiredOffset - (left.position.y + right.position.y) * 0.5f);
         }
 
         static readonly Vector3[] SeatExitOffsets =
@@ -192,18 +287,22 @@ namespace FutureCity
         {
             Vector3 seat = transform.position + Vector3.up * 0.05f;
             var facing = Quaternion.Euler(0f, sitStandYaw, 0f);
-            Vector3 halfSegment = Vector3.up * Mathf.Max(0f, cc.height * 0.5f - cc.radius);
-            float radius = Mathf.Max(0.01f, cc.radius - cc.skinWidth);
-            int mask = ~(1 << PeopleLayer);
             foreach (var offset in SeatExitOffsets)
             {
                 Vector3 candidate = seat + facing * offset;
-                Vector3 center = candidate + cc.center;
-                if (!Physics.CheckCapsule(center - halfSegment, center + halfSegment, radius, mask, QueryTriggerInteraction.Ignore))
+                if (IsSeatExitClear(candidate))
                     return candidate;
             }
 
             return seat;
+        }
+
+        bool IsSeatExitClear(Vector3 position)
+        {
+            Vector3 halfSegment = Vector3.up * Mathf.Max(0f, cc.height * 0.5f - cc.radius);
+            float radius = Mathf.Max(0.01f, cc.radius - cc.skinWidth);
+            Vector3 center = position + cc.center;
+            return !Physics.CheckCapsule(center - halfSegment, center + halfSegment, radius, ~(1 << PeopleLayer), QueryTriggerInteraction.Ignore);
         }
 
         void MoveBetweenSeatPositions(Vector3 position)
@@ -228,7 +327,7 @@ namespace FutureCity
             if (bodyPersonAnimator != null) bodyPersonAnimator.sitting = sitting;
             if (importedBody != null)
             {
-                importedBody.UpdateMotion(planarVel.magnitude, sitting, !sitting && !cc.isGrounded);
+                importedBody.UpdateMotion(planarVel.magnitude, sitting, isJumping);
                 return;
             }
             if (bodyAnimator == null) return;
@@ -293,6 +392,7 @@ namespace FutureCity
 
         void Update()
         {
+            if (IsSeatTransitioning) { AdvanceSeatTransition(Time.deltaTime); return; }
             // パネルを開いている間は止まる（文字入力と移動が混ざらない）。カーソルを出してボタンを押せるようにする
             ClickConsumed = false;
             if (MiraiWorld.UIOpen)
@@ -368,7 +468,7 @@ namespace FutureCity
                 {
                     Vector3 to = autoTarget.Value - transform.position;
                     to.y = 0f;
-                    if (to.magnitude < 0.6f)
+                    if (to.magnitude < autoArrivalDistance)
                     {
                         var cb = onArrive;
                         StopAuto();
@@ -394,13 +494,11 @@ namespace FutureCity
                 float k = 1f - Mathf.Exp(-(cc.isGrounded ? 10f : 2.5f) * dt);
                 planarVel = Vector3.Lerp(planarVel, target, k);
 
-                if (cc.isGrounded)
-                {
-                    if (vy < 0f) vy = -2f;
-                    if (InputBridge.Down(FKey.Space)) vy = Mathf.Sqrt(jumpHeight * -2f * gravity);
-                }
+                if (cc.isGrounded && vy < 0f) vy = -2f;
+                if (InputBridge.Down(FKey.Space)) TryJump();
                 vy += gravity * dt;
                 cc.Move((planarVel + Vector3.up * vy) * dt);
+                if (vy <= 0f && cc.isGrounded) isJumping = false;
 
                 // 戦闘モードでは照準の方向、通常は進む方向へなめらかに回す
                 float sp = planarVel.magnitude;
@@ -462,9 +560,14 @@ namespace FutureCity
                 {
                     body.localPosition = Vector3.zero;
                     body.rotation = Quaternion.Euler(0f, bodyYaw, 0f);
-                    importedBody.UpdateMotion(planarVel.magnitude, isSitting, !isSitting && !cc.isGrounded);
+                    importedBody.UpdateMotion(planarVel.magnitude, isSitting && seatPhase != SeatPhase.Turning, isJumping);
+                    if (isSitting && seatPhase != SeatPhase.Turning)
+                    {
+                        var runtimeAvatar = body.GetComponentInChildren<MiraifuRuntimeAvatar>();
+                        if (runtimeAvatar != null) runtimeAvatar.SetSeatBlend(seatWeight);
+                    }
                     if (isSitting && sitSurfaceY.HasValue)
-                        BenchSeat.AlignVisual(body, bodyAnimator, sitSurfaceY.Value);
+                        AlignSeatVisual();
                 }
                 else if (bodyAnimator != null)
                 {
@@ -481,7 +584,7 @@ namespace FutureCity
                     }
                     if (hasIsJumpParam && standingController == null)
                     {
-                        bodyAnimator.SetBool("IsJump", !cc.isGrounded && !isSitting);
+                        bodyAnimator.SetBool("IsJump", isJumping);
                     }
                     if (hasSittingParam)
                     {

@@ -425,6 +425,7 @@ namespace FutureCity
 
         void ActivatePrompt()
         {
+            if (player.IsSeatTransitioning) return;
             if (player.IsSitting) { StandUpFromSeat(); }
             else if (currentSeat != null)
             {
@@ -445,19 +446,45 @@ namespace FutureCity
                 }
                 Vector3 sitPos = nearSeat.seatPoint;
                 float sitYaw = nearSeat.yaw;
-                Vector3 approach = sitPos + Quaternion.Euler(0f, sitYaw, 0f) * Vector3.back * 0.65f;
+                // Cafe/desk chairs face a table; preserve their existing rear approach.
+                bool bench = nearSeat.gameObject.name.StartsWith("BenchSeat_");
+                Vector3 approach = sitPos + Quaternion.Euler(0f, sitYaw, 0f) * (bench ? Vector3.forward * 1.15f : Vector3.back * 0.65f);
                 float? surfaceY = nearSeat.SurfaceY;
                 currentSeat = nearSeat;
-                player.MoveTo(approach, () =>
-                {
-                    player.Sit(sitPos, sitYaw, surfaceY: surfaceY);
-                });
+                System.Action arrived = () => player.Sit(sitPos, sitYaw, approach, surfaceY);
+                if (bench) ApproachSeatFromFront(nearSeat, approach, arrived);
+                else player.MoveToSeat(approach, arrived);
             }
+        }
+
+        void ApproachSeatFromFront(BenchSeat seat, Vector3 approach, System.Action arrived)
+        {
+            var rotation = Quaternion.Euler(0f, seat.yaw, 0f);
+            Vector3 local = Quaternion.Inverse(rotation) * (player.transform.position - seat.seatPoint);
+            System.Action finish = () => { if (currentSeat == seat) arrived(); };
+            if (local.z >= 0.6f)
+            {
+                player.MoveToSeat(approach, finish);
+                return;
+            }
+            // Never send a standing controller straight through the seat/backrest from behind.
+            float side = local.x < 0f ? -1f : 1f;
+            Vector3 rearSide = seat.seatPoint + rotation * new Vector3(side * 2.2f, 0f, Mathf.Min(local.z, -1.15f));
+            Vector3 frontSide = seat.seatPoint + rotation * new Vector3(side * 2.2f, 0f, 1.15f);
+            player.MoveToSeat(rearSide, () =>
+            {
+                if (currentSeat != seat) return;
+                player.MoveToSeat(frontSide, () =>
+                {
+                    if (currentSeat == seat) player.MoveToSeat(approach, finish);
+                });
+            });
         }
 
         void StandUpFromSeat()
         {
             player.StandUp();
+            if (player.IsSitting) return; // Keep the reservation through the exit transition (or a blocked exit).
             if (currentSeat != null)
             {
                 currentSeat.ReleasePlayerReservation();
