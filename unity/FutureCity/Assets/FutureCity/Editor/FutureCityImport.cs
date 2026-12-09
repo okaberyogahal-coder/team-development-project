@@ -102,6 +102,20 @@ namespace FutureCity.EditorTools
                 Set(ref ch, ti.mipMapsPreserveCoverage, cut, v => ti.mipMapsPreserveCoverage = v);
                 if (cut) Set(ref ch, ti.alphaTestReferenceValue, 0.45f, v => ti.alphaTestReferenceValue = v);
                 if (!cut && !clouds) Set(ref ch, ti.alphaSource, TextureImporterAlphaSource.None, v => ti.alphaSource = v);
+
+                // WebGL platform override: compress and downscale oversized anime textures (~21.3 MB -> ~2.7 MB for MT_Clouds).
+                var webgl = ti.GetPlatformTextureSettings("WebGL");
+                int targetMax = clouds ? 2048 : 1024;
+                var targetComp = clouds ? TextureImporterCompression.CompressedHQ : TextureImporterCompression.Compressed;
+                if (!webgl.overridden || webgl.maxTextureSize != targetMax || webgl.textureCompression != targetComp)
+                {
+                    webgl.name = "WebGL";
+                    webgl.overridden = true;
+                    webgl.maxTextureSize = targetMax;
+                    webgl.textureCompression = targetComp;
+                    ti.SetPlatformTextureSettings(webgl);
+                    ch = true;
+                }
                 return ch;
             }
             bool normal = name.EndsWith("_Normal");

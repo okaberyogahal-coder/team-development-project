@@ -17,8 +17,13 @@ namespace FutureCity
         public Material material;
         public Mesh[] patches;
         public float cellSize = 1f;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        public float drawDistance = 24f;
+        public float fadeStart = 16f;
+#else
         public float drawDistance = 40f;
         public float fadeStart = 30f;
+#endif
 
         // マスのデータ（Dumper や他のスクリプトから読めるように public）
         public Vector3[] cellPos;
@@ -140,6 +145,10 @@ namespace FutureCity
             var cam = Camera.main;
             if (cam == null) return;
             Vector3 c = cam.transform.position;
+            Vector3 fwd = cam.transform.forward;
+            float fwdLen = Mathf.Sqrt(fwd.x * fwd.x + fwd.z * fwd.z);
+            float fwdX = fwdLen > 0.001f ? fwd.x / fwdLen : 0f;
+            float fwdZ = fwdLen > 0.001f ? fwd.z / fwdLen : 0f;
             float d2max = drawDistance * drawDistance;
             int b0x = Mathf.FloorToInt((c.x - drawDistance) / Bucket), b1x = Mathf.FloorToInt((c.x + drawDistance) / Bucket);
             int b0z = Mathf.FloorToInt((c.z - drawDistance) / Bucket), b1z = Mathf.FloorToInt((c.z + drawDistance) / Bucket);
@@ -162,6 +171,8 @@ namespace FutureCity
                     float dx = p.x - c.x, dz = p.z - c.z;
                     float dd = dx * dx + dz * dz;
                     if (dd > d2max) continue;
+                    // Skip grass cells clearly behind the camera to reduce CPU & GPU instancing load.
+                    if (fwdLen > 0.001f && dd > 36f && (dx * fwdX + dz * fwdZ) < -2f) continue;
                     float fade = 1f - Mathf.Clamp01((Mathf.Sqrt(dd) - fadeStart) / Mathf.Max(0.01f, drawDistance - fadeStart));
                     int v = cellVar[i];
                     batches[v][counts[v]++] = Matrix4x4.TRS(p, Rots[cellRot[i]], new Vector3(1f, cellH[i] * Mathf.Lerp(0.15f, 1f, fade), 1f));
