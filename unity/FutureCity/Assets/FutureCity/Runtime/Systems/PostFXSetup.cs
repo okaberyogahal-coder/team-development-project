@@ -31,16 +31,28 @@ namespace FutureCity
 
         public static void Apply(Camera cam, Transform parent, float renderScale = 1f, bool photoMode = false, bool temporalAA = false, bool anime = false)
         {
-            // アニメ調は MSAA 4x のみ。画面全体への追加フィルタは輪郭をぼかし、描画パスも増やす。
+            // アニメ調は MSAA のみ。画面全体への追加フィルタは輪郭をぼかし、描画パスも増やす。
             if (anime) temporalAA = false;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            float shadowDist = photoMode ? 75f : 160f;
+            const int msaaSamples = 2;
+            const int cascades = 2;
+            const int shadowRes = 2048;
+            QualitySettings.anisotropicFiltering = AnisotropicFiltering.Enable;
+            QualitySettings.lodBias = 1.2f;
+#else
             float shadowDist = photoMode ? 150f : 450f;
+            const int msaaSamples = 4;
+            const int cascades = 4;
+            const int shadowRes = 4096;
+            QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
+            QualitySettings.lodBias = 2f;
+#endif
             cam.allowHDR = true;
             cam.allowMSAA = true;
 
             QualitySettings.vSyncCount = 1;
             Application.targetFrameRate = -1;
-            QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
-            QualitySettings.lodBias = 2f;
 
 #if FUTURECITY_URP
             var data = cam.GetUniversalAdditionalCameraData();
@@ -64,14 +76,17 @@ namespace FutureCity
             if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
             {
                 urp.supportsHDR = true;
-                urp.msaaSampleCount = taa ? 1 : 4;
+                urp.msaaSampleCount = taa ? 1 : msaaSamples;
                 urp.renderScale = Mathf.Clamp(renderScale, 0.5f, 2f);
                 // 影：近くをくっきり。遠くは霧と空気遠近でなじませる
                 urp.shadowDistance = shadowDist;
-                urp.shadowCascadeCount = 4;
+                urp.shadowCascadeCount = cascades;
                 // URP の版によって書き込めない場合があるため、書き込めるときだけ設定する
-                TrySet(urp, "cascade4Split", photoMode ? new Vector3(0.05f, 0.16f, 0.42f) : new Vector3(0.04f, 0.13f, 0.38f));
-                TrySet(urp, "mainLightShadowmapResolution", 4096);
+                if (cascades == 4)
+                    TrySet(urp, "cascade4Split", photoMode ? new Vector3(0.05f, 0.16f, 0.42f) : new Vector3(0.04f, 0.13f, 0.38f));
+                else if (cascades == 2)
+                    TrySet(urp, "cascade2Split", 0.35f);
+                TrySet(urp, "mainLightShadowmapResolution", shadowRes);
             }
 
             var go = new GameObject("PostProcessVolume");
@@ -132,7 +147,11 @@ namespace FutureCity
             bloom.threshold.Override(1.0f);
             bloom.scatter.Override(0.66f);
             bloom.clamp.Override(40f);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            bloom.highQualityFiltering.Override(false);
+#else
             bloom.highQualityFiltering.Override(true);
+#endif
 
             var tm = p.Add<Tonemapping>(true);
             tm.mode.Override(TonemappingMode.Neutral);

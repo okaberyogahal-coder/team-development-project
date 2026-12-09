@@ -1,30 +1,30 @@
 [
-  {
-    "path": "public/unity/AvatarV3Unified20261104/Build/AvatarV3Unified20261104.data",
-    "size": 113974426,
-    "sha256": "2c8407256103ea934e20f9deceea03a827773b3d42788f4a5e63416aa1bb2877",
-    "source": "gzip",
-    "encodedSize": 98452172
-  },
-  {
-    "path": "public/unity/AvatarV3Unified20261104/Build/AvatarV3Unified20261104.wasm",
-    "size": 48527042,
-    "sha256": "55dcdb1418c53e47d1932336e1f54e5ec190ddfbe868ad2ae8b40f9c6a1f9ebc",
-    "source": "gzip",
-    "encodedSize": 13055258
-  },
-  {
-    "path": "public/unity/FutureCity/Build/FutureCity.data",
-    "size": 124314312,
-    "sha256": "de9636596a339034f45b1b566a33df3116fd2b044da0b6d7de68b065128b34cd",
-    "source": "gzip",
-    "encodedSize": 107126733
-  },
-  {
-    "path": "public/unity/FutureCity/Build/FutureCity.wasm",
-    "size": 48527042,
-    "sha256": "55dcdb1418c53e47d1932336e1f54e5ec190ddfbe868ad2ae8b40f9c6a1f9ebc",
-    "source": "gzip",
-    "encodedSize": 13055258
-  }
+    {
+        "path":  "public/unity/AvatarV3Unified20261104/Build/AvatarV3Unified20261104.data",
+        "size":  20569804,
+        "sha256":  "99231bc31a0887b8f47c325d8e03af4f6be30d3f83b312ac514a7a62fa11bd48",
+        "source":  "gzip",
+        "encodedSize":  12880034
+    },
+    {
+        "path":  "public/unity/AvatarV3Unified20261104/Build/AvatarV3Unified20261104.wasm",
+        "size":  30237671,
+        "sha256":  "1b1ba69ff7005ac037ad7c6fb58e9f3f78cf1108bb99346bb68f259350d34d62",
+        "source":  "gzip",
+        "encodedSize":  9819999
+    },
+    {
+        "path":  "public/unity/FutureCity/Build/FutureCity.data",
+        "size":  42264742,
+        "sha256":  "0ce4ef966ae5d4d8330f5d210bc12ccb598e137974d7f2552bf48f31498065be",
+        "source":  "gzip",
+        "encodedSize":  32539753
+    },
+    {
+        "path":  "public/unity/FutureCity/Build/FutureCity.wasm",
+        "size":  30237671,
+        "sha256":  "1b1ba69ff7005ac037ad7c6fb58e9f3f78cf1108bb99346bb68f259350d34d62",
+        "source":  "gzip",
+        "encodedSize":  9819999
+    }
 ]

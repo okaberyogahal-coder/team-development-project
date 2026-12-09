@@ -36,14 +36,18 @@ namespace FutureCity.EditorTools
             string previous=PlayerSettings.WebGL.template;
             try
             {
-                PlayerSettings.WebGL.template="PROJECT:AvatarV3";
-                PlayerSettings.WebGL.compressionFormat=WebGLCompressionFormat.Disabled;
-                PlayerSettings.WebGL.exceptionSupport=WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly;
-                string output=Path.GetFullPath(Path.Combine(Application.dataPath,"../../../public/unity/AvatarV3Unified20261104"));
-                Directory.CreateDirectory(output);
-                var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{scenes=new[]{PreviewScene},locationPathName=output,target=BuildTarget.WebGL,options=BuildOptions.None});
-                if(report.summary.result!=BuildResult.Succeeded)throw new Exception("V3 preview build failed: "+report.summary.result);
-                Debug.Log("V3 preview build succeeded: "+output);
+                using (WebGLBuildOptimizer.ApplyWebGLCodeSettings())
+                using (WebGLBuildOptimizer.TemporarilyExcludeFolders("Assets/FutureCity/Resources", "Assets/FutureCityPhotos/Resources"))
+                {
+                    PlayerSettings.WebGL.template="PROJECT:AvatarV3";
+                    PlayerSettings.WebGL.compressionFormat=WebGLCompressionFormat.Disabled;
+                    PlayerSettings.WebGL.exceptionSupport=WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly;
+                    string output=Path.GetFullPath(Path.Combine(Application.dataPath,"../../../public/unity/AvatarV3Unified20261104"));
+                    Directory.CreateDirectory(output);
+                    var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{scenes=new[]{PreviewScene},locationPathName=output,target=BuildTarget.WebGL,options=BuildOptions.None});
+                    if(report.summary.result!=BuildResult.Succeeded)throw new Exception("V3 preview build failed: "+report.summary.result);
+                    Debug.Log("V3 preview build succeeded: "+output);
+                }
             }
             finally{PlayerSettings.WebGL.template=previous;}
         }

@@ -46,6 +46,7 @@ namespace MiraifuFaceSeedWeb
             MiraifuFaceSeedCatalog(JsonUtility.ToJson(catalog));MiraifuFaceSeedReady();
 #endif
         }
+        [UnityEngine.Scripting.Preserve]
         public void ApplyJson(string json)
         {
             bool accepted=receiver.TryApplyWebJson(json,out var error);if(accepted){last=JsonUtility.FromJson<MiraifuWebAvatarReceiver.WebChoice>(json);Frame();}Publish(accepted,error);
