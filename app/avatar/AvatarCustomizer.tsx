@@ -157,7 +157,7 @@ export function AvatarCustomizer({
       }
     };
     let channel:BroadcastChannel|undefined;
-    try{channel=new BroadcastChannel('melife-auth');channel.addEventListener('message',event=>{if(event.data==='changed')void verifyAuth();});}catch{/* The final server check remains required. */}
+    try{channel=new BroadcastChannel('melife-auth');channel.addEventListener('message',event=>{if(event.data==='changed'){invalidate();void verifyAuth();}});}catch{/* The final server check remains required. */}
     return()=>{state.active=false;invalidate();channel?.close();};
   },[ownerId]);
   const [ack, setAck] = useState<{revision:number; fingerprint:string} | null>(null);
@@ -343,7 +343,7 @@ export function AvatarCustomizer({
   };
 
   return (
-    <div className="avatar-main-container" aria-busy={!hydrated}>
+    <main className="avatar-main-container" aria-busy={!hydrated}>
       <nav className="avatar-steps" aria-label="アバター作成のステップ">
         <span aria-current={step === 1 ? 'step' : undefined}>STEP 1 · 基本アバター</span>
         <span aria-hidden="true">→</span>
@@ -354,29 +354,17 @@ export function AvatarCustomizer({
       {/* 左側：3Dアバタープレビュー枠 */}
       <section className="avatar-preview-section">
         <div className="avatar-preview-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div className="avatar-preview-title">
             <span className="avatar-preview-badge">3Dプレビュー</span>
           </div>
           <div className="avatar-presets" hidden={step === 1}>
-            <button
-              type="button"
-              onClick={() => applyPreset('casual')}
-              style={{ padding: '4px 8px', fontSize: '11px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#fff', cursor: 'pointer' }}
-            >
+            <button type="button" className="avatar-preset-btn" onClick={() => applyPreset('casual')}>
               カジュアル
             </button>
-            <button
-              type="button"
-              onClick={() => applyPreset('chic')}
-              style={{ padding: '4px 8px', fontSize: '11px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#fff', cursor: 'pointer' }}
-            >
+            <button type="button" className="avatar-preset-btn" onClick={() => applyPreset('chic')}>
               シック
             </button>
-            <button
-              type="button"
-              onClick={() => applyPreset('active')}
-              style={{ padding: '4px 8px', fontSize: '11px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#fff', cursor: 'pointer' }}
-            >
+            <button type="button" className="avatar-preset-btn" onClick={() => applyPreset('active')}>
               スポーティ
             </button>
           </div>
@@ -694,7 +682,7 @@ export function AvatarCustomizer({
                 >
                   <AvatarPartThumbnail headImageRoot={assets.headImageRoot} slot="face" value={opt.value} baseAvatarId={choice.baseAvatarId} />
                   <div className="avatar-option-label">
-                    {opt.value === 0 ? '怒り (表情0)' : opt.value === 1 ? '笑顔 (表情1)' : opt.value === 2 ? 'おだやか (表情2)' : opt.label}
+                    {opt.value === 0 ? 'きりっと' : opt.value === 1 ? '笑顔' : opt.value === 2 ? 'おだやか' : opt.label}
                   </div>
                 </button>
               ))}
@@ -858,14 +846,15 @@ export function AvatarCustomizer({
               type="button"
               className="avatar-go-btn"
               disabled={!hydrated || !confirmed || saving || unsupportedModel || unsupportedParts}
+              title={!confirmed && hydrated ? '3Dプレビューの反映を待っています…' : undefined}
               onClick={handleSave}
             >
               <span>{saving?'保存しています…':saveLabel}</span>
-              <span style={{ fontSize: '20px' }}>→</span>
+              <span aria-hidden="true">→</span>
             </button>
           </div>
         </>}
       </section>
-    </div>
+    </main>
   );
 }

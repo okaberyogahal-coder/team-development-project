@@ -1,5 +1,5 @@
-import Link from 'next/link';
 import {Logo} from '../components/Logo';
+import {MaterialsNav} from './MaterialsNav';
 import './materials.css';
 
 export const metadata = {title: '教材 | ミライフ', description: 'ミライフの教材を見る、自分の教材を投稿する。'};
@@ -8,12 +8,10 @@ export default function MaterialsLayout({children}: {children: React.ReactNode})
   return <div className="materials-shell">
     <header className="materials-header">
       <Logo priority />
-      <nav aria-label="教材メニュー">
-        <Link href="/materials">教材を探す</Link>
-        <Link href="/materials/manage">自分の教材</Link>
-        <Link href="/plaza">広場へ</Link>
-      </nav>
+      <span className="materials-header-caption">学ぶ・教えるを、みんなのチカラに。</span>
+      <MaterialsNav />
     </header>
     <main className="materials-main">{children}</main>
+    <footer className="materials-footer"><span>ME LIFE</span> 小さな一歩が、未来を変える。</footer>
   </div>;
 }

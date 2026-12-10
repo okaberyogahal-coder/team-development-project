@@ -17,8 +17,16 @@ export default async function EditMaterialPage({params, searchParams}: {
   const existing = materialIdPattern.test(id) ? await readOwnedMaterial(getDatabase(), identity.userId, id) : null;
   if (!creating && !existing) notFound();
   return <>
-    <Link href="/materials/manage">← 自分の教材</Link>
-    <h1>{creating ? '新しい教材' : '教材を編集'}</h1>
+    <div className="materials-breadcrumb">
+      <Link className="materials-back-pill" href="/materials/manage">← 自分の教材</Link>
+    </div>
+    <div className="materials-page-head materials-editor-head">
+      <div>
+        <p className="materials-eyebrow">MATERIAL EDITOR</p>
+        <h1>{creating ? '新しい教材' : '教材を編集'}</h1>
+        <p className="materials-lead">{creating ? '教材の情報を下書き保存してから、動画やPDFファイルを送信して公開できます。' : '内容の更新、ファイルの差し替え、公開状態の切り替えを行えます。'}</p>
+      </div>
+    </div>
     <MaterialEditor key={id} initial={existing && editableMaterial(existing)} created={(await searchParams).saved === '1'} />
   </>;
 }

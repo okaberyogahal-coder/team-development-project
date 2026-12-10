@@ -1,8 +1,9 @@
 export function RouteLoading({label = 'ページを読み込んでいます…'}: {label?: string}) {
   return (
-    <main style={{display: 'grid', placeItems: 'center', minHeight: '60vh', padding: '24px', color: '#153b78', fontFamily: 'system-ui, sans-serif'}}>
-      <div role="status" aria-live="polite" style={{textAlign: 'center', fontSize: '14px', fontWeight: 700}}>
-        {label}
+    <main className="route-loading">
+      <div className="route-loading-card" role="status" aria-live="polite">
+        <span className="route-loading-spinner" aria-hidden="true" />
+        <p className="route-loading-label">{label}</p>
       </div>
     </main>
   );

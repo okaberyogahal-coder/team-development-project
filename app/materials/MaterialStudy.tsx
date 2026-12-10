@@ -96,7 +96,16 @@ export function MaterialStudy({lesson, questions, initialProgress, progressLoade
   }, [initialSection, progressLoaded, requestedSection, savePosition]);
 
   useEffect(() => {
-    if (panelOpen) heading.current?.focus();
+    if (!panelOpen) return;
+    heading.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setPanelOpen(false);
+        panelTrigger.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [panelOpen]);
 
   function selectSection(id: string, focus: boolean) {
@@ -183,7 +192,7 @@ export function MaterialStudy({lesson, questions, initialProgress, progressLoade
         {lesson.sections.map(section => <button key={section.id} type="button" aria-current={section.id === sectionId ? 'location' : undefined}
           onClick={() => selectSection(section.id, true)}>{section.title}</button>)}
       </nav>
-      {progressError && <p role="alert">{progressError.message} {progressError.status === 401
+      {progressError && <p className="materials-alert" role="alert">{progressError.message} {progressError.status === 401
         ? <Link href={loginHref}>ログイン</Link>
         : <button type="button" onClick={() => void savePosition(sectionId)}>学習位置を保存し直す</button>}</p>}
       <p className="material-study-status" role="status">{positionSaved ? '学習位置を保存しました。' : ''}</p>
@@ -203,7 +212,8 @@ export function MaterialStudy({lesson, questions, initialProgress, progressLoade
               </label>)}
               {!result && <button type="submit" disabled={choices[item.id] === undefined}>{quizBusy === item.id ? '保存中…' : '回答する'}</button>}
             </fieldset>
-            {result && <div role="status"><p><strong>{result.correct ? '正解です' : '教材をもう一度見てみましょう'}</strong></p>
+            {result && <div className={`material-study-feedback ${result.correct ? 'material-study-feedback-correct' : 'material-study-feedback-review'}`} role="status">
+              <p><strong>{result.correct ? '正解です' : '教材をもう一度見てみましょう'}</strong></p>
               <p>{result.explanation}</p>
               <button type="button" onClick={() => selectSection(result.sectionId, true)}>根拠を見る</button>
             </div>}
@@ -234,7 +244,7 @@ export function MaterialStudy({lesson, questions, initialProgress, progressLoade
             </button>)}
           </div>)}
         </div>
-        {questionError && <p role="alert">{questionError.message} {questionError.status === 401 && <Link href={loginHref}>ログイン</Link>}</p>}
+        {questionError && <p className="materials-alert" role="alert">{questionError.message} {questionError.status === 401 && <Link href={loginHref}>ログイン</Link>}</p>}
         <div className="material-study-actions">
           <button type="button" disabled={askDisabled} onClick={() => void ask('simple')}>やさしく説明</button>
           <button type="button" disabled={askDisabled} onClick={() => void ask('example')}>具体例</button>

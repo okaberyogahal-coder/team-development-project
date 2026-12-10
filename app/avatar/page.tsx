@@ -55,7 +55,7 @@ export default async function AvatarPage({ searchParams }: Props) {
   const initialPreviewAvailable = existsSync(join(process.cwd(), 'public', previewPath));
 
   return (
-    <main className="avatar-page avatar-v3-page">
+    <div className="avatar-page avatar-v3-page">
       <header className="avatar-header">
         <div className="avatar-header-left">
           <Logo priority />
@@ -67,8 +67,8 @@ export default async function AvatarPage({ searchParams }: Props) {
         </div>
       </header>
       <div className="avatar-v3-nav-banner">
-        <span className="avatar-v3-nav-desc">完成版V3アバター ／ {currentModeLabel}</span>
-        <div className="avatar-v3-nav-links" aria-label="アバターの表示">
+        <span className="avatar-v3-nav-desc">表示するモデル：{currentModeLabel}</span>
+        <div className="avatar-v3-nav-links" role="group" aria-label="アバターの表示">
           <Link href={avatarFilterHref()} className={`avatar-v3-pill ${!selectedGender ? 'active' : ''}`} aria-current={!selectedGender ? 'page' : undefined}>全6体</Link>
           <Link href={avatarFilterHref('male')} className={`avatar-v3-pill ${selectedGender === 'male' ? 'active' : ''}`} aria-current={selectedGender === 'male' ? 'page' : undefined}>男性</Link>
           <Link href={avatarFilterHref('female')} className={`avatar-v3-pill ${selectedGender === 'female' ? 'active' : ''}`} aria-current={selectedGender === 'female' ? 'page' : undefined}>女性</Link>
@@ -84,6 +84,6 @@ export default async function AvatarPage({ searchParams }: Props) {
         allCandidatesMode={!selectedGender}
         saveToAccount={!entry}
       />
-    </main>
+    </div>
   );
 }

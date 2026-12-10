@@ -72,36 +72,99 @@ export function ProfileEditForm({initialProfile,loginHref,savedHref,cancelHref,e
   }catch{setError('通信できませんでした。入力内容は残しています。もう一度お試しください。');}
   finally{pending.current=false;setBusy(false);}
  }
- return <section className="auth-form-screen account-screen profile-edit-screen">
-  <div className="auth-form-title"><p className="auth-title-kicker">あなたの「好き」を、今のあなたに。</p><h1 className="form-heading">プロフィールを編集</h1><p className="auth-form-description">表示名・学びたいこと・教えられることはワールドにも反映されます。</p></div>
-  {editingInterests&&<p>未来ナビで使いたいテーマを「興味のある分野」に入力してください。</p>}
-  {editor&&!editor.profileComplete&&<p>先へ進むには性別と年齢を登録してください。</p>}
+ return <section className="profile-edit-screen">
+  <div className="profile-edit-head">
+   <div>
+    <p className="profile-edit-eyebrow">PROFILE EDIT</p>
+    <h1>プロフィールを編集</h1>
+    <p className="profile-edit-desc">表示名・学びたいこと・教えられることはワールドにも反映されます。</p>
+   </div>
+   <Link className="profile-edit-avatar-link" href="/avatar">アバター衣装を変更 <span aria-hidden="true">↗</span></Link>
+  </div>
+  {editingInterests&&<p className="profile-edit-callout profile-edit-callout-info">未来ナビで使いたいテーマを「興味のある分野」に入力してください。</p>}
+  {editor&&!editor.profileComplete&&<p className="profile-edit-callout">先へ進むには性別と年齢を登録してください。</p>}
   {loading&&<p role="status">プロフィールを読み込んでいます…</p>}
   {error&&<p role="alert" className="form-alert">{error}</p>}
-  {!loading&&!editor&&<button type="button" className="secondary-button" onClick={()=>{setLoading(true);setAttempt(x=>x+1);}}>読み込みをやり直す</button>}
-  {editor&&<form onSubmit={save} aria-busy={busy}>
+  {!loading&&!editor&&<button type="button" className="profile-edit-cancel" onClick={()=>{setLoading(true);setAttempt(x=>x+1);}}>読み込みをやり直す</button>}
+  {editor&&<form className="profile-edit-form" onSubmit={save} aria-busy={busy}>
    <fieldset disabled={busy} className="profile-edit-fields">
     <legend className="sr-only">編集するプロフィール</legend>
-    <div className="form-field"><label htmlFor="profile-nickname">ニックネーム（必須）</label><input id="profile-nickname" autoComplete="nickname" required maxLength={20} value={editor.draft.nickname} onChange={event=>change('nickname',event.target.value)}/><span className="auth-field-hint">20文字以内</span></div>
-    <div className="form-field"><label htmlFor="profile-gender">性別（必須）</label><select id="profile-gender" required value={editor.draft.gender??''} onChange={event=>change('gender',event.target.value==='male'?'male':event.target.value==='female'?'female':null)}><option value="">選択してください</option><option value="male">男性</option><option value="female">女性</option></select></div>
-    <div className="form-field"><label htmlFor="profile-age">年齢（必須・本人のみ）</label><input id="profile-age" type="number" required min={18} max={130} step={1} value={editor.draft.age??''} onChange={event=>change('age',event.target.value===''?null:Number(event.target.value))}/><span className="auth-field-hint">18歳以上が対象です。プロフィールには実年齢ではなく年齢バッジを表示します。</span><span role="status">年齢バッジ：{ageBadge(editor.draft.age)??'未設定'}</span></div>
-    {tagFields.map(([key,label])=><fieldset className="profile-topic-group" key={key}>
-     <legend>{label}</legend>
-     {editor.draft[key].map((value,index)=><div className="profile-topic-row form-field" key={index}>
-      <label className="sr-only" htmlFor={`profile-${key}-${index}`}>{index===0?label:`${label} ${index+1}`}</label>
-      <textarea rows={1} id={`profile-${key}-${index}`} maxLength={30} value={value} onChange={event=>change(key,editor.draft[key].map((item,i)=>i===index?event.target.value:item))} aria-describedby={`profile-${key}-hint`}/>
-      <button type="button" className="profile-topic-remove" aria-label={`${label} ${index+1}を削除`} onClick={()=>change(key,editor.draft[key].length===1?['']:editor.draft[key].filter((_,i)=>i!==index))}>削除</button>
-     </div>)}
-     <p className="auth-field-hint" id={`profile-${key}-hint`}>1項目ずつ入力してください（30文字・10項目以内）。空欄は保存されません。</p>
-     <button type="button" className="auth-back-button" disabled={editor.draft[key].length>=10} onClick={()=>change(key,[...editor.draft[key],''])}>{label}を追加</button>
-    </fieldset>)}
-    <div className="form-field"><label htmlFor="profile-strengths">得意なこと（本人のみ）</label><textarea id="profile-strengths" rows={3} maxLength={500} value={editor.draft.strengths} onChange={event=>change('strengths',event.target.value)}/></div>
-    <div className="form-field"><label htmlFor="profile-goal">目標（本人のみ）</label><textarea id="profile-goal" rows={3} maxLength={500} value={editor.draft.goal} onChange={event=>change('goal',event.target.value)}/><span className="auth-field-hint">それぞれ500文字以内</span></div>
+
+    <section className="profile-edit-card" aria-labelledby="profile-card-basic">
+     <div className="profile-edit-card-head">
+      <span className="profile-edit-num" aria-hidden="true">01</span>
+      <h2 id="profile-card-basic">基本情報</h2>
+     </div>
+     <div className="profile-edit-basic-grid">
+      <div className="form-field profile-edit-span-full">
+       <label htmlFor="profile-nickname">ニックネーム（必須）</label>
+       <input id="profile-nickname" autoComplete="nickname" required maxLength={20} value={editor.draft.nickname} onChange={event=>change('nickname',event.target.value)} aria-describedby="profile-nickname-hint"/>
+       <span className="profile-edit-hint" id="profile-nickname-hint">20文字以内。広場やフレンド画面で表示されます。</span>
+      </div>
+      <div className="form-field">
+       <label htmlFor="profile-gender">性別（必須）</label>
+       <select id="profile-gender" required value={editor.draft.gender??''} onChange={event=>change('gender',event.target.value==='male'?'male':event.target.value==='female'?'female':null)}>
+        <option value="">選択してください</option>
+        <option value="male">男性</option>
+        <option value="female">女性</option>
+       </select>
+      </div>
+      <div className="form-field">
+       <label htmlFor="profile-age">年齢（必須・本人のみ）</label>
+       <input id="profile-age" type="number" required min={18} max={130} step={1} value={editor.draft.age??''} onChange={event=>change('age',event.target.value===''?null:Number(event.target.value))} aria-describedby="profile-age-hint"/>
+       <span className="profile-edit-hint" id="profile-age-hint">18歳以上が対象です。実年齢は公開されず、年齢バッジのみ表示されます。</span>
+       <span className="profile-age-preview" role="status">年齢バッジ：{ageBadge(editor.draft.age)??'未設定'}</span>
+      </div>
+     </div>
+    </section>
+
+    <section className="profile-edit-card" aria-labelledby="profile-card-topics">
+     <div className="profile-edit-card-head">
+      <span className="profile-edit-num profile-edit-num-pink" aria-hidden="true">02</span>
+      <h2 id="profile-card-topics">興味・学び・教えられること</h2>
+     </div>
+     <div className="profile-topics-stack">
+      {tagFields.map(([key,label])=><fieldset className={`profile-topic-group profile-topic-group-${key}`} key={key}>
+       <legend>{label}</legend>
+       <div className="profile-topic-rows">
+        {editor.draft[key].map((value,index)=><div className="profile-topic-row form-field" key={index}>
+         <label className="sr-only" htmlFor={`profile-${key}-${index}`}>{index===0?label:`${label} ${index+1}`}</label>
+         <textarea rows={1} id={`profile-${key}-${index}`} maxLength={30} value={value} onChange={event=>change(key,editor.draft[key].map((item,i)=>i===index?event.target.value:item))} aria-describedby={`profile-${key}-hint`} placeholder="例：写真、園芸、英会話"/>
+         <button type="button" className="profile-topic-remove" aria-label={`${label} ${index+1}を削除`} onClick={()=>change(key,editor.draft[key].length===1?['']:editor.draft[key].filter((_,i)=>i!==index))}>削除</button>
+        </div>)}
+       </div>
+       <p className="profile-edit-hint" id={`profile-${key}-hint`}>1項目ずつ入力してください（30文字・10項目以内）。空欄は保存されません。</p>
+       <button type="button" className="profile-topic-add" disabled={editor.draft[key].length>=10} onClick={()=>change(key,[...editor.draft[key],''])}>{label}を追加</button>
+      </fieldset>)}
+     </div>
+    </section>
+
+    <section className="profile-edit-card" aria-labelledby="profile-card-private">
+     <div className="profile-edit-card-head">
+      <span className="profile-edit-num profile-edit-num-green" aria-hidden="true">03</span>
+      <h2 id="profile-card-private">自分のこと・これからのこと</h2>
+      <span className="profile-edit-private-tag">本人のみ表示</span>
+     </div>
+     <div className="profile-edit-private-grid">
+      <div className="form-field">
+       <label htmlFor="profile-strengths">得意なこと（本人のみ）</label>
+       <textarea id="profile-strengths" rows={4} maxLength={500} value={editor.draft.strengths} onChange={event=>change('strengths',event.target.value)} aria-describedby="profile-private-hint"/>
+      </div>
+      <div className="form-field">
+       <label htmlFor="profile-goal">目標（本人のみ）</label>
+       <textarea id="profile-goal" rows={4} maxLength={500} value={editor.draft.goal} onChange={event=>change('goal',event.target.value)} aria-describedby="profile-private-hint"/>
+      </div>
+     </div>
+     <span className="profile-edit-hint" id="profile-private-hint">それぞれ500文字以内。マイページだけに表示され、ほかの利用者には見えません。</span>
+    </section>
    </fieldset>
-   <p className="auth-demo-note">衣装はアバター設定画面から変更できます。</p>
-   {conflict&&<p><button type="button" className="auth-back-button" onClick={()=>window.location.reload()}>入力内容を破棄して最新情報を読み込む</button></p>}
-   {needsLogin&&<p><Link href={loginHref} target="_blank" rel="noopener noreferrer">別タブでログインする</Link>と、入力内容を残して再試行できます。</p>}
-   <div className="account-actions"><button type="submit" className="primary-button" disabled={busy||conflict}>{busy?'保存中…':'変更を保存'}</button><Link className="secondary-button" href={cancelRequiresProfile && !editor.profileComplete ? '/account' : cancelHref}>キャンセル</Link></div>
+
+   {conflict&&<p className="profile-edit-recovery"><button type="button" className="profile-topic-add" onClick={()=>window.location.reload()}>入力内容を破棄して最新情報を読み込む</button></p>}
+   {needsLogin&&<p className="profile-edit-recovery"><Link href={loginHref} target="_blank" rel="noopener noreferrer">別タブでログインする</Link>と、入力内容を残して再試行できます。</p>}
+   <div className="profile-edit-bar">
+    <Link className="profile-edit-cancel" href={cancelRequiresProfile && !editor.profileComplete ? '/account' : cancelHref}>キャンセル</Link>
+    <button type="submit" className="profile-edit-save" disabled={busy||conflict}>{busy?'保存中…':'変更を保存'}</button>
+   </div>
   </form>}
  </section>;
 }

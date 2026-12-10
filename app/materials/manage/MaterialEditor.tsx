@@ -170,8 +170,10 @@ export function MaterialEditor({initial, created}: {initial: EditableMaterial | 
     <p className="materials-notice" role="status">{notice}</p>
     <div className="materials-edit-grid">
       <form className="materials-panel" onSubmit={submit}>
-        <div className="materials-heading"><h2>教材の情報</h2>
-          {material && <span className="materials-status">{materialStatusLabels[material.status]}</span>}
+        <div className="materials-panel-head">
+          <span className="materials-step-num" aria-hidden="true">01</span>
+          <h2>教材の情報</h2>
+          {material && <span className={`materials-badge materials-status-${material.status.toLowerCase()}`}>{materialStatusLabels[material.status]}</span>}
         </div>
         <fieldset disabled={busy} className="materials-fields">
           <div className="form-field">
@@ -205,9 +207,12 @@ export function MaterialEditor({initial, created}: {initial: EditableMaterial | 
         </fieldset>
       </form>
       <section className="materials-panel" aria-labelledby="material-file-title">
-        <h2 id="material-file-title">ファイルとプレビュー</h2>
-        {!material ? <p>下書きを保存するとファイルを送信できます。</p> : <>
-          {needsKindSave && <p>種類の変更を保存してからファイルを送信してください。</p>}
+        <div className="materials-panel-head">
+          <span className="materials-step-num materials-step-pink" aria-hidden="true">02</span>
+          <h2 id="material-file-title">ファイルとプレビュー</h2>
+        </div>
+        {!material ? <p className="materials-step-empty">先に左側の「下書き保存」を押すと、動画またはPDFファイルを送信できます。</p> : <>
+          {needsKindSave && <p className="materials-callout">種類の変更を保存してからファイルを送信してください。</p>}
           <form className="materials-fields" onSubmit={sendFile}>
             <div className="form-field">
               <label htmlFor="material-file">{fileKind.label}ファイル</label>
@@ -229,12 +234,14 @@ export function MaterialEditor({initial, created}: {initial: EditableMaterial | 
         </>}
       </section>
     </div>
-    {material && <div className="materials-actions materials-management">
-      {material.status === 'PUBLISHED' && <>
-        <Link href={`/materials/${material.id}`}>公開ページを見る</Link>
-        <button type="button" disabled={busy} onClick={() => changeVisibility('hide')}>非公開にする</button>
-      </>}
-      <button type="button" className="materials-delete" disabled={busy} onClick={() => changeVisibility('delete')}>教材を削除する</button>
-    </div>}
+    {material && <section className="materials-management" aria-label="公開状態と削除">
+      <div className="materials-actions">
+        {material.status === 'PUBLISHED' && <>
+          <Link className="materials-button materials-secondary" href={`/materials/${material.id}`}>公開ページを見る <span aria-hidden="true">↗</span></Link>
+          <button type="button" className="materials-subtle-btn" disabled={busy} onClick={() => changeVisibility('hide')}>非公開にする</button>
+        </>}
+      </div>
+      <button type="button" className="materials-delete-btn" disabled={busy} onClick={() => changeVisibility('delete')}>教材を削除する</button>
+    </section>}
   </div>;
 }

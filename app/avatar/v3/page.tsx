@@ -40,7 +40,7 @@ export default async function AvatarV3VerificationPage({
       : '全モデル表示モード（男女6体）';
 
   return (
-    <main className="avatar-page avatar-v3-page">
+    <div className="avatar-page avatar-v3-page">
       <header className="avatar-header">
         <div className="avatar-header-left">
           <Logo priority />
@@ -102,7 +102,7 @@ export default async function AvatarV3VerificationPage({
         genderState={genderState}
         allCandidatesMode={allCandidatesMode}
       />
-    </main>
+    </div>
   );
 }
 

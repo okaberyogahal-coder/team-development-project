@@ -1,8 +1,8 @@
 /* アバター編集画面のスタイル */
 .avatar-page {
-  min-height: 100vh;
-  background: radial-gradient(circle, #e2f1f8 1.5px, transparent 1.5px) 0 0 / 24px 24px, #f5fbfe;
-  color: #172b4d;
+  min-height: 100dvh;
+  background: radial-gradient(circle, #448ac31a 1px, transparent 1.5px) 0 0 / 18px 18px, #effbfc;
+  color: #153b78;
   display: flex;
   flex-direction: column;
 }
@@ -12,9 +12,8 @@
   align-items: center;
   justify-content: space-between;
   padding: 14px 24px;
-  background: #ffffff;
-  border-bottom: 1.5px solid #d0e3ec;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
+  background: #fffefa;
+  border-bottom: 1.5px solid #cde4ee;
 }
 
 .avatar-header-left {
@@ -69,30 +68,44 @@
 .avatar-preview-section {
   display: flex;
   flex-direction: column;
-  background: #ffffff;
-  border-radius: 24px;
-  border: 2px solid #bcd7e6;
-  box-shadow: 0 10px 25px rgba(21, 59, 120, 0.05);
+  background: #fffef9;
+  border-radius: 20px;
+  border: 1.5px solid #214e8a;
+  box-shadow: 3px 3px 0 #c6e2eb;
   overflow: hidden;
   position: relative;
 }
 
 .avatar-preview-header {
-  padding: 16px 20px;
-  background: #f7fbfe;
-  border-bottom: 1.5px solid #e1eef5;
+  padding: 12px 18px;
+  background: #f5fafe;
+  border-bottom: 1.5px solid #cde4ee;
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
+.avatar-preview-title { display: flex; align-items: center; gap: 8px; }
+.avatar-preset-btn {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1.5px solid #adcfe4;
+  background: #fff;
+  color: #153b78;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 150ms ease-out, border-color 150ms ease-out;
+}
+.avatar-preset-btn:hover { background: #fff3ae; border-color: #d6bc48; }
 
 .avatar-preview-badge {
   display: inline-block;
   padding: 4px 10px;
   background: #ffe04b;
-  color: #78350f;
+  color: #153b78;
+  box-shadow: 2px 2px 0 #e9ca39;
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 900;
   border-radius: 6px;
 }
 
@@ -146,13 +159,13 @@
 .avatar-editor-section {
   display: flex;
   flex-direction: column;
-  background: #ffffff;
-  border-radius: 24px;
-  border: 2px solid #bcd7e6;
-  box-shadow: 0 10px 25px rgba(21, 59, 120, 0.05);
+  background: #fffef9;
+  border-radius: 20px;
+  border: 1.5px solid #214e8a;
+  box-shadow: 3px 3px 0 #c6e2eb;
   padding: 24px;
   overflow-y: auto;
-  max-height: calc(100vh - 120px);
+  max-height: calc(100dvh - 120px);
 }
 
 .avatar-editor-title {
@@ -201,7 +214,7 @@
 }
 
 .avatar-tab-btn.active {
-  background: #2563eb;
+  background: #0755cf;
   color: #ffffff;
 }
 
@@ -236,9 +249,9 @@
 }
 
 .avatar-option-card.selected {
-  border-color: #2563eb;
-  background: #eff6ff;
-  box-shadow: 0 0 0 1px #2563eb;
+  border-color: #0755cf;
+  background: #e8f3ff;
+  box-shadow: 0 0 0 1px #0755cf;
 }
 
 .avatar-option-label {
@@ -280,7 +293,7 @@
 }
 
 .avatar-color-dot.selected {
-  box-shadow: 0 0 0 3px #2563eb;
+  box-shadow: 0 0 0 3px #0755cf;
   transform: scale(1.1);
 }
 
@@ -288,31 +301,39 @@
 .avatar-action-bar {
   margin-top: auto;
   padding-top: 20px;
-  border-top: 1.5px solid #e2e8f0;
+  border-top: 1.5px solid #d5e5ee;
 }
 
 .avatar-go-btn {
   width: 100%;
-  padding: 16px 24px;
-  border-radius: 16px;
-  border: none;
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  padding: 14px 22px;
+  border-radius: 14px;
+  border: 1.5px solid #143e85;
+  background: #0755cf;
   color: #ffffff;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 900;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);
+  box-shadow: 0 4px 0 #123f8b;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  transition: all 0.2s;
+  transition: background-color 150ms ease-out, transform 150ms ease-out;
   text-decoration: none;
 }
 
-.avatar-go-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(16, 185, 129, 0.45);
+.avatar-go-btn:hover:not(:disabled) {
+  background: #0645a8;
+  transform: translateY(-1px);
+}
+
+.avatar-go-btn:disabled {
+  background: #dce8f3;
+  border-color: #adc5da;
+  color: #456381;
+  box-shadow: none;
+  transform: none;
 }
 
 @media (max-width: 900px) {
@@ -343,17 +364,17 @@
 .avatar-base-card:disabled { background: #f8fafc; color: #64748b; cursor: not-allowed; }
 .avatar-thumbnail { position: relative; display: block; width: 100%; aspect-ratio: 3 / 4; overflow: hidden; border-radius: 10px; background: #edf5fa; }
 .avatar-thumbnail img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.avatar-thumbnail-selected { position: absolute; right: 4px; top: 4px; padding: 3px 6px; border-radius: 6px; background: #2563eb; color: #fff; font-size: 11px; font-weight: 700; }
+.avatar-thumbnail-selected { position: absolute; right: 4px; top: 4px; padding: 3px 6px; border-radius: 6px; background: #0755cf; color: #fff; font-size: 11px; font-weight: 800; }
 .avatar-card-status { font-size: 11px; }
 .avatar-current-base { width: 100%; position: relative; padding: 16px; text-align: center; }
 .avatar-current-base span { font-size: 12px; line-height: 1.6; }
-.avatar-current-base.selected { border-color: #2563eb; background: #eff6ff; }
-.avatar-current-check { position: absolute; right: 12px; top: 10px; color: #2563eb; }
+.avatar-current-base.selected { border-color: #0755cf; background: #e8f3ff; }
+.avatar-current-check { position: absolute; right: 12px; top: 10px; color: #0755cf; }
 .avatar-tab-btn { flex-shrink: 0; }
 .avatar-go-btn, .avatar-btn-secondary, .avatar-presets button { white-space: nowrap; }
 .avatar-color-dot { position: relative; min-width: 36px; }
 .avatar-color-dot.selected::after { content: '✓'; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; text-shadow: 0 1px 3px #000, 0 0 2px #000; font-weight: 900; }
-.avatar-page button:focus-visible, .avatar-page a:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 4px; }
+.avatar-page button:focus-visible, .avatar-page a:focus-visible { outline: 3px solid #0755cf; outline-offset: 4px; }
 .avatar-page button:disabled { cursor: not-allowed; }
 @media (max-width: 1100px) and (min-width: 901px) {
   .avatar-main-container { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
@@ -435,22 +456,22 @@
   padding: 3px 12px;
   border-radius: 999px;
   background: #ffffff;
-  border: 1px solid #93c5fd;
-  color: #1d4ed8;
+  border: 1px solid #adcfe4;
+  color: #153b78;
   text-decoration: none;
-  font-weight: 700;
+  font-weight: 800;
   font-size: 11px;
-  transition: all 0.15s ease;
+  transition: background-color 150ms ease-out;
 }
 
 .avatar-v3-pill:hover {
-  background: #dbeafe;
+  background: #e8f3ff;
 }
 
 .avatar-v3-pill.active {
-  background: #2563eb;
+  background: #0755cf;
   color: #ffffff;
-  border-color: #1d4ed8;
+  border-color: #143e85;
 }
 
 /* 1画面レイアウト最適化（768px/900px/1080px等での縦スクロール削減） */
@@ -466,7 +487,7 @@
 
 .avatar-v3-page .avatar-preview-section {
   min-height: 400px;
-  max-height: calc(100vh - 130px);
+  max-height: calc(100dvh - 130px);
 }
 
 .avatar-v3-page .avatar-preview-header {
@@ -479,7 +500,7 @@
 
 .avatar-v3-page .avatar-editor-section {
   padding: 14px 18px;
-  max-height: calc(100vh - 130px);
+  max-height: calc(100dvh - 130px);
 }
 
 .avatar-v3-page .avatar-editor-title {

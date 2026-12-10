@@ -32,15 +32,21 @@ export default async function MaterialPage({params, searchParams}: {
   const player = file ? <MaterialPlayer id={item.id} mediaId={file.id} kind={item.kind} title={item.title} />
     : <p>この教材はファイルを閲覧できる状態になっていません。</p>;
   return <article className={lesson ? 'materials-detail materials-with-study' : 'materials-detail'}>
-    <nav className="materials-actions" aria-label="教材詳細の移動">
-      <Link href="/materials">← 教材一覧</Link>
-      {destination.from && <Link href={destination.from === 'plaza' ? '/plaza?navi=1' : '/ai-navi'}>未来ナビへ戻る</Link>}
+    <nav className="materials-breadcrumb" aria-label="教材詳細の移動">
+      <Link className="materials-back-pill" href="/materials">← 教材一覧</Link>
+      {destination.from && <Link className="materials-back-pill" href={destination.from === 'plaza' ? '/plaza?navi=1' : '/ai-navi'}>未来ナビへ戻る</Link>}
     </nav>
-    <p className="materials-meta">{item.category}・{materialFiles[item.kind].label}・{item.author.profile?.nickname ?? 'ミライフ会員'}</p>
-    <h1>{item.title}</h1>
-    <p className="materials-description">{item.description}</p>
-    {destination.section && !lesson && <p role="status">現在利用できる版の教材を表示しています。</p>}
-    {lesson && !progress && <p role="alert">学習記録を読み込めませんでした。教材は引き続き閲覧できます。</p>}
+    <div className="materials-detail-head">
+      <div className="materials-badges">
+        <span className="materials-badge materials-badge-category">{item.category}</span>
+        <span className={`materials-badge materials-badge-${item.kind.toLowerCase()}`}>{materialFiles[item.kind].label}</span>
+        <span className="materials-author-pill">作成：{item.author.profile?.nickname ?? 'ミライフ会員'}</span>
+      </div>
+      <h1>{item.title}</h1>
+      <p className="materials-description">{item.description}</p>
+    </div>
+    {destination.section && !lesson && <p className="materials-callout" role="status">現在利用できる版の教材を表示しています。</p>}
+    {lesson && !progress && <p className="materials-alert" role="alert">学習記録を読み込めませんでした。教材は引き続き閲覧できます。</p>}
     {lesson ? <MaterialStudy key={`${lesson.id}:${lesson.version}`} lesson={lesson} questions={pilotQuestions()}
       initialProgress={progress ?? {sectionId: null, results: {}}} progressLoaded={Boolean(progress)} requestedSection={destination.section} from={destination.from}
       provider={model?.apiKey && model.model ? model.provider ?? null : null}>{player}</MaterialStudy> : player}

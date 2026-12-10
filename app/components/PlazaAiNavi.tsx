@@ -7,6 +7,7 @@ import {NaviContent} from '../ai-navi/NaviContent';
 export function PlazaAiNavi({openOnLoad = false}: {openOnLoad?: boolean}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(openOnLoad);
   const [hasOpened, setHasOpened] = useState(openOnLoad);
 
@@ -16,12 +17,16 @@ export function PlazaAiNavi({openOnLoad = false}: {openOnLoad?: boolean}) {
     if (!panel.open) panel.showModal();
     setOpen(true);
     setHasOpened(true);
+    closeButton.current?.focus();
   }, []);
 
   useEffect(() => {
     const panel = dialog.current;
     if (!panel) return;
-    if (openOnLoad && !panel.open) panel.showModal();
+    if (openOnLoad && !panel.open) {
+      panel.showModal();
+      closeButton.current?.focus();
+    }
   }, [openOnLoad]);
 
   return <>
@@ -31,16 +36,24 @@ export function PlazaAiNavi({openOnLoad = false}: {openOnLoad?: boolean}) {
       <span className="world-navi-label">未来ナビ</span>
     </button>
     <dialog ref={dialog} id="world-navi-panel" className="world-navi-panel" aria-labelledby="world-navi-title"
+      onClick={event => {
+        if (event.target === dialog.current) dialog.current?.close();
+      }}
       onClose={event => {
         if (event.currentTarget.open) return;
         setOpen(false);
         trigger.current?.focus();
       }}>
       <header>
-        <h2 id="world-navi-title">AI未来ナビ</h2>
-        <button type="button" autoFocus onClick={() => dialog.current?.close()}>閉じる</button>
+        <div className="world-navi-header-title">
+          <span className="world-navi-pill" aria-hidden="true">AI NAVI</span>
+          <h2 id="world-navi-title">AI未来ナビ</h2>
+        </div>
+        <button ref={closeButton} type="button" autoFocus onClick={() => dialog.current?.close()}>閉じる</button>
       </header>
-      {hasOpened && <NaviContent loginDestination="plaza-navi" />}
+      <div className="world-navi-body">
+        {hasOpened && <NaviContent loginDestination="plaza-navi" layout="panel" />}
+      </div>
     </dialog>
   </>;
 }

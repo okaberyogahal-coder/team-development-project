@@ -5,6 +5,7 @@ import type {LocalDemoState} from '../../shared/local-demo';
 import type {NaviModelProvider} from '../../server/ai-navi/types';
 import {readLocalState,changeLocalState,LocalClientError} from '../../shared/local-demo-client';
 import {DemoClient} from './DemoClient';
+import './demo.css';
 
 export function LocalDemoWorkspace({provider}: {provider: NaviModelProvider}){
   const [state,setState]=useState<LocalDemoState|null>(null);

@@ -68,12 +68,13 @@
 .auth-field-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
 .auth-page .form-field { min-width: 0; }
 .auth-page .form-field label { display: flex; align-items: center; gap: 7px; margin-bottom: 6px; color: #294b72; font-size: 13px; font-weight: 800; line-height: 1.5; }
-.auth-page .form-field input, .auth-page .form-field textarea { min-height: 46px; border: 1.5px solid #c1d1df; border-radius: 11px; padding: 10px 12px; background: #fff; color: #223e60; font-size: 14px; line-height: 1.5; transition: border-color .15s, background .15s; }
+.auth-page .form-field input, .auth-page .form-field textarea, .auth-page .form-field select { min-height: 46px; border: 1.5px solid #c1d1df; border-radius: 11px; padding: 10px 12px; background: #fff; color: #223e60; font-size: 14px; line-height: 1.5; transition: border-color .15s, background .15s; }
 .auth-page .form-field input::placeholder, .auth-page .form-field textarea::placeholder { color: #8292a5; }
-.auth-page .form-field input:focus, .auth-page .form-field textarea:focus { outline: 3px solid #d8ecff; border-color: var(--auth-blue); background: #fbfdff; }
+.auth-page .form-field input:focus, .auth-page .form-field textarea:focus, .auth-page .form-field select:focus { outline: 3px solid #d8ecff; border-color: var(--auth-blue); background: #fbfdff; }
 .auth-page .form-field button { min-height: 40px; right: 4px; padding-left: 8px; padding-right: 8px; font-size: 12px; }
 .auth-required { border-radius: 5px; padding: 1px 5px; background: #ffedf0; color: #a6405a; font-size: 10px; font-weight: 700; }
 .auth-field-hint { margin-top: -5px; color: #667a8e; font-size: 11px; line-height: 1.6; }
+.form-field .auth-field-hint { margin-top: 4px; }
 .auth-consents { min-width: 0; border: 1px solid #cee0e9; border-radius: 12px; padding: 6px 12px; background: #eef8fb; }
 .auth-page .check-label { gap: 8px; min-height: 36px; color: #35526f; font-size: 12px; line-height: 1.5; }
 .auth-page .check-label input { width: 18px; height: 18px; border-radius: 4px; }
@@ -159,7 +160,7 @@
   .signup-form { margin-top: 12px; }
   .auth-account-fields { gap: 9px; }
   .auth-profile-fields { gap: 4px; }
-  .auth-page .form-field input { min-height: 42px; padding-top: 8px; padding-bottom: 8px; }
+  .auth-page .form-field input, .auth-page .form-field select { min-height: 42px; padding-top: 8px; padding-bottom: 8px; }
   .auth-value-tags { margin-top: 18px; }
   .auth-intro h2 { font-size: 34px; margin-top: 18px; }
   .auth-artwork { margin-top: 18px; }
@@ -185,7 +186,7 @@
   .signup-form { margin-top: 8px; }
   .auth-account-fields, .auth-profile-fields { gap: 6px; }
   .auth-page .form-field label { margin-bottom: 4px; font-size: 12px; }
-  .auth-page .form-field input { min-height: 40px; padding-top: 7px; padding-bottom: 7px; }
+  .auth-page .form-field input, .auth-page .form-field select { min-height: 40px; padding-top: 7px; padding-bottom: 7px; }
   .auth-page .form-field button { min-height: 36px; }
   .auth-page .check-label { min-height: 32px; }
   .auth-disclosure > summary { padding-top: 4px; padding-bottom: 4px; }
