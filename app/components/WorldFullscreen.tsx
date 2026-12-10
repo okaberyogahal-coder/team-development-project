@@ -133,7 +133,12 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
   {session.error&&<div className="world-session-error"><p role="alert">{session.error}</p>{session.canRetry&&<button type="button" onClick={()=>sessionCommand('retry')}>再確認</button>}</div>}
   {error&&<p className="unity-error" role="alert">{error}</p>}
   {children}
-  {world?.status && <div className="world-session-error"><p role="status">{world.status}</p>{world.canReconnect&&<button type="button" onClick={world.reconnect}>こちらで再接続</button>}</div>}
+  {world?.status && (
+   <div className={`world-ws-toast world-ws-toast-${world.statusTone}`} role="status">
+    <span>{world.status}</span>
+    {world.canReconnect && <button type="button" onClick={world.reconnect}>{world.reconnectLabel}</button>}
+   </div>
+  )}
   {session.ownerId&&<PlazaPeople key={session.ownerId} ownerId={session.ownerId} liveIds={world?.ids} kicked={world?.kicked} selection={world?.selection}/>}
  </div>;
 }

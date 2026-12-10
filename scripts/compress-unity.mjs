@@ -102,10 +102,21 @@ async function stampBuildVersions(targets) {
       versionHash.update('\n');
     }
     const tag = versionHash.digest('hex').slice(0, 12);
-    const updated = html.replace(
+    let updated = html.replace(
       /(Build\/[A-Za-z0-9._-]+\.(?:data|wasm|framework\.js))(?:\?v=[a-f0-9]+)?/g,
       `$1?v=${tag}`,
     );
+    for (const shellScript of ['session.js', 'avatar.js', 'bridge.js']) {
+      const scriptPath = join(unityRoot, dirName, shellScript);
+      const scriptInfo = await statOrNull(scriptPath);
+      if (!scriptInfo?.isFile()) continue;
+      const scriptTag = (await hashFile(scriptPath)).slice(0, 12);
+      const escaped = shellScript.replace('.', '\\.');
+      updated = updated.replace(
+        new RegExp(`(src=["'])(${escaped})(?:\\?v=[a-f0-9]+)?(["'])`, 'g'),
+        `$1$2?v=${scriptTag}$3`,
+      );
+    }
     if (updated !== html) {
       await writeFile(indexPath, updated, 'utf8');
       console.log(`compress-unity: stamped ${dirName}/index.html -> ?v=${tag}`);

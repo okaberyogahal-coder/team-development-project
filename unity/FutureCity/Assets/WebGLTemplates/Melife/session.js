@@ -34,20 +34,32 @@
   function publishHeader() {
     if (!hostedHeader || window.parent === window) return;
     var applied = window.melifeAppliedSession;
-    var profile = applied && applied.authenticated && latest && latest.profile && latest.profile.userId === applied.userId
+    var resolved = applied || (latest ? {
+      authenticated: Boolean(latest.authenticated),
+      userId: latest.authenticated && latest.profile ? latest.profile.userId : null,
+      state: latest.status || (latest.authenticated ? 'authenticated' : 'guest'),
+      avatarId: latest.authenticated && latest.profile ? latest.profile.avatarId : null,
+      nickname: latest.authenticated && latest.profile ? latest.profile.nickname : ''
+    } : null);
+    var profile = resolved && resolved.authenticated && latest && latest.profile && latest.profile.userId === resolved.userId
       ? latest.profile : null;
+    var statusText = applied
+      ? status.textContent
+      : (resolved
+          ? (resolved.authenticated ? (resolved.nickname || '利用者') + 'さんで参加中' : 'ゲストで見学中')
+          : status.textContent);
     window.parent.postMessage({
       type: 'melife:session-header',
-      ownerId: applied && applied.authenticated ? applied.userId : null,
-      state: applied ? applied.state : 'loading',
-      authenticated: Boolean(applied && applied.authenticated),
-      status: status.textContent,
-      avatarId: applied && applied.authenticated ? applied.avatarId : null,
+      ownerId: resolved && resolved.authenticated ? resolved.userId : null,
+      state: resolved ? resolved.state : 'loading',
+      authenticated: Boolean(resolved && resolved.authenticated),
+      status: statusText,
+      avatarId: resolved && resolved.authenticated ? resolved.avatarId : null,
       nickname: profile ? profile.nickname : '',
       appearance: profile ? profile.appearance || null : null,
       avatarVersion: profile ? profile.avatarVersion : 0,
       busy: logoutBusy,
-      canRetry: !retry.hidden,
+      canRetry: !retry.hidden || (resolved && resolved.state === 'unavailable'),
       error: error.hidden ? '' : error.textContent
     }, window.location.origin);
   }
@@ -89,6 +101,7 @@
     lastPayload = payload;
     latest = Object.assign({}, session, { revision: ++revision });
     sendLatest();
+    if (!window.melifeAppliedSession) publishHeader();
     return true;
   }
 
@@ -207,12 +220,19 @@
 
   retry.addEventListener('click', refresh);
   window.addEventListener('focus', function () {
-    if (Date.now() - lastVisibilityRefreshAt < 150) return;
+    var cooldown = wsConnected ? 5000 : 150;
+    if (Date.now() - lastVisibilityRefreshAt < cooldown) return;
+    lastVisibilityRefreshAt = Date.now();
     refresh();
   });
   window.addEventListener('pageshow', function (event) { if (event.persisted) refresh(); });
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) { lastVisibilityRefreshAt = Date.now(); refresh(); }
+    if (!document.hidden) {
+      var cooldown = wsConnected ? 5000 : 150;
+      if (Date.now() - lastVisibilityRefreshAt < cooldown) return;
+      lastVisibilityRefreshAt = Date.now();
+      refresh();
+    }
   });
   try {
     channel = new BroadcastChannel('melife-auth');

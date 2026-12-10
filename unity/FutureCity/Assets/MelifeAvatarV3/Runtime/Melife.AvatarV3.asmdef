@@ -1,7 +1,8 @@
 {
   "name": "Melife.AvatarV3",
   "references": [
-    "Unity.InputSystem"
+    "Unity.InputSystem",
+    "Unity.RenderPipelines.Universal.Runtime"
   ],
   "autoReferenced": true
 }

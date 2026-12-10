@@ -248,7 +248,9 @@ export function createWorldSocket() {
             }
             lastPoseAt = now;
             const peer: WorldPeer = {
-              id, gender: profile.gender!,
+              id,
+              nickname: profile.nickname || '',
+              gender: profile.gender!,
               avatarId: AUTH_AVATARS.find(avatar => avatar === profile.avatarId) || 'sprout',
               appearance: validAppearance(profile.avatarAppearance) ? profile.avatarAppearance : null,
               pose,

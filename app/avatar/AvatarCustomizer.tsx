@@ -80,11 +80,15 @@ function hairLabel(value: number, label: string, baseAvatarId: string) {
   return label;
 }
 
+const HEAD_FOCUS_TABS = new Set(['hair', 'face', 'hat', 'glasses', 'accessories']);
+
 export function AvatarCustomizer({
   genderState = { status: 'unconnected' },
   assets = LEGACY_AVATAR_ASSETS,
   initialPreviewAvailable = null,
   allCandidatesMode = false,
+  showModelFilter = false,
+  initialGenderFilter = 'all',
   saveToAccount = false,
   ownerId, accountAvatar = null,
 }: {
@@ -94,17 +98,26 @@ export function AvatarCustomizer({
   assets?: AvatarAssetProfile;
   initialPreviewAvailable?: boolean | null;
   allCandidatesMode?: boolean;
+  showModelFilter?: boolean;
+  initialGenderFilter?: 'all' | 'male' | 'female';
   saveToAccount?: boolean;
 }) {
   const saveLabel = saveToAccount ? '変更を保存' : '保存して広場に入る';
-  const candidates = allCandidatesMode ? getAllAvatarCandidates() : getAvatarCandidates(genderState);
+  const [genderFilter, setGenderFilter] = useState<'all' | 'male' | 'female'>(initialGenderFilter);
+  const effectiveAllCandidates = showModelFilter ? genderFilter === 'all' : allCandidatesMode;
+  const effectiveGenderState: AvatarGenderState = showModelFilter && genderFilter !== 'all'
+    ? { status: 'ready', gender: genderFilter, source: 'selection' }
+    : genderState;
+  const candidates = effectiveAllCandidates ? getAllAvatarCandidates() : getAvatarCandidates(effectiveGenderState);
   const initialCandidateId = candidates[0]?.id;
   const initialDefaultPending = useRef(assets.id !== 'legacy');
+  const userEditedRef = useRef(false);
   const router = useRouter();
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const iframeWindowRef = useRef<Window | null>(null);
   const [previewAttempt, setPreviewAttempt] = useState(0);
   const [previewError, setPreviewError] = useState(false);
+  const [cameraFocus, setCameraFocus] = useState<'full' | 'head'>('full');
   const [versionConflict, setVersionConflict] = useState(false);
   const [activeTab, setActiveTab] = useState<'outerwear' | 'pants' | 'hair' | 'face' | 'shoes' | 'hat' | 'accessories' | 'glasses' | 'colors' | 'costume'>('outerwear');
   const [{choice,revision,hatPage,accessoryPage},setSelection] = useState(() => ({
@@ -112,8 +125,9 @@ export function AvatarCustomizer({
   }));
   const setHatPage = (updater: (page: number) => number) => setSelection(previous => ({...previous, hatPage: updater(previous.hatPage)}));
   const setAccessoryPage = (updater: (page: number) => number) => setSelection(previous => ({...previous, accessoryPage: updater(previous.accessoryPage)}));
-  const setChoice = (next:AvatarChoice|((previous:AvatarChoice)=>AvatarChoice)) => {
+  const setChoice = (next:AvatarChoice|((previous:AvatarChoice)=>AvatarChoice), markUserEdited = true) => {
     initialDefaultPending.current = false;
+    if (markUserEdited) userEditedRef.current = true;
     setSelection(previous => {
       const resolved = typeof next === 'function' ? next(previous.choice) : next;
       const nextHat = resolved.hat ?? -1;
@@ -129,12 +143,51 @@ export function AvatarCustomizer({
   const [catalogReceived, setCatalogReceived] = useState(false);
   const [skinColorSupported, setSkinColorSupported] = useState(false);
   const [models, setModels] = useState<{ id: string; defaults: AvatarChoice }[]>([]);
-  const [partCounts, setPartCounts] = useState<Record<string, number>>({ body: 1, face: 3, hair: 2, outerwear: 3, pants: 2, shoes: 3, glasses: 2, accessory: 5, hat: 4 });
+  const [partCounts, setPartCounts] = useState<Record<string, number>>({ body: 1, face: 3, hair: 3, outerwear: 3, pants: 3, shoes: 3, glasses: 2, accessory: 5, hat: 4, costume: 2 });
   const [step, setStep] = useState<1 | 2>(1);
   const [notice, setNotice] = useState('');
   const [saveError, setSaveError] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const [hasPreviewBuild, setHasPreviewBuild] = useState<boolean | null>(initialPreviewAvailable);
+
+  const selectGenderFilter = (next: 'all' | 'male' | 'female') => {
+    setGenderFilter(next);
+    try {
+      const url = new URL(window.location.href);
+      if (next === 'all') url.searchParams.delete('avatarGenderFixture');
+      else url.searchParams.set('avatarGenderFixture', next);
+      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+    } catch { /* ignore history errors */ }
+  };
+
+  const applyCameraFocus = (zone: 'full' | 'head') => {
+    setCameraFocus(zone);
+    iframeRef.current?.contentWindow?.postMessage({ type: 'miraifu:camera-focus', zone }, window.location.origin);
+  };
+
+  const resetPreviewView = () => {
+    iframeRef.current?.contentWindow?.postMessage({ type: 'miraifu:reset-view' }, window.location.origin);
+  };
+
+  const reloadPreview = () => {
+    const win = iframeRef.current?.contentWindow ?? iframeWindowRef.current;
+    try { win?.postMessage({ type: 'miraifu:quit' }, window.location.origin); } catch { /* ignore */ }
+    setPreviewError(false);
+    setCatalogReceived(false);
+    setAck(null);
+    setNotice('');
+    setPreviewAttempt(n => n + 1);
+  };
+
+  const retryPreviewBuildCheck = () => {
+    setHasPreviewBuild(null);
+    fetch(assets.previewSrc, { method: 'HEAD' })
+      .then(res => {
+        if (res.ok) { setHasPreviewBuild(true); setPreviewAttempt(n => n + 1); }
+        else setHasPreviewBuild(false);
+      })
+      .catch(() => setHasPreviewBuild(false));
+  };
 
   const current = useRef({choice, revision:0});
   const frameEpoch=useRef(0);
@@ -188,7 +241,7 @@ export function AvatarCustomizer({
         draft = readV3Draft(localStorage,ownerId,stableAccountAvatar?.version);
       } catch { setSaveError(true); }
       const restored = draft ?? (isV3Appearance(previous) ? previous.choice : null);
-      if(restored){initialDefaultPending.current=false;setChoice(restored);setStep(2);}
+      if(restored){initialDefaultPending.current=false;setChoice(restored,false);setStep(2);}
       else if(previous) setNotice('以前のアバターは保存されています。新しい外見は保存すると反映されます。');
       setHydrated(true);
     },0);
@@ -202,10 +255,19 @@ export function AvatarCustomizer({
     current.current={choice,revision};
     if(!hydrated)return;
     let warningTimer:number|undefined;
-    try{if(revision>0&&!lifecycle.current.identityChanged)writeV3Draft(localStorage,ownerId,choice,stableAccountAvatar?accountVersion:undefined);}catch{warningTimer=window.setTimeout(()=>setSaveError(true),0);}
+    try{if(userEditedRef.current&&revision>0&&!lifecycle.current.identityChanged)writeV3Draft(localStorage,ownerId,choice,stableAccountAvatar?accountVersion:undefined);}catch{warningTimer=window.setTimeout(()=>setSaveError(true),0);}
     iframeRef.current?.contentWindow?.postMessage({type:'miraifu:avatar',...current.current},window.location.origin);
     return ()=>{window.clearTimeout(warningTimer);};
   },[choice,revision,hydrated,ownerId,hasPreviewBuild,stableAccountAvatar,accountVersion]);
+
+  useEffect(() => {
+    if (!hydrated || !hasPreviewBuild || catalogReceived || previewError) return;
+    const timeout = window.setTimeout(() => {
+      setPreviewError(true);
+      setNotice('3Dプレビューの読み込みに時間がかかっています。再読み込みをお試しください。');
+    }, 45_000);
+    return () => window.clearTimeout(timeout);
+  }, [hydrated, hasPreviewBuild, catalogReceived, previewError, previewAttempt]);
 
   useEffect(() => {
     if(!hydrated)return;
@@ -233,7 +295,7 @@ export function AvatarCustomizer({
         setCatalogReceived(true);setModels(catalog.models);setPartCounts(catalog.partCounts);setSkinColorSupported(catalog.skinColorSupported);
         if(initialDefaultPending.current){
           const first=catalog.models.find(model=>model.id===initialCandidateId)??catalog.models[0];
-          if(first){initialDefaultPending.current=false;setChoice(first.defaults);}
+          if(first){initialDefaultPending.current=false;setChoice(first.defaults,false);}
         }
       }
     };
@@ -250,7 +312,15 @@ export function AvatarCustomizer({
   },[]);
 
   const updateChoice = (updates:Partial<AvatarChoice>) => {setAck(null);setChoice(prev=>({...prev,...updates}));};
-  const changeStep = (next:1|2) => {setStep(next);requestAnimationFrame(()=>document.getElementById('avatar-step-title')?.focus());};
+  const changeStep = (next:1|2) => {
+    setStep(next);
+    applyCameraFocus(next === 1 ? 'full' : HEAD_FOCUS_TABS.has(activeTab) ? 'head' : 'full');
+    requestAnimationFrame(()=>document.getElementById('avatar-step-title')?.focus());
+  };
+  const selectTab = (tab: typeof activeTab) => {
+    setActiveTab(tab);
+    applyCameraFocus(HEAD_FOCUS_TABS.has(tab) ? 'head' : 'full');
+  };
   const handleSave = async () => {
     if(!confirmed||savingRef.current)return;
     const submitted={...current.current,epoch:frameEpoch.current,generation:lifecycle.current.generation};savingRef.current=true;setSaving(true);
@@ -305,6 +375,7 @@ export function AvatarCustomizer({
   const applyPreset = (presetName: string) => {
     if (presetName === 'casual') {
       updateChoice({
+        costume: -1,
         outerwear: 0,
         pants: 0,
         hair: 0,
@@ -317,6 +388,7 @@ export function AvatarCustomizer({
       });
     } else if (presetName === 'chic') {
       updateChoice({
+        costume: -1,
         outerwear: 2,
         pants: 1,
         hair: 1,
@@ -329,6 +401,7 @@ export function AvatarCustomizer({
       });
     } else if (presetName === 'active') {
       updateChoice({
+        costume: -1,
         outerwear: 1,
         pants: 0,
         hair: 0,
@@ -342,7 +415,24 @@ export function AvatarCustomizer({
     }
   };
 
+  const currentModeLabel = genderFilter === 'male'
+    ? '男性用（若者・大人・シニア）'
+    : genderFilter === 'female'
+      ? '女性用（若者・大人・シニア）'
+      : '男女6体';
+
   return (
+    <>
+      {showModelFilter && (
+        <div className="avatar-v3-nav-banner">
+          <span className="avatar-v3-nav-desc">表示するモデル：{currentModeLabel}</span>
+          <div className="avatar-v3-nav-links" role="group" aria-label="アバターの表示">
+            <button type="button" className={`avatar-v3-pill ${genderFilter === 'all' ? 'active' : ''}`} aria-pressed={genderFilter === 'all'} onClick={() => selectGenderFilter('all')}>全6体</button>
+            <button type="button" className={`avatar-v3-pill ${genderFilter === 'male' ? 'active' : ''}`} aria-pressed={genderFilter === 'male'} onClick={() => selectGenderFilter('male')}>男性</button>
+            <button type="button" className={`avatar-v3-pill ${genderFilter === 'female' ? 'active' : ''}`} aria-pressed={genderFilter === 'female'} onClick={() => selectGenderFilter('female')}>女性</button>
+          </div>
+        </div>
+      )}
     <main className="avatar-main-container" aria-busy={!hydrated}>
       <nav className="avatar-steps" aria-label="アバター作成のステップ">
         <span aria-current={step === 1 ? 'step' : undefined}>STEP 1 · 基本アバター</span>
@@ -356,6 +446,27 @@ export function AvatarCustomizer({
         <div className="avatar-preview-header">
           <div className="avatar-preview-title">
             <span className="avatar-preview-badge">3Dプレビュー</span>
+            <div className="avatar-camera-controls" role="group" aria-label="プレビュー視点">
+              <button
+                type="button"
+                className={`avatar-cam-btn ${cameraFocus === 'full' ? 'active' : ''}`}
+                aria-pressed={cameraFocus === 'full'}
+                onClick={() => applyCameraFocus('full')}
+              >
+                全身
+              </button>
+              <button
+                type="button"
+                className={`avatar-cam-btn ${cameraFocus === 'head' ? 'active' : ''}`}
+                aria-pressed={cameraFocus === 'head'}
+                onClick={() => applyCameraFocus('head')}
+              >
+                顔アップ
+              </button>
+              <button type="button" className="avatar-cam-btn" onClick={resetPreviewView} title="角度を正面に戻す">
+                正面
+              </button>
+            </div>
           </div>
           <div className="avatar-presets" hidden={step === 1}>
             <button type="button" className="avatar-preset-btn" onClick={() => applyPreset('casual')}>
@@ -383,6 +494,7 @@ export function AvatarCustomizer({
                 setAck(null);
                 win?.postMessage({type:'miraifu:catalog-request'},window.location.origin);
                 if (hydrated) win?.postMessage({type:'miraifu:avatar',...current.current},window.location.origin);
+                win?.postMessage({type:'miraifu:camera-focus',zone:cameraFocus},window.location.origin);
               }}
               className="avatar-preview-iframe"
               title="3Dアバタープレビュー"
@@ -390,16 +502,23 @@ export function AvatarCustomizer({
             />
           ) : (
             <div className="avatar-preview-fallback">
-              <div style={{ fontSize: '48px', marginBottom: '12px' }} aria-hidden="true">🧍</div>
+              <svg className="avatar-fallback-icon" viewBox="0 0 64 64" width="52" height="52" aria-hidden="true">
+                <circle cx="32" cy="20" r="11" fill="#dbeefa" stroke="#214e8a" strokeWidth="2.5" />
+                <path d="M14 54 C14 40, 22 34, 32 34 C42 34, 50 40, 50 54" fill="#dbeefa" stroke="#214e8a" strokeWidth="2.5" strokeLinecap="round" />
+              </svg>
               <h3>3Dプレビュー</h3>
               <div className="avatar-preview-notice" role="status">
                 {hasPreviewBuild === null ? '3Dプレビューを準備しています…' : '3Dプレビューを読み込めません。プレビューを確認できるまで確定できません。'}
               </div>
-              {hasPreviewBuild === false && <button type="button" className="avatar-btn-secondary" onClick={() => { setHasPreviewBuild(true); setPreviewAttempt(n => n + 1); }}>再読み込み</button>}
+              {hasPreviewBuild === false && <button type="button" className="avatar-btn-secondary" onClick={retryPreviewBuildCheck}>再読み込み</button>}
             </div>
           )}
         </div>
-        <p className="avatar-rotate-guide">ドラッグ・スワイプで360度回転できます</p>
+        <p className="avatar-rotate-guide" aria-live="polite">
+          {!confirmed && hydrated && hasPreviewBuild && !previewError && !sessionChanged
+            ? '3Dプレビューに反映しています…'
+            : 'ドラッグで360度回転できます'}
+        </p>
       </section>
 
       {/* 右側：編集パネル */}
@@ -411,30 +530,31 @@ export function AvatarCustomizer({
         </div>
         {settingsNotice && <p className="avatar-message" role="status">
           {settingsNotice}
-          {previewError && <> <button type="button" className="avatar-btn-secondary" onClick={() => { setPreviewError(false); setNotice(''); setPreviewAttempt(n => n + 1); }}>プレビューを再読み込み</button></>}
+          {previewError && <> <button type="button" className="avatar-btn-secondary" onClick={reloadPreview}>プレビューを再読み込み</button></>}
           {(sessionChanged || versionConflict) && <> <button type="button" className="avatar-btn-secondary" onClick={() => window.location.reload()}>画面を再読み込み</button></>}
         </p>}
         {saveError && <p className="avatar-message" role="status">このブラウザでは編集中の下書きを保存できません。</p>}
         {!hydrated ? <p role="status">保存したアバターを確認しています…</p> : step === 1 ? <>
-          {process.env.NODE_ENV === 'development' && genderState.status === 'ready' && genderState.source === 'development-fixture' && (
+          {process.env.NODE_ENV === 'development' && effectiveGenderState.status === 'ready' && effectiveGenderState.source === 'development-fixture' && (
             <details className="avatar-dev-note">
               <summary>開発用の表示情報</summary>
-              <p>開発用の仮データ：{genderState.gender === 'female' ? '女性' : '男性'}の候補を表示中です。</p>
+              <p>開発用の仮データ：{effectiveGenderState.gender === 'female' ? '女性' : '男性'}の候補を表示中です。</p>
             </details>
           )}
-          {!allCandidatesMode && genderState.status !== 'ready' && <p className="avatar-inline-hint" role="status">{genderState.status === 'loading' ? 'アバター候補を確認しています…' : genderState.status === 'error' ? '候補を読み込めませんでした。標準アバターで続けられます。' : '候補は準備中です。標準アバターで続けられます。'}</p>}
-          {!allCandidatesMode && genderState.status === 'ready' && catalogReceived && !candidates.some(base => models.some(model => model.id === base.id)) && <p className="avatar-inline-hint" role="status">候補は準備中です。標準アバターで続けられます。</p>}
-          <div className="avatar-base-grid" aria-label="基本アバター" aria-busy={genderState.status === 'loading'}>
+          {!effectiveAllCandidates && effectiveGenderState.status !== 'ready' && <p className="avatar-inline-hint" role="status">{effectiveGenderState.status === 'loading' ? 'アバター候補を確認しています…' : effectiveGenderState.status === 'error' ? '候補を読み込めませんでした。標準アバターで続けられます。' : '候補は準備中です。標準アバターで続けられます。'}</p>}
+          {!effectiveAllCandidates && effectiveGenderState.status === 'ready' && catalogReceived && !candidates.some(base => models.some(model => model.id === base.id)) && <p className="avatar-inline-hint" role="status">候補は準備中です。標準アバターで続けられます。</p>}
+          <div className="avatar-base-grid" aria-label="基本アバター" aria-busy={effectiveGenderState.status === 'loading' || (!catalogReceived && Boolean(hasPreviewBuild))}>
             {candidates.map(base => {
               const model = models.find(model => model.id === base.id);
               const selected = choice.baseAvatarId === base.id;
+              const statusText = !model ? (catalogReceived ? '準備中' : '読込中…') : '';
               const cardLabel = base.ageLabel.includes('男') || base.ageLabel.includes('女')
                 ? base.ageLabel
                 : (base.id.includes('man') && !base.id.includes('woman')
                     ? `${base.ageLabel}男性`
                     : `${base.ageLabel}女性`);
               return <button key={base.id} type="button" className={`avatar-base-card ${selected ? 'selected' : ''}`} disabled={!model} aria-pressed={selected}
-                aria-label={`${cardLabel}（${base.label}）${model ? '' : '：準備中'}`} onClick={() => {
+                aria-label={`${cardLabel}（${base.label}）${statusText ? `：${statusText}` : ''}`} onClick={() => {
                   if (!model || choice.baseAvatarId === base.id) return;
                   const restored = restoreAvatarChoice(model.defaults);
                   if (restored) {
@@ -455,7 +575,7 @@ export function AvatarCustomizer({
                   />
                   {selected && <span className="avatar-thumbnail-selected" aria-hidden="true">✓ 選択中</span>}
                 </span>
-                <strong>{cardLabel}</strong>{!model && <span className="avatar-card-status">準備中</span>}
+                <strong>{cardLabel}</strong>{statusText && <span className="avatar-card-status">{statusText}</span>}
               </button>;
             })}
           </div>
@@ -476,7 +596,7 @@ export function AvatarCustomizer({
               type="button"
               className={`avatar-tab-btn ${activeTab === 'outerwear' ? 'active' : ''}`}
               aria-pressed={activeTab === 'outerwear'}
-              onClick={() => setActiveTab('outerwear')}
+              onClick={() => selectTab('outerwear')}
             >
               上着・服
             </button>
@@ -484,7 +604,7 @@ export function AvatarCustomizer({
               type="button"
               className={`avatar-tab-btn ${activeTab === 'pants' ? 'active' : ''}`}
               aria-pressed={activeTab === 'pants'}
-              onClick={() => setActiveTab('pants')}
+              onClick={() => selectTab('pants')}
             >
               ズボン
             </button>
@@ -492,7 +612,7 @@ export function AvatarCustomizer({
               type="button"
               className={`avatar-tab-btn ${activeTab === 'hair' ? 'active' : ''}`}
               aria-pressed={activeTab === 'hair'}
-              onClick={() => setActiveTab('hair')}
+              onClick={() => selectTab('hair')}
             >
               髪型
             </button>
@@ -500,7 +620,7 @@ export function AvatarCustomizer({
               type="button"
               className={`avatar-tab-btn ${activeTab === 'face' ? 'active' : ''}`}
               aria-pressed={activeTab === 'face'}
-              onClick={() => setActiveTab('face')}
+              onClick={() => selectTab('face')}
             >
               表情
             </button>
@@ -508,29 +628,29 @@ export function AvatarCustomizer({
               type="button"
               className={`avatar-tab-btn ${activeTab === 'shoes' ? 'active' : ''}`}
               aria-pressed={activeTab === 'shoes'}
-              onClick={() => setActiveTab('shoes')}
+              onClick={() => selectTab('shoes')}
             >
               靴
             </button>
-            <button type="button" className={`avatar-tab-btn ${activeTab === 'hat' ? 'active' : ''}`} aria-pressed={activeTab === 'hat'} onClick={() => setActiveTab('hat')}>帽子</button>
+            <button type="button" className={`avatar-tab-btn ${activeTab === 'hat' ? 'active' : ''}`} aria-pressed={activeTab === 'hat'} onClick={() => selectTab('hat')}>帽子</button>
             <button
               type="button"
               className={`avatar-tab-btn ${activeTab === 'accessories' ? 'active' : ''}`}
               aria-pressed={activeTab === 'accessories'}
-              onClick={() => setActiveTab('accessories')}
+              onClick={() => selectTab('accessories')}
             >
               小物
             </button>
-            <button type="button" className={`avatar-tab-btn ${activeTab === 'glasses' ? 'active' : ''}`} aria-pressed={activeTab === 'glasses'} onClick={() => setActiveTab('glasses')}>メガネ</button>
+            <button type="button" className={`avatar-tab-btn ${activeTab === 'glasses' ? 'active' : ''}`} aria-pressed={activeTab === 'glasses'} onClick={() => selectTab('glasses')}>メガネ</button>
             <button
               type="button"
               className={`avatar-tab-btn ${activeTab === 'colors' ? 'active' : ''}`}
               aria-pressed={activeTab === 'colors'}
-              onClick={() => setActiveTab('colors')}
+              onClick={() => selectTab('colors')}
             >
               色の調整
             </button>
-            <button type="button" className={`avatar-tab-btn ${activeTab === 'costume' ? 'active' : ''}`} aria-pressed={activeTab === 'costume'} onClick={() => setActiveTab('costume')}>コスチューム</button>
+            <button type="button" className={`avatar-tab-btn ${activeTab === 'costume' ? 'active' : ''}`} aria-pressed={activeTab === 'costume'} onClick={() => selectTab('costume')}>コスチューム</button>
           </div>
 
           <div className="avatar-category-content">
@@ -856,5 +976,6 @@ export function AvatarCustomizer({
         </>}
       </section>
     </main>
+    </>
   );
 }

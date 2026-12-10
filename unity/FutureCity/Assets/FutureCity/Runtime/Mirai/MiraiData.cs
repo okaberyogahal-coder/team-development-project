@@ -139,10 +139,10 @@ namespace FutureCity
         {
             switch (f)
             {
-                case MiraiFeature.Learn: return new Color(0.18f, 0.5f, 0.85f);
-                case MiraiFeature.Teach: return new Color(0.88f, 0.45f, 0.08f);
-                case MiraiFeature.Connect: return new Color(0.85f, 0.3f, 0.55f);
-                default: return new Color(0.2f, 0.6f, 0.32f);
+                case MiraiFeature.Learn: return new Color(0.03f, 0.33f, 0.81f);   // ME LIFE cobalt #0755cf
+                case MiraiFeature.Teach: return new Color(0.76f, 0.33f, 0.09f);   // Warm terracotta >= 4.5:1
+                case MiraiFeature.Connect: return new Color(0.72f, 0.20f, 0.42f); // Deep sakura >= 4.5:1
+                default: return new Color(0.11f, 0.48f, 0.33f);                   // Deep mint-teal >= 4.5:1
             }
         }
 

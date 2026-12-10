@@ -267,10 +267,17 @@ namespace FutureCity
         /// <summary>湖を向くベンチ（座る人を置けるようにキャンパスのベンチ一覧にも加える）</summary>
         void ShoreBench(MeshBuilder s, Vector3 p, float yawFacing)
         {
-            var rot = Quaternion.Euler(0f, yawFacing, 0f);
-            var T = new Vector2(4f, 4f);
-            s.AddBox(p, new Vector3(2.2f, 0.45f, 0.6f), yawFacing, S(Mat.Plaster), S(Mat.Wood), T);
-            s.AddBox(p + rot * new Vector3(0f, 0.45f, -0.28f), new Vector3(2.2f, 0.5f, 0.08f), yawFacing, S(Mat.Wood), S(Mat.Wood), T);
+            if (AnimeProps.Active)
+            {
+                AnimeProps.Add("BenchGarden", p, yawFacing, 1f, 1);
+            }
+            else
+            {
+                var rot = Quaternion.Euler(0f, yawFacing, 0f);
+                var T = new Vector2(4f, 4f);
+                s.AddBox(p, new Vector3(2.2f, 0.45f, 0.6f), yawFacing, S(Mat.Plaster), S(Mat.Wood), T);
+                s.AddBox(p + rot * new Vector3(0f, 0.45f, -0.28f), new Vector3(2.2f, 0.5f, 0.08f), yawFacing, S(Mat.Wood), S(Mat.Wood), T);
+            }
             if (Campus != null)
             {
                 Campus.BenchSeats.Add(p);
@@ -281,6 +288,11 @@ namespace FutureCity
         /// <summary>細身の白い街灯（昼なので光らせない）</summary>
         static void ParkLamp(MeshBuilder s, Vector3 p)
         {
+            if (AnimeProps.Active)
+            {
+                AnimeProps.Add("LampPost", p, 0f, 1f, 2);
+                return;
+            }
             var T = new Vector2(4f, 4f);
             s.AddExtrusion(p, MeshBuilder.Circle(0.11f, 12), MeshBuilder.Circle(0.06f, 12), 4.2f, 0f, S(Mat.Plaster), S(Mat.Plaster), T, true, false);
             s.AddExtrusion(p + Vector3.up * 4.2f, MeshBuilder.Circle(0.34f, 20), MeshBuilder.Circle(0.3f, 20), 0.1f, 0f, S(Mat.Metal), S(Mat.Plaster), T, true, true, true);

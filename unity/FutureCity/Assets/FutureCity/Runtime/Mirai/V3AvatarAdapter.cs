@@ -9,10 +9,12 @@ namespace FutureCity
     public sealed class V3AvatarAdapter : MonoBehaviour
     {
         static V3AvatarLibrary cachedLibrary;
+        static bool libraryValidated;
         GameObject runtime;
         MiraifuRuntimeAvatarLab lab;
         MiraifuWebAvatarReceiver.WebChoice applied;
         string appliedJson;
+        public int AppliedVersion { get; private set; }
         public bool HasV3 => applied != null;
         public MiraifuWebAvatarReceiver.WebChoice AppliedChoice => applied == null ? null : JsonUtility.FromJson<MiraifuWebAvatarReceiver.WebChoice>(appliedJson);
         public AvatarMotion Motion => lab == null ? AvatarMotion.Idle : lab.Actor.Motion;
@@ -24,13 +26,17 @@ namespace FutureCity
                 if(choice==null)throw new ArgumentException("V3の外見がありません。");
                 string json=JsonUtility.ToJson(choice);
                 if(applied!=null&&json==appliedJson){error="";return true;}
-                if(cachedLibrary==null)cachedLibrary=Resources.Load<V3AvatarLibrary>(V3AvatarLibrary.ResourcePath);
+                if(cachedLibrary==null)
+                {
+                    cachedLibrary=Resources.Load<V3AvatarLibrary>(V3AvatarLibrary.ResourcePath);
+                    libraryValidated=false;
+                }
                 var library=cachedLibrary;
                 if(library==null)throw new InvalidOperationException("V3のモデルがありません。");
-                library.Validate();
+                if(!libraryValidated){library.Validate();libraryValidated=true;}
                 next=new GameObject("V3Appearance");next.SetActive(false);next.transform.SetParent(transform,false);
                 var anchor=new GameObject("V3Visual").transform;anchor.SetParent(next.transform,false);
-                var nextLab=next.AddComponent<MiraifuRuntimeAvatarLab>();nextLab.models=library.models;nextLab.anchor=anchor;nextLab.initialModelId=choice.baseAvatarId;
+                var nextLab=next.AddComponent<MiraifuRuntimeAvatarLab>();nextLab.models=library.models;nextLab.anchor=anchor;nextLab.initialModelId=choice.baseAvatarId;nextLab.skipAutoStart=true;
                 var receiver=next.AddComponent<MiraifuWebAvatarReceiver>();receiver.lab=nextLab;
                 var equipment=next.AddComponent<MiraifuAppearanceRuntime>();equipment.lab=nextLab;equipment.sets=library.appearances;
                 next.SetActive(true);
@@ -39,7 +45,7 @@ namespace FutureCity
                 foreach(var collider in next.GetComponentsInChildren<Collider>(true))collider.enabled=false;
                 foreach(var child in next.GetComponentsInChildren<Transform>(true))child.gameObject.layer=gameObject.layer;
                 // Commit only after the complete model + equipment accepted the request.
-                Clear();runtime=next;lab=nextLab;applied=JsonUtility.FromJson<MiraifuWebAvatarReceiver.WebChoice>(json);appliedJson=json;
+                Clear();runtime=next;lab=nextLab;applied=JsonUtility.FromJson<MiraifuWebAvatarReceiver.WebChoice>(json);appliedJson=json;AppliedVersion++;
                 error="";return true;
             }
             catch(Exception exception){if(next!=null)Remove(next);error=exception.Message;return false;}
@@ -50,7 +56,7 @@ namespace FutureCity
             var motion = sitting ? AvatarMotion.Sit : jumping ? AvatarMotion.Jump : speed > .2f ? AvatarMotion.Walk : AvatarMotion.Idle;
             if(lab.Actor.Motion!=motion)lab.SetMotion(motion);
         }
-        public void Clear(){if(runtime!=null){runtime.SetActive(false);Remove(runtime);}runtime=null;lab=null;applied=null;appliedJson=null;}
+        public void Clear(){if(runtime!=null){runtime.SetActive(false);Remove(runtime);}runtime=null;lab=null;applied=null;appliedJson=null;AppliedVersion++;}
         void OnDestroy(){Clear();}
         static void Remove(UnityEngine.Object value){if(Application.isPlaying)Destroy(value);else DestroyImmediate(value);}
     }

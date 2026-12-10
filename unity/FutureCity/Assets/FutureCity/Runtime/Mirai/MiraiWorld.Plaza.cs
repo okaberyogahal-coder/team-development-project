@@ -13,6 +13,7 @@ namespace FutureCity
         sealed class PlazaPose
         {
             public float x, y, z, yaw, speed;
+            public int action; // 0 = stand/walk, 1 = jump, 2 = sit
             public Vector3 Position => new Vector3(x, y, z);
             public Quaternion Rotation => Quaternion.Euler(0f, yaw, 0f);
         }
@@ -20,7 +21,7 @@ namespace FutureCity
         [Serializable]
         sealed class PlazaPeer
         {
-            public string id, gender, avatarId;
+            public string id, nickname, gender, avatarId;
             public PlazaPose pose;
             public AvatarAppearance appearance;
             public MiraifuWebAvatarReceiver.WebChoice appearanceV3;
@@ -64,7 +65,7 @@ namespace FutureCity
         readonly Dictionary<Collider, string> plazaHitboxes = new Dictionary<Collider, string>();
         readonly PlazaPose reusablePlazaPose = new PlazaPose();
         bool sentInitialPlazaPose;
-        int lastSentPoseX, lastSentPoseY, lastSentPoseZ, lastSentPoseYaw, lastSentPoseSpeed;
+        int lastSentPoseX, lastSentPoseY, lastSentPoseZ, lastSentPoseYaw, lastSentPoseSpeed, lastSentPoseAction;
         float sendPlazaPoseAt;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -131,7 +132,7 @@ namespace FutureCity
             var hitbox = model.AddComponent<CapsuleCollider>();
             hitbox.center = Vector3.up * 0.9f;
             hitbox.height = 1.8f;
-            hitbox.radius = 0.38f;
+            hitbox.radius = 0.42f;
             hitbox.isTrigger = true;
             plazaAvatars.Add(peer.id, new PlazaAvatar {peer = peer, model = model, hitbox = hitbox, imported = imported});
             plazaHitboxes.Add(hitbox, peer.id);
@@ -167,7 +168,7 @@ namespace FutureCity
                 var remote = avatar.model.transform;
                 if ((remote.position - target).sqrMagnitude > 64f) remote.SetPositionAndRotation(target, pose.Rotation);
                 else remote.SetPositionAndRotation(Vector3.Lerp(remote.position, target, blend), Quaternion.Slerp(remote.rotation, pose.Rotation, blend));
-                if (avatar.imported != null) avatar.imported.UpdateMotion(pose.speed, false);
+                if (avatar.imported != null) avatar.imported.UpdateMotion(pose.speed, pose.action == 2, pose.action == 1);
             }
 #if UNITY_WEBGL && !UNITY_EDITOR
             if (!PlazaSessionReady || Time.unscaledTime < sendPlazaPoseAt) return;
@@ -176,20 +177,23 @@ namespace FutureCity
             float yaw = Mathf.Repeat(player.BodyYaw, 360f);
             if (yaw >= 360f || yaw < 0f) yaw = 0f;
             float spd = player.WalkingSpeed;
+            int action = player.IsSitting ? 2 : player.IsJumping ? 1 : 0;
             int qx = Mathf.RoundToInt(position.x * 100f);
             int qy = Mathf.RoundToInt(position.y * 100f);
             int qz = Mathf.RoundToInt(position.z * 100f);
             int qYaw = Mathf.RoundToInt(yaw * 100f);
             int qSpd = Mathf.RoundToInt(spd * 100f);
-            if (sentInitialPlazaPose && qx == lastSentPoseX && qy == lastSentPoseY && qz == lastSentPoseZ && qYaw == lastSentPoseYaw && qSpd == lastSentPoseSpeed)
+            if (sentInitialPlazaPose && qx == lastSentPoseX && qy == lastSentPoseY && qz == lastSentPoseZ &&
+                qYaw == lastSentPoseYaw && qSpd == lastSentPoseSpeed && action == lastSentPoseAction)
                 return;
             sentInitialPlazaPose = true;
-            lastSentPoseX = qx; lastSentPoseY = qy; lastSentPoseZ = qz; lastSentPoseYaw = qYaw; lastSentPoseSpeed = qSpd;
+            lastSentPoseX = qx; lastSentPoseY = qy; lastSentPoseZ = qz; lastSentPoseYaw = qYaw; lastSentPoseSpeed = qSpd; lastSentPoseAction = action;
             reusablePlazaPose.x = position.x;
             reusablePlazaPose.y = position.y;
             reusablePlazaPose.z = position.z;
             reusablePlazaPose.yaw = yaw;
             reusablePlazaPose.speed = spd;
+            reusablePlazaPose.action = action;
             MelifePlazaPose(JsonUtility.ToJson(reusablePlazaPose));
 #endif
         }
@@ -197,13 +201,23 @@ namespace FutureCity
         bool TrySelectPlazaAvatar(Ray ray, float maxDistance)
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
-            if (plazaAvatars.Count == 0 || !Physics.Raycast(ray, out var hit, maxDistance,
-                    1 << PlayerWalker.PeopleLayer, QueryTriggerInteraction.Collide) ||
-                !plazaHitboxes.TryGetValue(hit.collider, out var id)) return false;
+            if (plazaAvatars.Count == 0) return false;
+            var hits = Physics.RaycastAll(ray, maxDistance, 1 << PlayerWalker.PeopleLayer, QueryTriggerInteraction.Collide);
+            string bestId = null;
+            float bestDist = float.PositiveInfinity;
+            for (int i = 0; i < hits.Length; i++)
+            {
+                if (hits[i].distance < bestDist && plazaHitboxes.TryGetValue(hits[i].collider, out var candidate))
+                {
+                    bestDist = hits[i].distance;
+                    bestId = candidate;
+                }
+            }
+            if (bestId == null) return false;
             player.StopAuto();
             PlayerWalker.LookWanted = false;
             PlayerWalker.SetFreeLook(false);
-            MelifePlazaSelect(id);
+            MelifePlazaSelect(bestId);
             return true;
 #else
             return false;

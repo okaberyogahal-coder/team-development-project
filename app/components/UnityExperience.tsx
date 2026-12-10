@@ -8,8 +8,9 @@ export function UnityExperience({mode}:{mode:'avatar'|'world';accountProfile?:{i
  const frame=useRef<HTMLIFrameElement>(null);
  const frameWindow=useRef<Window|null>(null);
  const [error,setError]=useState('');
+ const [attempt,setAttempt]=useState(0);
  useEffect(()=>{
-  let ready=false,sessionResolved=mode!=='world',ownerId:string|null=null,last='';
+  let ready=false,sessionResolved=mode!=='world',ownerId:string|null=null,last='',storageFailed=false;
   let nickname:string|undefined;
   let accountAvatar:AccountAvatar|undefined;
   let fallbackTimer:number|undefined;
@@ -25,18 +26,24 @@ export function UnityExperience({mode}:{mode:'avatar'|'world';accountProfile?:{i
     const win=target.current?.contentWindow??frameWindow.current;
     win?.postMessage({type:'melife:initialize',mode,profile},location.origin);
     last=key;
+    storageFailed=false;
     setError('');
-   }catch{setError('このブラウザに保存されたアバターを読み込めません。保存設定を確認してください。');}
+   }catch{
+    storageFailed=true;
+    setError('このブラウザに保存されたアバターを読み込めません。保存設定を確認してください。');
+   }
   };
   const receive=(event:MessageEvent)=>{
    const win=target.current?.contentWindow??frameWindow.current;
    if(event.origin!==location.origin||event.source!==win)return;
    if(win)frameWindow.current=win;
    if(event.data?.type==='melife:ready'){
-    ready=true;last='';setError('');
+    if(ready&&storageFailed)return;
+    ready=true;last='';
+    if(!storageFailed)setError('');
     if(sessionResolved)initialize();
     else if(fallbackTimer===undefined){
-     fallbackTimer=window.setTimeout(()=>{sessionResolved=true;initialize();},1500);
+     fallbackTimer=window.setTimeout(()=>{sessionResolved=true;initialize();},5000);
     }
    }
    if(event.data?.type==='melife:session-header'){
@@ -63,9 +70,16 @@ export function UnityExperience({mode}:{mode:'avatar'|'world';accountProfile?:{i
    frameWindow.current=null;
    try{win?.postMessage({type:'melife:quit'},location.origin);}catch{/* frame already detached */}
   };
- },[mode]);
+ },[mode,attempt]);
+ const reloadWorld=()=>{
+  const win=frameWindow.current;
+  frameWindow.current=null;
+  try{win?.postMessage({type:'melife:quit'},location.origin);}catch{/* ignore */}
+  setError('');
+  setAttempt(n=>n+1);
+ };
  return <>
-  {error&&<p role="alert" className="unity-error">{error}</p>}
-  <iframe key={mode} ref={frame} className="unity-frame" title={mode==='avatar'?'3Dアバター作成':'ミライフ Unityワールド'} src={`/unity/FutureCity/index.html${mode==='avatar'?'?experience=avatar':''}`} allow="fullscreen; autoplay" allowFullScreen onLoad={()=>{frameWindow.current=frame.current?.contentWindow??null;}} />
+  {error&&<div role="alert" className="unity-error"><span>{error}</span><button type="button" onClick={reloadWorld}>再読み込み</button></div>}
+  <iframe key={`${mode}-${attempt}`} ref={frame} className="unity-frame" title={mode==='avatar'?'3Dアバター作成':'ミライフ Unityワールド'} src={`/unity/FutureCity/index.html${mode==='avatar'?'?experience=avatar':''}`} allow="fullscreen; autoplay" allowFullScreen onLoad={()=>{frameWindow.current=frame.current?.contentWindow??null;}} />
  </>;
 }

@@ -55,7 +55,13 @@ namespace FutureCity
         public void Initialize(string json)
         {
             var profile = Decode(json);
-            if (profile == null || world == null) return;
+            if (profile == null || world == null)
+            {
+#if UNITY_WEBGL && !UNITY_EDITOR
+                MelifeAvatarApplied(JsonUtility.ToJson(new V3Receipt { accepted = false, error = "プロフィールを読み込めませんでした。" }));
+#endif
+                return;
+            }
             bool accepted=world.TryApplyWebProfile(profile,out var error);
             if(accepted)
             {

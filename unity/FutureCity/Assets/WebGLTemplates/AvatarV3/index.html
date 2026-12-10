@@ -9,43 +9,137 @@
   <link rel="preload" href="Build/{{{ DATA_FILENAME }}}" as="fetch" crossorigin>
   <style>
     * { box-sizing: border-box; }
-    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #edf5fa; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
-    #loading { position: absolute; inset: 0; display: grid; place-content: center; background: #edf5fa; color: #17364c; font-size: 13px; text-align: center; padding: 24px; line-height: 1.6; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #effbfc;
+      color: #153b78;
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", system-ui, sans-serif;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+      touch-action: none;
+      cursor: grab;
+    }
+    canvas:active { cursor: grabbing; }
+    #loading {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(circle, #448ac31a 1px, transparent 1.5px) 0 0 / 18px 18px, #effbfc;
+      color: #153b78;
+      padding: 20px;
+      text-align: center;
+      transition: opacity 180ms ease-out;
+    }
     #loading[hidden] { display: none !important; }
-    .spinner { width: 32px; height: 32px; border: 3px solid #bfdbfe; border-top-color: #2563eb; border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 12px; }
+    .loading-card {
+      width: min(300px, 100%);
+      padding: 20px 18px;
+      border: 1.5px solid #214e8a;
+      border-radius: 18px;
+      background: #fffef9;
+      box-shadow: 3px 3px 0 #c6e2eb;
+    }
+    .spinner {
+      width: 30px;
+      height: 30px;
+      border: 3px solid #d5e8f6;
+      border-top-color: #0755cf;
+      border-radius: 50%;
+      animation: spin 0.85s linear infinite;
+      margin: 0 auto 10px;
+    }
+    .spinner[hidden] { display: none !important; }
+    #loading-text { font-size: 13px; font-weight: 800; line-height: 1.6; color: #153b78; }
+    #loading-text span { display: block; margin-top: 4px; font-size: 12px; font-weight: 600; color: #456381; }
+    #loading-progress {
+      display: block;
+      width: 100%;
+      height: 9px;
+      margin: 12px auto 0;
+      accent-color: #0755cf;
+    }
+    #loading-progress[hidden] { display: none !important; }
+    #loading-retry {
+      margin-top: 12px;
+      padding: 7px 16px;
+      border: 1.5px solid #143e85;
+      border-radius: 10px;
+      background: #0755cf;
+      color: #ffffff;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    #loading-retry:hover { background: #0645a7; }
+    #loading-retry[hidden] { display: none !important; }
     @keyframes spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .spinner { animation: none; border-color: #0755cf; } }
   </style>
 </head>
 <body>
   <canvas id="unity-canvas" tabindex="0" aria-label="3Dアバタープレビュー"></canvas>
-  <div id="loading" role="status">
-    <div class="spinner"></div>
-    <div id="loading-text">3Dアバターを読み込んでいます…</div>
+  <div id="loading" role="status" aria-live="polite">
+    <div class="loading-card">
+      <div id="loading-spinner" class="spinner" aria-hidden="true"></div>
+      <div id="loading-text">3Dアバターを読み込んでいます…</div>
+      <progress id="loading-progress" max="1" value="0"></progress>
+      <button id="loading-retry" type="button" hidden>再読み込み</button>
+    </div>
   </div>
   <script src="bridge.js"></script>
   <script src="Build/{{{ LOADER_FILENAME }}}"></script>
   <script>
     (function () {
       'use strict';
+      var loadingEl = document.getElementById('loading');
+      var spinnerEl = document.getElementById('loading-spinner');
+      var progressEl = document.getElementById('loading-progress');
+      var retryEl = document.getElementById('loading-retry');
       var textEl = document.getElementById('loading-text');
       var canvas = document.getElementById('unity-canvas');
-      function setStatus(title, detail) {
+      var embedded = window.parent !== window;
+      var revealFallback = null;
+
+      retryEl.addEventListener('click', function () { window.location.reload(); });
+
+      window.miraifuRevealPreview = function () {
+        if (revealFallback) { clearTimeout(revealFallback); revealFallback = null; }
+        loadingEl.hidden = true;
+      };
+
+      function showError(title, detail) {
+        if (revealFallback) { clearTimeout(revealFallback); revealFallback = null; }
+        document.body.dataset.unityState = 'error';
+        spinnerEl.hidden = true;
+        progressEl.hidden = true;
+        retryEl.hidden = false;
+        loadingEl.hidden = false;
         textEl.textContent = '';
         var heading = document.createElement('strong');
         heading.textContent = title;
         textEl.appendChild(heading);
         if (detail) {
-          textEl.appendChild(document.createElement('br'));
-          textEl.appendChild(document.createTextNode(detail));
+          var sub = document.createElement('span');
+          sub.textContent = detail;
+          textEl.appendChild(sub);
         }
+        if (embedded) window.parent.postMessage({ type: 'miraifu:error' }, window.location.origin);
       }
+
       if (typeof createUnityInstance !== 'function') {
-        document.body.dataset.unityState = 'error';
-        if (window.parent !== window) window.parent.postMessage({ type: 'miraifu:error' }, window.location.origin);
-        setStatus('起動エラー', 'Unityローダーが見つかりませんでした。再読み込みしてください。');
+        showError('起動エラー', 'Unityローダーが見つかりませんでした。再読み込みしてください。');
         return;
       }
+
       var quitting = false;
       function syncPaused() {
         if (!window.unityInstance || quitting) return;
@@ -54,6 +148,7 @@
       function quitInstance() {
         if (quitting) return;
         quitting = true;
+        if (revealFallback) { clearTimeout(revealFallback); revealFallback = null; }
         var inst = window.unityInstance;
         window.unityInstance = null;
         if (!inst) return;
@@ -62,9 +157,10 @@
       document.addEventListener('visibilitychange', syncPaused);
       window.addEventListener('pagehide', function (event) { if (!event.persisted) quitInstance(); });
       window.addEventListener('message', function (event) {
-        if (window.parent === window || event.origin !== window.location.origin || event.source !== window.parent) return;
+        if (!embedded || event.origin !== window.location.origin || event.source !== window.parent) return;
         if (event.data && event.data.type === 'miraifu:quit') quitInstance();
       });
+
       document.body.dataset.unityState = 'loading';
       createUnityInstance(canvas, {
         dataUrl: 'Build/{{{ DATA_FILENAME }}}',
@@ -76,18 +172,26 @@
         cacheControl: function (url) { return /\.(data|bundle)(\?|$)/i.test(url) ? (/[?&]v=/.test(url) ? 'immutable' : 'must-revalidate') : 'no-store'; },
         devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.5)
       }, function (progress) {
-        textEl.textContent = progress >= 0.9 ? '3Dアバターを準備中…' : '3Dアバターを読み込み中… (' + Math.round(progress * 100) + '%)';
+        var clamped = Math.max(0, Math.min(1, progress || 0));
+        progressEl.value = clamped;
+        textEl.textContent = clamped >= 0.9 ? '3Dアバターを準備中…' : '3Dアバターを読み込み中… (' + Math.round(clamped * 100) + '%)';
+        if (embedded) window.parent.postMessage({ type: 'miraifu:progress', progress: clamped }, window.location.origin);
       }).then(function (instance) {
         if (quitting) { try { instance.Quit().catch(function () {}); } catch (_) {} return; }
         window.unityInstance = instance;
         document.body.dataset.unityState = 'ready';
-        document.getElementById('loading').hidden = true;
+        progressEl.value = 1;
+        textEl.textContent = 'アバターを表示しています…';
         syncPaused();
         if (typeof window.avatarInstanceReady === 'function') window.avatarInstanceReady();
+        if (!embedded) {
+          window.miraifuRevealPreview();
+        } else {
+          // Wait briefly for host avatar state to render so the wrong default model never flashes.
+          revealFallback = setTimeout(function () { window.miraifuRevealPreview(); }, 3500);
+        }
       }).catch(function (error) {
-        document.body.dataset.unityState = 'error';
-        if (window.parent !== window) window.parent.postMessage({ type: 'miraifu:error' }, window.location.origin);
-        setStatus('3Dの起動に失敗しました。', '再読み込みしてください。');
+        showError('3Dの起動に失敗しました。', '再読み込みをお試しください。');
         console.error(error);
       });
     }());
