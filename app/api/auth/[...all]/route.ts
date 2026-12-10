@@ -68,12 +68,20 @@ async function handler(request: Request) {
         );
       }
       const session = await result.json() as { user?: { id: string; status?: string | null; deletedAt?: string | null } } | null;
-      if (!session?.user) return authJson({ authenticated: false });
+      const forwardCookies = (response: Response) => {
+        for (const cookie of result.headers.getSetCookie()) response.headers.append("Set-Cookie", cookie);
+        return response;
+      };
+      if (!session?.user) return forwardCookies(authJson({ authenticated: false }));
+      let authenticated: boolean;
       if (session.user.status !== undefined) {
-        return authJson({ authenticated: !session.user.deletedAt && session.user.status !== "SUSPENDED" });
+        authenticated = !session.user.deletedAt && session.user.status !== "SUSPENDED";
+      } else {
+        const user = await getDatabase().user.findUnique({ where: { id: session.user.id }, select: { deletedAt: true, status: true } });
+        authenticated = Boolean(user && !user.deletedAt && user.status !== "SUSPENDED");
       }
-      const user = await getDatabase().user.findUnique({ where: { id: session.user.id }, select: { deletedAt: true, status: true } });
-      return authJson({ authenticated: Boolean(user && !user.deletedAt && user.status !== "SUSPENDED") });
+      const response = authJson({ authenticated });
+      return authenticated ? forwardCookies(response) : response;
     }
     if (retryAfter && !result.headers.has("retry-after")) result.headers.set("Retry-After", retryAfter);
     result.headers.set("Cache-Control", "no-store");

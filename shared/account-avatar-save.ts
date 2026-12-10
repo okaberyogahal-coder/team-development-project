@@ -21,6 +21,12 @@ export function avatarSaveInput(value: unknown): {appearance: AvatarAppearance; 
   return {appearance, version: input.version as number};
 }
 
+export class AvatarSaveError extends Error {
+  constructor(message: string, public readonly status?: number) {
+    super(message);
+  }
+}
+
 export async function saveAvatar(ownerId: string, appearance: AvatarAppearance, version: number): Promise<AccountAvatar> {
   let response: Response;
   try {
@@ -32,18 +38,18 @@ export async function saveAvatar(ownerId: string, appearance: AvatarAppearance, 
       signal: AbortSignal.timeout(15000),
     });
   } catch {
-    throw new Error('保存結果を確認できませんでした。編集内容は残っています。通信状態を確認して、もう一度お試しください。');
+    throw new AvatarSaveError('保存結果を確認できませんでした。編集内容は残っています。通信状態を確認して、もう一度お試しください。');
   }
   let data: Record<string, unknown> = {};
   try {
     const parsed = await response.json();
     if (parsed && typeof parsed === 'object') data = parsed as Record<string, unknown>;
   } catch {
-    if (response.ok) throw new Error('保存結果を確認できませんでした。マイページで確認してください。');
+    if (response.ok) throw new AvatarSaveError('保存結果を確認できませんでした。マイページで確認してください。');
   }
-  if (!response.ok) throw new Error(typeof data.message === 'string' && data.message ? data.message : '保存できませんでした。もう一度お試しください。');
+  if (!response.ok) throw new AvatarSaveError(typeof data.message === 'string' && data.message ? data.message : '保存できませんでした。もう一度お試しください。', response.status);
   if (data.ownerId !== ownerId || !validAppearance(data.appearance) || !Number.isSafeInteger(data.version)) {
-    throw new Error('保存結果を確認できませんでした。マイページで確認してください。');
+    throw new AvatarSaveError('保存結果を確認できませんでした。マイページで確認してください。');
   }
   const saved: AccountAvatar = {ownerId: data.ownerId, appearance: data.appearance, version: data.version as number};
   try {

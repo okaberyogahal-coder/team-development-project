@@ -6,6 +6,8 @@ import { AuthInputError, CONSENT_VERSION, signupInput } from "../../../../shared
 
 export const runtime = "nodejs";
 
+class RegistrationRejectedError extends Error {}
+
 export async function POST(request: Request) {
   if (!checkOrigin(request)) return authJson({ message: "この画面からもう一度操作してください。" }, 403);
   let input: ReturnType<typeof signupInput>;
@@ -25,12 +27,14 @@ export async function POST(request: Request) {
     }
     // Credentials, profile, preferences and consent are committed together.
     await database.$transaction(async tx => {
+      const existing = await tx.user.findUnique({ where: { email: input.email }, select: { id: true } });
+      if (existing) throw new RegistrationRejectedError();
       const result = await createAuth(tx, false).api.signUpEmail({
         body: { email: input.email, password: input.password, name: input.nickname },
         headers: request.headers,
         asResponse: true,
       });
-      if (!result.ok) throw new Error("REGISTRATION_REJECTED");
+      if (!result.ok) throw new RegistrationRejectedError();
       const created = await result.json() as { user: { id: string } };
       const userId = created.user.id;
       await tx.userProfile.create({ data: {
@@ -50,7 +54,13 @@ export async function POST(request: Request) {
       // The account already exists: offer login instead of reporting a failed registration.
       return authJson({ created: true, signedIn: false });
     }
-  } catch {
-    return authJson({ message: "登録できませんでした。入力内容を確認するか、ログインしてください。" }, 400);
+  } catch (error) {
+    if (error instanceof RegistrationRejectedError || error instanceof AuthInputError) {
+      return authJson({ message: "登録できませんでした。入力内容を確認するか、ログインしてください。" }, 400);
+    }
+    if (error && typeof error === "object" && "code" in error && (error.code === "P2002" || error.code === "P2003")) {
+      return authJson({ message: "登録できませんでした。入力内容を確認するか、ログインしてください。" }, 400);
+    }
+    return authJson({ message: "登録処理を一時的に利用できません。しばらく待ってからもう一度お試しください。" }, 503);
   }
 }

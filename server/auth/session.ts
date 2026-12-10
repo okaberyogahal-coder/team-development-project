@@ -56,6 +56,20 @@ export async function readAccountWorldSession(requestHeaders: Headers, database:
   };
 }
 
+export async function pruneExpiredSessions(
+  database: () => PrismaClient,
+  retentionMs = 24 * 60 * 60 * 1000,
+): Promise<boolean> {
+  if (!process.env.DATABASE_URL) return false;
+  try {
+    const cutoff = new Date(Date.now() - retentionMs);
+    await database().authSession.deleteMany({where: {expiresAt: {lt: cutoff}}});
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function readAccountSession(requestHeaders: Headers, database: () => PrismaClient) {
   if (!sessionCookiePattern.test(requestHeaders.get('cookie') || '')) return null;
   const db = database();

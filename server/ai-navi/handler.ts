@@ -131,7 +131,7 @@ export function createNaviHandlers(deps: Dependencies) {
       inFlight.add(session.userId);
       try {
         const scope = {...session, provider, model};
-        const data = await deps.read(session.userId);
+        const data = await deps.read(session.userId, {fresh: true});
         const context = buildNaviContext(data, question);
         const inputRevision = questionRevision(scope, data, context);
         if (body.revision !== inputRevision && body.revision !== revision(scope, data)) return failure('STALE', 409);

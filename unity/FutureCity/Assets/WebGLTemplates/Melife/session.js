@@ -27,6 +27,7 @@
   var avatarChannel = null;
   var hostedHeader = false;
   var wsConnected = false;
+  var wsKicked = false;
   var lastPayload = '';
   var lastVisibilityRefreshAt = 0;
 
@@ -64,6 +65,7 @@
       else if (event.data.action === 'refresh') refresh();
     } else if (event.data && event.data.type === 'melife:ws-connected') {
       wsConnected = Boolean(event.data.connected);
+      wsKicked = Boolean(event.data.kicked);
     }
   });
 
@@ -83,10 +85,11 @@
 
   function apply(session) {
     var payload = JSON.stringify(session);
-    if (payload === lastPayload) return;
+    if (payload === lastPayload) return false;
     lastPayload = payload;
     latest = Object.assign({}, session, { revision: ++revision });
     sendLatest();
+    return true;
   }
 
   function validTags(value) {
@@ -122,8 +125,10 @@
         window.top.location.assign('/account/edit');
         return;
       }
+      var hadError = !error.hidden;
       error.hidden = true;
-      apply({ authenticated: data.authenticated, profile: data.profile, status: data.authenticated ? 'authenticated' : 'guest' });
+      var changed = apply({ authenticated: data.authenticated, profile: data.profile, status: data.authenticated ? 'authenticated' : 'guest' });
+      if (!changed && hadError) publishHeader();
     } catch (failure) {
       if (generation !== requestGeneration) return;
       // Clear the previous person's data even when verification cannot complete.
@@ -219,7 +224,7 @@
       if (latest && latest.authenticated && latest.profile && event.data && event.data.ownerId === latest.profile.userId) refresh();
     });
   } catch (failure) { /* Periodic session refresh remains available. */ }
-  var interval = setInterval(function () { if (!document.hidden && !wsConnected) refresh(); }, 15000);
+  var interval = setInterval(function () { if (!document.hidden && !wsConnected && !wsKicked) refresh(); }, 15000);
   window.addEventListener('pagehide', function (event) {
     if (event.persisted) return;
     ++requestGeneration;

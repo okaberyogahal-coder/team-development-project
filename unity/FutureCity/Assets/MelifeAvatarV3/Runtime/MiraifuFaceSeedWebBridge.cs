@@ -118,7 +118,7 @@ namespace MiraifuFaceSeedWeb
             {
                 var p=mouse.position.ReadValue();
                 if(mouse.leftButton.wasPressedThisFrame){mouseDragging=true;pointer=p;MarkActive();}
-                if(mouse.leftButton.wasReleasedThisFrame){mouseDragging=false;if(dragDirty){dragDirty=false;Publish(true,"");}}
+                if(mouseDragging&&(!mouse.leftButton.isPressed||mouse.leftButton.wasReleasedThisFrame)){mouseDragging=false;if(dragDirty){dragDirty=false;Publish(true,"");}}
                 if(mouseDragging){float delta=p.x-pointer.x;pointer=p;RotateByDeltaX(delta);}
             }
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -127,6 +127,17 @@ namespace MiraifuFaceSeedWeb
                 if (OnDemandRendering.renderFrameInterval != 6) OnDemandRendering.renderFrameInterval = 6;
             }
 #endif
+        }
+        void OnApplicationFocus(bool hasFocus)
+        {
+            if(!hasFocus)
+            {
+                if(mouseDragging||touchDragging)
+                {
+                    mouseDragging=false;touchDragging=false;
+                    if(dragDirty){dragDirty=false;Publish(true,"");}
+                }
+            }
         }
         void Publish(bool accepted,string error)
         {

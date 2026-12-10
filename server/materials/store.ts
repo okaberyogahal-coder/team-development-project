@@ -13,12 +13,13 @@ export const materialFileSelect = {id: true, kind: true, status: true, mimeType:
 
 const materialSelect = {
   id: true, title: true, description: true, category: true, kind: true, status: true, version: true,
-  media: {select: materialFileSelect},
+  media: {select: {...materialFileSelect, storageKey: true}},
 } satisfies Prisma.LearningMaterialSelect;
 
+type MaterialFileRow = Prisma.MediaAssetGetPayload<{select: typeof materialFileSelect}>;
 type MaterialRow = Prisma.LearningMaterialGetPayload<{select: typeof materialSelect}>;
 
-export function readyMaterialFile(kind: MaterialKind, media: MaterialRow['media']) {
+export function readyMaterialFile(kind: MaterialKind, media: MaterialFileRow | null) {
   if (media?.status !== 'READY' || media.kind !== kind || media.mimeType !== materialFiles[kind].mime) return null;
   const size = Number(media.byteSize);
   return Number.isSafeInteger(size) && size > 0 ? {id: media.id, size} : null;
@@ -68,7 +69,12 @@ export async function saveMaterial(db: PrismaClient, authorId: string, id: strin
       throw conflict();
     }
     invalidateNaviPopularityCache();
-    if (deleted) return null;
+    if (deleted) {
+      if (previous.media?.storageKey) {
+        try { void getMaterialStorage().remove(previous.media.storageKey).catch(() => {}); } catch { /* ignore */ }
+      }
+      return null;
+    }
     return editableMaterial({...previous, status: 'HIDDEN', version: previous.version + 1});
   }
 
@@ -85,6 +91,9 @@ export async function saveMaterial(db: PrismaClient, authorId: string, id: strin
     title, description, category, kind, status, ...(!sameKind ? {mediaAssetId: null} : {}), version: {increment: 1},
   }});
   if (!result.count) throw conflict();
+  if (!sameKind && previous.media?.storageKey) {
+    try { void getMaterialStorage().remove(previous.media.storageKey).catch(() => {}); } catch { /* ignore */ }
+  }
   if (status !== previous.status) invalidateNaviPopularityCache();
   return editableMaterial({...previous, title, description, category, kind, status,
     media: sameKind ? previous.media : null, version: previous.version + 1});
@@ -100,17 +109,21 @@ export async function attachMaterialFile(db: PrismaClient, authorId: string, id:
   const mediaId = randomUUID();
   const key = `materials/${authorId}/${mediaId}.${extension}`;
   try {
-    await storage.put(key, staged, mime);
+    await storage.put(key, staged, mime, request.signal);
+    if (request.signal.aborted) throw new MaterialError(499, 'ファイルの送信が中断されました。');
     const media = await db.$transaction(async tx => {
       const uploaded = await tx.mediaAsset.create({data: {
         id: mediaId, ownerId: authorId, storageKey: key, kind: previous.kind, mimeType: mime, byteSize: staged.size, status: 'READY',
-      }, select: materialFileSelect});
+      }, select: {...materialFileSelect, storageKey: true}});
       const result = await tx.learningMaterial.updateMany({where: {id, authorId, version, deletedAt: null}, data: {
         mediaAssetId: mediaId, version: {increment: 1},
       }});
       if (!result.count) throw conflict();
       return uploaded;
     });
+    if (previous.media?.storageKey && previous.media.storageKey !== key) {
+      void storage.remove(previous.media.storageKey).catch(() => {});
+    }
     return editableMaterial({...previous, media, version: version + 1});
   } catch (error) {
     // A connection loss can mask a successful commit. Keep the file if the database cannot confirm its absence.

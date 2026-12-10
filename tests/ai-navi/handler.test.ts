@@ -149,3 +149,30 @@ test('returns 422 for popularity question when all popular items refer to unpubl
   assert.equal(api.calls(), 0);
   assert.equal(api.quota(), 0);
 });
+
+test('POST reads fresh popularity before invoking LLM or consuming quota when cache drifted', async () => {
+  const cached: NaviData = {
+    history: [privateHistory], interests: [{id: 'interest:1', label: '写真'}],
+    materials: [{id: 'flowers', title: '季節の花', description: '花を観察する', topics: ['園芸'], published: true, version: 1}],
+    popularity: {start: 0, end: 1, activeUsers: 5, items: [{materialId: 'flowers', users: 4, ratio: 0.8, popular: true}]},
+    candidateIds: {discover: ['flowers'], history: ['flowers'], interest: ['flowers'], popularity: ['flowers']},
+  };
+  const fresh: NaviData = {
+    ...cached,
+    popularity: {start: 0, end: 1, activeUsers: 6, items: [{materialId: 'flowers', users: 5, ratio: 5 / 6, popular: true}]},
+  };
+  let calls = 0;
+  let quota = 0;
+  const api = createNaviHandlers({
+    session: async () => ({userId: 'private-owner', sessionId: 'private-session'}),
+    read: async (_userId, options) => (options?.fresh ? fresh : cached),
+    allow: async () => { quota++; return true; },
+    config: {apiKey: 'fake-secret', model: 'fake-model'},
+    generate: async () => { calls++; return []; },
+  });
+  const {revision} = await (await api.GET(getRequest())).json();
+  const stale = await api.POST(postRequest(revision, {question: 'popularity'}));
+  assert.equal(stale.status, 409);
+  assert.equal(calls, 0);
+  assert.equal(quota, 0);
+});

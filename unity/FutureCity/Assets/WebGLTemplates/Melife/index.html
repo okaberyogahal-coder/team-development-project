@@ -54,11 +54,12 @@
       try { window.unityInstance.SendMessage('MelifeSessionBridge', 'SetPaused', document.hidden || hostOccluded ? '1' : '0'); } catch {}
     }
     function quitInstance() {
-      if (!window.unityInstance || quitting) return;
+      if (quitting) return;
       quitting = true;
       clearInterval(hostReadyTimer);
       const inst = window.unityInstance;
       window.unityInstance = null;
+      if (!inst) return;
       try { if (typeof inst.Quit === 'function') inst.Quit().catch(() => {}); } catch {}
     }
     document.addEventListener('visibilitychange', syncPaused);

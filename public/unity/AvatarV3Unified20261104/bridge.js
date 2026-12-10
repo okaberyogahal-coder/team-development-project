@@ -4,7 +4,12 @@
   function send() {
     if (!ready || !window.unityInstance || !latest) return;
     var json = JSON.stringify(latest);
-    if (json === lastSent) return;
+    if (json === lastSent) {
+      if (window.miraifuAppliedAvatar && window.parent !== window) {
+        window.parent.postMessage({ type: 'miraifu:avatar-state', revision: revision, state: window.miraifuAppliedAvatar }, window.location.origin);
+      }
+      return;
+    }
     window.unityInstance.SendMessage('MiraifuFaceSeedWeb', 'ApplyJson', json);
     lastSent = json;
   }

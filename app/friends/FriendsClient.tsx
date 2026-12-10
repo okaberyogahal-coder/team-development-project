@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Logo } from "../components/Logo";
+import { accountFlowHref } from "../../shared/account-navigation";
 
 type FriendProfile = { id: string; nickname: string };
 type FriendCandidate = FriendProfile & { connectionStatus: "none" | "friend" | "incoming" | "outgoing" };
@@ -14,12 +15,14 @@ type FriendData = {
 };
 
 export function FriendsClient({
+  ownerId,
   nickname,
   initialData,
   apiPath = "/api/friends",
   demoMode = false,
   focusIncoming = false,
 }: {
+  ownerId?: string;
   nickname: string;
   initialData: FriendData;
   apiPath?: string;
@@ -32,8 +35,11 @@ export function FriendsClient({
   const [loading, setLoading] = useState(false);
   const [mutating, setMutating] = useState(false);
   const [error, setError] = useState("");
+  const [needsLogin, setNeedsLogin] = useState(false);
+  const [needsReload, setNeedsReload] = useState(false);
   const [notice, setNotice] = useState("");
   const busy = loading || mutating;
+  const busyRef = useRef(false);
   const minLength = demoMode ? 2 : 1;
   const maxLength = demoMode ? 40 : 20;
   const incomingHeading = useRef<HTMLHeadingElement>(null);
@@ -42,7 +48,7 @@ export function FriendsClient({
     if (focusIncoming) incomingHeading.current?.focus();
   }, [focusIncoming]);
 
-  async function fetchFriendData(query: string) {
+  const fetchFriendData = useCallback(async (query: string) => {
     const suffix = query ? `?nickname=${encodeURIComponent(query)}` : "";
     const response = await fetch(`${apiPath}${suffix}`, { cache: "no-store" });
     const result = await response.json().catch(() => null) as (FriendData & { message?: string }) | null;
@@ -50,11 +56,13 @@ export function FriendsClient({
       return { ok: false as const, status: response.status, message: result?.message || "フレンド情報を読み込めませんでした。" };
     }
     return { ok: true as const, data: result };
-  }
+  }, [apiPath]);
 
-  async function loadData(query = "", options?: { fallbackWithoutSearch?: boolean }) {
+  const loadData = useCallback(async (query = "", options?: { fallbackWithoutSearch?: boolean; preserveNotice?: boolean; preserveError?: boolean }) => {
     setLoading(true);
-    setError("");
+    if (!options?.preserveError) setError("");
+    setNeedsLogin(false);
+    setNeedsReload(false);
     try {
       let attempt = await fetchFriendData(query);
       let appliedQuery = query;
@@ -66,52 +74,89 @@ export function FriendsClient({
         }
       }
       if (!attempt.ok) {
-        setNotice("");
-        setError(attempt.message);
+        if (!options?.preserveNotice) setNotice("");
+        if (attempt.status === 401) setNeedsLogin(true);
+        else setNeedsReload(true);
+        if (!options?.preserveError) setError(attempt.message);
         return;
       }
       setData(attempt.data);
       setSearchNickname(appliedQuery);
     } catch {
-      setNotice("");
-      setError("フレンド情報を読み込めませんでした。");
+      if (!options?.preserveNotice) setNotice("");
+      setNeedsReload(true);
+      if (!options?.preserveError) setError("フレンド情報を読み込めませんでした。");
     } finally {
       setLoading(false);
     }
-  }
+  }, [fetchFriendData]);
+
+  useEffect(() => {
+    if (demoMode) return;
+    let channel: BroadcastChannel | null = null;
+    try {
+      channel = new BroadcastChannel("melife-auth");
+      channel.addEventListener("message", event => {
+        if (event.data === "changed") {
+          setNeedsReload(true);
+          setError("ログイン状態が変わりました。画面を開き直してください。");
+        }
+      });
+    } catch { /* BroadcastChannel optional */ }
+    return () => channel?.close();
+  }, [demoMode]);
 
   async function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busyRef.current || busy) return;
     const query = searchText.trim();
     if (query.length < minLength || query.length > maxLength) {
       setError(`ニックネームは${minLength}〜${maxLength}文字で入力してください。`);
       setNotice("");
       return;
     }
+    busyRef.current = true;
     setNotice("");
-    await loadData(query);
+    try {
+      await loadData(query);
+    } finally {
+      busyRef.current = false;
+    }
   }
 
   async function mutate(method: "POST" | "PATCH" | "DELETE", body: object) {
-    if (busy) return;
+    if (busyRef.current || busy) return;
+    busyRef.current = true;
     setMutating(true);
     setError("");
+    setNeedsLogin(false);
+    setNeedsReload(false);
     setNotice("");
     try {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (ownerId && !demoMode) headers["X-Profile-Owner"] = ownerId;
       const response = await fetch(apiPath, {
         method,
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify(body),
       });
       const result = await response.json().catch(() => ({})) as { message?: string };
-      if (!response.ok) throw new Error(result.message || "処理できませんでした。");
+      if (!response.ok) {
+        if (response.status === 401) setNeedsLogin(true);
+        if (response.status === 409) {
+          setError(result.message || "状態が更新されました。最新の一覧を読み込みます。");
+          await loadData(searchNickname, { fallbackWithoutSearch: true, preserveError: true });
+          return;
+        }
+        throw new Error(result.message || "処理できませんでした。");
+      }
       setNotice(result.message || "更新しました。");
-      await loadData(searchNickname, { fallbackWithoutSearch: true });
+      await loadData(searchNickname, { fallbackWithoutSearch: true, preserveNotice: true });
     } catch (caught) {
       setNotice("");
       setError(caught instanceof Error ? caught.message : "処理できませんでした。");
     } finally {
+      busyRef.current = false;
       setMutating(false);
     }
   }
@@ -134,7 +179,11 @@ export function FriendsClient({
         </div>
 
         {notice && <p className="friends-feedback friends-feedback-success" role="status">{notice}</p>}
-        {error && <p className="friends-feedback friends-feedback-error" role="alert">{error}</p>}
+        {error && <p className="friends-feedback friends-feedback-error" role="alert">
+          {error}
+          {needsLogin && !demoMode && <> <Link href={accountFlowHref("/login", "friends")}>ログインする</Link></>}
+          {needsReload && <> <button type="button" className="friends-text-button" onClick={() => window.location.reload()}>画面を再読み込み</button></>}
+        </p>}
 
         <section className="friends-search-card" aria-labelledby="friends-search-title">
           <div className="friends-section-heading">

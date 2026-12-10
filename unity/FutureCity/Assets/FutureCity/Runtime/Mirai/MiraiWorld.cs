@@ -167,6 +167,7 @@ namespace FutureCity
             if (changed)
             {
                 ClearPlazaAvatars();
+                sentInitialPlazaPose = false;
                 if (webAppearanceOwner != userId) ResetWebAppearance();
                 completed.Clear();
                 later.Clear();
@@ -191,6 +192,7 @@ namespace FutureCity
                         currentSeat = null;
                     }
                     player.StopAuto();
+                    PlayerWalker.LookWanted = false;
                     PlayerWalker.SetFreeLook(false);
                 }
                 SetPanel(Panel.Intro);

@@ -81,4 +81,14 @@ test("users can cancel outgoing requests or remove friends", async () => {
   assert.equal((await createFriendHandlers(dependencies({
     remove: async () => { throw new FriendActionError("NOT_FRIENDS"); },
   })).DELETE(request("DELETE", { targetId }))).status, 409);
+
+  const mismatched = (method: string, body: unknown) => new Request("http://localhost:3002/api/friends", {
+    method,
+    headers: { origin: "http://localhost:3002", "Content-Type": "application/json", "X-Profile-Owner": targetId },
+    body: JSON.stringify(body),
+  });
+  const guarded = createFriendHandlers(dependencies());
+  assert.equal((await guarded.POST(mismatched("POST", { targetId }))).status, 409);
+  assert.equal((await guarded.PATCH(mismatched("PATCH", { targetId, action: "accept" }))).status, 409);
+  assert.equal((await guarded.DELETE(mismatched("DELETE", { targetId }))).status, 409);
 });

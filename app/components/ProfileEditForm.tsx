@@ -25,6 +25,7 @@ export function ProfileEditForm({initialProfile,loginHref,savedHref,cancelHref,e
   if(!initialProfile)return null;
   try{return buildEditor(initialProfile);}catch{return null;}
  });
+ const initialEditorReady=useRef(editor!==null);
  const [loading,setLoading]=useState(!editor);
  const [attempt,setAttempt]=useState(0);
  const [busy,setBusy]=useState(false);
@@ -33,7 +34,7 @@ export function ProfileEditForm({initialProfile,loginHref,savedHref,cancelHref,e
  const [needsLogin,setNeedsLogin]=useState(false);
  const pending=useRef(false);
  useEffect(()=>{
-  if(initialProfile&&attempt===0)return;
+  if(initialEditorReady.current&&attempt===0)return;
   const controller=new AbortController();
   async function load(){
    try{

@@ -11,10 +11,11 @@ type StudyQuestion = PublicQuestion & {sectionId: string};
 type StudyResponse = {conversation?: ConversationView; result?: QuizResult};
 type StudyError = {message: string; status?: number; code?: string};
 
-export function MaterialStudy({lesson, questions, initialProgress, requestedSection, provider, from, children}: {
+export function MaterialStudy({lesson, questions, initialProgress, progressLoaded = true, requestedSection, provider, from, children}: {
   lesson: PublicLesson;
   questions: StudyQuestion[];
   initialProgress: Progress;
+  progressLoaded?: boolean;
   requestedSection?: string;
   provider: InstructorProvider | null;
   from?: MaterialSource;
@@ -91,8 +92,8 @@ export function MaterialStudy({lesson, questions, initialProgress, requestedSect
 
   useEffect(() => {
     if (requestedSection === initialSection) document.getElementById(`study-${initialSection}`)?.scrollIntoView();
-    if (persistedSection.current !== initialSection) void savePosition(initialSection);
-  }, [initialSection, requestedSection, savePosition]);
+    if (progressLoaded && persistedSection.current !== initialSection) void savePosition(initialSection);
+  }, [initialSection, progressLoaded, requestedSection, savePosition]);
 
   useEffect(() => {
     if (panelOpen) heading.current?.focus();
@@ -132,9 +133,11 @@ export function MaterialStudy({lesson, questions, initialProgress, requestedSect
       if (mode === 'question') setQuestion('');
     } catch (error) {
       const problem = error as StudyError;
-      if (problem.status === 410 || (problem.status === 404 && conversation)) {
+      if (problem.status === 410 || ((problem.status === 404 || problem.status === 409) && conversation)) {
         setConversation(undefined);
-        setQuestionError({message: '会話が終了しました。もう一度質問してください。'});
+        setQuestionError({message: problem.status === 409
+          ? '会話の状態が更新されました。もう一度質問してください。'
+          : '会話が終了しました。もう一度質問してください。'});
       } else {
         setQuestionError(problem);
       }
@@ -159,7 +162,10 @@ export function MaterialStudy({lesson, questions, initialProgress, requestedSect
     try {
       const {result} = await pending;
       if (result) setResults(previous => ({...previous, [item.id]: result}));
-      if (writes.current === tracking) setPositionSaved(true);
+      if (writes.current === tracking) {
+        persistedSection.current = item.sectionId;
+        setPositionSaved(true);
+      }
     } catch (error) {
       setProgressError(error as StudyError);
     } finally {
@@ -215,6 +221,11 @@ export function MaterialStudy({lesson, questions, initialProgress, requestedSect
         <label className="material-study-consent"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)}/>
           教材本文と質問、直近の会話を{providerName}に送ることを確認しました。質問に個人情報を含めないでください。
         </label>
+        {conversation && <p className="material-study-status" role="status">
+          {conversation.remaining === 0
+            ? 'このログインでの質問上限に達しました。'
+            : `このログインで質問できる回数：残り${conversation.remaining}回（1分3回まで）`}
+        </p>}
         <div role="log" aria-label="AI講師との会話" className="material-study-log">
           {conversation?.messages.map((message, index) => <div key={index}>
             <strong>{message.role === 'user' ? 'あなた' : 'AI講師'}</strong><p>{message.content}</p>

@@ -37,7 +37,7 @@ export function AccountOverview({user,updated=false,avatarUpdated=false,incoming
      <Link className="primary-button account-world-link" href="/plaza">広場に入る <span aria-hidden="true">↗</span></Link>
     </nav>
    </div>
-   {resume&&<section className="account-info-card" aria-label="学習を再開">
+   {resume&&<section className="account-info-card account-resume" aria-label="学習を再開">
     <h2><Link href={materialHref({id:resume.materialId,section:resume.sectionId})}>学習を再開</Link></h2>
     <p>{resume.title} · {resume.sectionTitle}</p>
    </section>}

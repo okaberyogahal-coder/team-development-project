@@ -39,8 +39,13 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
  }
  useEffect(()=>{
   const root=viewer.current;
+  const postOcclusion=()=>{
+   const occluded=Boolean(root?.querySelector('dialog[open]'));
+   getFrame()?.contentWindow?.postMessage({type:'melife:occluded',occluded},window.location.origin);
+  };
   function connect(){
    getFrame()?.contentWindow?.postMessage({type:'melife:host-session-header'},window.location.origin);
+   postOcclusion();
   }
   function receive(event:MessageEvent){
    if(event.origin!==window.location.origin||event.source!==getFrame()?.contentWindow)return;
@@ -49,7 +54,11 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
    if(data?.type!=='melife:session-header'||typeof data.authenticated!=='boolean'||typeof data.status!=='string'||data.status.length>80||typeof data.busy!=='boolean'||typeof data.canRetry!=='boolean'||typeof data.error!=='string'||data.error.length>200||!['loading','authenticated','guest','unavailable'].includes(data.state))return;
    const ownerId=data.authenticated&&typeof data.ownerId==='string' ? data.ownerId : null;
    const next:SessionHeader={authenticated:data.authenticated,ownerId,state:data.state,status:data.status,avatarId:avatars.includes(data.avatarId)?data.avatarId:null,busy:data.busy,canRetry:data.canRetry,error:data.error};
-   setSession(prev=>sameSessionHeader(prev,next)?prev:next);
+   setSession(prev=>{
+    // Do not clobber an SSR-authenticated header with an early iframe 'loading' placeholder.
+    if(next.state==='loading'&&prev.state==='authenticated'&&!next.error)return prev;
+    return sameSessionHeader(prev,next)?prev:next;
+   });
   }
   function loaded(event:Event){
    if(event.target instanceof HTMLIFrameElement){
@@ -73,7 +82,7 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
    getFrame()?.contentWindow?.postMessage({type:'melife:occluded',occluded},window.location.origin);
   };
   const observer=new MutationObserver(syncOcclusion);
-  observer.observe(root,{subtree:true,attributes:true,attributeFilter:['open']});
+  observer.observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:['open']});
   syncOcclusion();
   return()=>observer.disconnect();
  },[]);
@@ -124,7 +133,7 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
   {session.error&&<div className="world-session-error"><p role="alert">{session.error}</p>{session.canRetry&&<button type="button" onClick={()=>sessionCommand('retry')}>再確認</button>}</div>}
   {error&&<p className="unity-error" role="alert">{error}</p>}
   {children}
-  {world?.status && <div className="world-session-error"><p role="status">{world.status}</p></div>}
-  {session.ownerId&&<PlazaPeople key={session.ownerId} ownerId={session.ownerId} liveIds={world?.ids} selection={world?.selection}/>}
+  {world?.status && <div className="world-session-error"><p role="status">{world.status}</p>{world.canReconnect&&<button type="button" onClick={world.reconnect}>こちらで再接続</button>}</div>}
+  {session.ownerId&&<PlazaPeople key={session.ownerId} ownerId={session.ownerId} liveIds={world?.ids} kicked={world?.kicked} selection={world?.selection}/>}
  </div>;
 }

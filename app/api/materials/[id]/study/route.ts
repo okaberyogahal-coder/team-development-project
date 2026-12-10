@@ -96,7 +96,11 @@ export async function POST(request: Request, {params}: {params: Promise<{id: str
         return failure('STALE');
       }
     }
+    const blocked = store.questionBlockReason(ownerKey, now);
+    if (blocked) return failure(blocked);
     if (!await allowAuthAttempt(db, 'material-tutor-question', session.userId, 3)) return failure('RATE_LIMIT');
+    const blockedAfterWait = store.questionBlockReason(ownerKey, Date.now());
+    if (blockedAfterWait) return failure(blockedAfterWait);
 
     const conversation = form.conversationId
       ? store.get(ownerKey, form.conversationId, Date.now())

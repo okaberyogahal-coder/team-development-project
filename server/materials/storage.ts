@@ -7,7 +7,7 @@ import {MaterialError} from './validation';
 type ByteRange = {start: number; end: number};
 type MaterialUploadSource = Buffer | {filePath: string; size: number};
 type MaterialStorage = {
-  put(key: string, source: MaterialUploadSource, mime: string): Promise<void>;
+  put(key: string, source: MaterialUploadSource, mime: string, signal?: AbortSignal): Promise<void>;
   remove(key: string): Promise<void>;
   open(key: string, range: ByteRange | null, signal: AbortSignal): Promise<ReadableStream<Uint8Array>>;
   signReadUrl?(key: string, expiresInSeconds: number, signal: AbortSignal): Promise<string | null>;
@@ -51,26 +51,32 @@ function supabaseStorage(origin: string, bucket: string, token: string): Materia
   const bucketPath = encodeURIComponent(bucket);
   const url = (key: string, prefix = '') => new URL(`${prefix}${bucketPath}/${keyParts(key).map(encodeURIComponent).join('/')}`, base);
   return {
-    async put(key, source, mime) {
+    async put(key, source, mime, signal) {
       const isBuffer = Buffer.isBuffer(source);
-      const body = isBuffer
-        ? (source as Buffer<ArrayBuffer>)
-        : (Readable.toWeb(createReadStream(source.filePath)) as unknown as BodyInit);
-      const requestInit: RequestInit & {duplex?: 'half'} = {
-        method: 'POST',
-        headers: {
-          ...credentials,
-          'Content-Type': mime,
-          'Content-Length': String(isBuffer ? source.length : source.size),
-        },
-        body,
-        redirect: 'error',
-        signal: AbortSignal.timeout(120_000),
-      };
-      if (!isBuffer) requestInit.duplex = 'half';
-      const response = await fetch(url(key), requestInit);
-      await response.body?.cancel();
-      if (!response.ok) throw new MaterialError(503, 'ファイルを保存できませんでした。もう一度お試しください。');
+      const fileStream = isBuffer ? null : createReadStream(source.filePath);
+      try {
+        const body = isBuffer
+          ? (source as Buffer<ArrayBuffer>)
+          : (Readable.toWeb(fileStream!) as unknown as BodyInit);
+        const timeoutSignal = AbortSignal.timeout(120_000);
+        const requestInit: RequestInit & {duplex?: 'half'} = {
+          method: 'POST',
+          headers: {
+            ...credentials,
+            'Content-Type': mime,
+            'Content-Length': String(isBuffer ? source.length : source.size),
+          },
+          body,
+          redirect: 'error',
+          signal: signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal,
+        };
+        if (!isBuffer) requestInit.duplex = 'half';
+        const response = await fetch(url(key), requestInit);
+        await response.body?.cancel();
+        if (!response.ok) throw new MaterialError(503, 'ファイルを保存できませんでした。もう一度お試しください。');
+      } finally {
+        fileStream?.destroy();
+      }
     },
     async remove(key) {
       const response = await fetch(new URL(bucketPath, base), {
