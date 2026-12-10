@@ -1,10 +1,10 @@
 [
   {
     "path": "public/unity/AvatarV3Unified20261104/Build/AvatarV3Unified20261104.data",
-    "size": 14438641,
-    "sha256": "cebd012c927895398930b654a4a865fdb78d1d82a3ae45a86f740527682fa20d",
+    "size": 14355305,
+    "sha256": "d79ca95e8912b19e3c93472eaf479429748053eb6aa6bd2821f24715d32b1517",
     "source": "gzip",
-    "encodedSize": 8184757
+    "encodedSize": 8126006
   },
   {
     "path": "public/unity/AvatarV3Unified20261104/Build/AvatarV3Unified20261104.wasm",
@@ -15,16 +15,16 @@
   },
   {
     "path": "public/unity/FutureCity/Build/FutureCity.data",
-    "size": 21762973,
-    "sha256": "2eb425a7e42debb0c0810bf87605841b5ca69ff78e1af6904d932af9a049fbf6",
+    "size": 21646860,
+    "sha256": "1055507bd54ce9ba3edb029877feb9aceb0eec0a8dcec39021bb338d56bbb97d",
     "source": "gzip",
-    "encodedSize": 14374306
+    "encodedSize": 14320038
   },
   {
     "path": "public/unity/FutureCity/Build/FutureCity.wasm",
-    "size": 27071941,
-    "sha256": "a98495da2fde413f6c6d096dc1e669d853d99f7cc3f3dae2b8d295335ae4686f",
+    "size": 27071923,
+    "sha256": "b97aaa82bb24741b056baab2dbca6b579320736fccf522442502bf04a77e5e3e",
     "source": "gzip",
-    "encodedSize": 8817145
+    "encodedSize": 8817059
   }
 ]
