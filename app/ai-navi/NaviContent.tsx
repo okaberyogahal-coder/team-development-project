@@ -13,11 +13,20 @@ const dateFormat = new Intl.DateTimeFormat('ja-JP', {timeZone: 'Asia/Tokyo', dat
 const basisLabels = {
   history: '学習履歴から',
   interest: '登録した関心から',
-  popularity: 'みらいふ内の人気から',
+  popularity: 'ミライフ内の人気から',
 };
 
-function Results({data, suggestions, loginHref, from}: {data: NaviDataResponse; suggestions: Suggestion[]; loginHref: string; from: MaterialSource}) {
-  if (!suggestions.length) return <p>今回はテーマが見つかりませんでした。</p>;
+function Results({data, suggestions, loginHref, from, layout}: {
+  data: NaviDataResponse;
+  suggestions: Suggestion[];
+  loginHref: string;
+  from: MaterialSource;
+  layout: 'page' | 'panel';
+}) {
+  if (!suggestions.length) return <div className="navi-stage-empty">
+    <p>今回は提案できるテーマが見つかりませんでした。</p>
+    <p className="navi-stage-hint">別の質問を選ぶか、教材を見たり興味を登録してからもう一度お試しください。</p>
+  </div>;
 
   const materials = new Map(data.materials.map(item => [item.id, item]));
   const evidence = {
@@ -28,26 +37,38 @@ function Results({data, suggestions, loginHref, from}: {data: NaviDataResponse; 
       `${materials.get(item.materialId)?.title}（${Math.round((item.ratio ?? 0) * 100)}%、${item.users}/${data.popularity.activeUsers}人、${dateFormat.format(data.popularity.start)}〜${dateFormat.format(data.popularity.end)}）`,
     ])),
   };
+  const TitleTag = layout === 'page' ? 'h2' : 'h3';
 
   return <div className="navi-suggestions">
-    {suggestions.map(item => <article key={item.theme}>
-      <p className="navi-basis">{basisLabels[item.basis]}</p>
-      <h3>{item.theme}</h3>
-      <p>{item.reason}</p>
-      <p className="navi-first-step"><strong>最初に試せること</strong>{item.firstStep}</p>
-      <details>
-        <summary>提案の根拠</summary>
+    {suggestions.map(item => <article key={item.theme} className="navi-suggestion-card">
+      <div className="navi-suggestion-head">
+        <span className={`navi-basis navi-basis-${item.basis}`}>{basisLabels[item.basis]}</span>
+      </div>
+      <TitleTag className="navi-suggestion-title">{item.theme}</TitleTag>
+      <p className="navi-suggestion-reason">{item.reason}</p>
+      <div className="navi-first-step">
+        <strong>最初に試せること</strong>
+        <p>{item.firstStep}</p>
+      </div>
+      <details className="navi-evidence">
+        <summary>提案の根拠を確認する</summary>
         <ul>{item.evidenceIds.map(id => <li key={id}>{evidence[item.basis].get(id)}</li>)}</ul>
       </details>
-      {item.relatedMaterialIds.map(id => {
-        const material = materials.get(id);
-        return material && <MaterialEntry key={id} material={material} loginHref={loginHref} from={from}/>;
-      })}
+      {item.relatedMaterialIds.length > 0 && <div className="navi-related-group">
+        {item.relatedMaterialIds.map(id => {
+          const material = materials.get(id);
+          return material && <MaterialEntry key={id} material={material} loginHref={loginHref} from={from}/>;
+        })}
+      </div>}
     </article>)}
   </div>;
 }
 
-export function NaviContent({loginDestination = 'ai-navi', initialData = null}: {loginDestination?: 'ai-navi' | 'plaza-navi'; initialData?: NaviDataResponse | null}) {
+export function NaviContent({loginDestination = 'ai-navi', initialData = null, layout = 'panel'}: {
+  loginDestination?: 'ai-navi' | 'plaza-navi';
+  initialData?: NaviDataResponse | null;
+  layout?: 'page' | 'panel';
+}) {
   const loginHref = accountFlowHref('/login', loginDestination);
   const from = loginDestination === 'plaza-navi' ? 'plaza' : 'navi';
   const interestsHref = profileEditHref(loginDestination);
@@ -151,66 +172,139 @@ export function NaviContent({loginDestination = 'ai-navi', initialData = null}: 
     }
   }
 
-  if (status === 'guest') return <div className="navi-content">
-    <p>あなたの学習データを使うにはログインしてください。</p>
-    <Link className="navi-action" href={loginHref}>ログインする</Link>
+  if (status === 'guest') return <div className={`navi-content navi-layout-${layout}`}>
+    <div className="navi-card navi-state-card">
+      <p>あなたの学習データを使うにはログインしてください。</p>
+      <Link className="navi-action" href={loginHref}>ログインする</Link>
+    </div>
   </div>;
-  if (status === 'error') return <div className="navi-content">
-    <p role="alert">学習データを読み込めませんでした。</p>
-    <button className="navi-action" type="button" onClick={() => {
-      setStatus('loading');
-      setReload(value => value + 1);
-    }}>再読み込み</button>
+  if (status === 'error') return <div className={`navi-content navi-layout-${layout}`}>
+    <div className="navi-card navi-state-card">
+      <p role="alert">学習データを読み込めませんでした。</p>
+      <button className="navi-action" type="button" onClick={() => {
+        setStatus('loading');
+        setReload(value => value + 1);
+      }}>再読み込み</button>
+    </div>
   </div>;
-  if (!data) return <div className="navi-content"><p role="status">{error || '学習データを読み込み中…'}</p></div>;
+  if (!data) return <div className={`navi-content navi-layout-${layout}`}>
+    <div className="navi-card navi-state-card"><p role="status">{error || '学習データを読み込み中…'}</p></div>
+  </div>;
 
   const hasEvidence = hasNaviEvidence('discover', data);
   const selected = hasNaviEvidence(question, data) ? question : 'discover';
-  return <div className="navi-content">
-    {!data.interests.length && <p>興味のあるテーマを登録すると、未来ナビの提案に使えます。 <Link href={interestsHref}>興味を登録する</Link></p>}
-    <fieldset className="navi-questions" disabled={pending}>
-      <legend>どんなことを聞きたいですか？</legend>
-      {naviQuestionIds.map(id => {
-        const available = hasNaviEvidence(id, data);
-        return <label key={id} className="navi-question">
-          <input type="radio" name="navi-question" value={id} checked={available && selected === id}
-            disabled={!available} aria-labelledby={`navi-question-${id}-label`}
-            aria-describedby={!available ? `navi-question-${id}-hint` : undefined}
-            onChange={() => {
-              setQuestion(id);
-              setSuggestions(null);
-              setError('');
-            }} />
-          <span><span id={`navi-question-${id}-label`}>{naviQuestions[id].label}</span>
-            {!available && <small id={`navi-question-${id}-hint`}>{naviQuestions[id].unavailable}</small>}
-          </span>
-        </label>;
-      })}
-    </fieldset>
+  const DataHeading = layout === 'page' ? 'h2' : 'h3';
+  const controls = <div className="navi-controls">
+    <section className="navi-card" aria-label="質問を選ぶ">
+      {layout === 'page' && <div className="navi-section-heading">
+        <span className="navi-section-number" aria-hidden="true">01</span>
+        <div>
+          <h2>質問を選ぶ</h2>
+          <p>いま知りたい切り口をひとつ選んでください。</p>
+        </div>
+      </div>}
+      {!data.interests.length && <p className="navi-interest-callout">
+        興味のあるテーマを登録すると、提案の精度が上がります。
+        <Link href={interestsHref}>興味を登録する →</Link>
+      </p>}
+      <fieldset className="navi-questions" disabled={pending}>
+        <legend className={layout === 'page' ? 'sr-only' : undefined}>どんなことを聞きたいですか？</legend>
+        {naviQuestionIds.map(id => {
+          const available = hasNaviEvidence(id, data);
+          return <label key={id} className="navi-question">
+            <input type="radio" name="navi-question" value={id} checked={available && selected === id}
+              disabled={!available} aria-labelledby={`navi-question-${id}-label`}
+              aria-describedby={!available ? `navi-question-${id}-hint` : undefined}
+              onChange={() => {
+                setQuestion(id);
+                setSuggestions(null);
+                setError('');
+              }} />
+            <span><span id={`navi-question-${id}-label`}>{naviQuestions[id].label}</span>
+              {!available && <small id={`navi-question-${id}-hint`}>{naviQuestions[id].unavailable}</small>}
+            </span>
+          </label>;
+        })}
+      </fieldset>
+      <div className="navi-submit-box">
+        {data.configured && hasEvidence ? <>
+          <p id="navi-send-description" className="navi-consent-note">
+            実行すると、選んだ質問に必要なデータと公開教材を{data.provider === 'gemini' ? 'Google Gemini' : 'OpenAI'}へ送ります。
+          </p>
+          <button className="navi-action" type="button" onClick={() => propose(selected)} disabled={pending} aria-describedby="navi-send-description">
+            <span>{pending ? '提案を考えています…' : '同意してナビに聞く'}</span>
+            <span aria-hidden="true">→</span>
+          </button>
+        </> : <p className="navi-consent-note">{data.configured ? '学習履歴や関心が登録されると、テーマを提案できます。' : 'AI提案は現在準備中です。'}</p>}
+      </div>
+      {error && <p className="navi-error" role="alert">{error}</p>}
+    </section>
+
     <details className="navi-data">
-      <summary>提案に使うデータを確認</summary>
-      <h3>学習履歴</h3>
-      {data.history.length ? <ul>{data.history.map(item => <li key={item.id}>
-        {item.title}（{item.kind === 'complete' ? '受講完了' : '閲覧'}、{dateFormat.format(new Date(item.at))}）
-      </li>)}</ul> : <p>参照できる学習履歴はありません。</p>}
-      <h3>登録した関心</h3>
-      <p>{data.interests.map(item => item.label).join('、') || '登録した関心はありません。'}</p>
-      {data.interests.length > 0 && <Link href={interestsHref}>興味を編集する</Link>}
+      <summary>
+        <span>提案に使うデータを確認</span>
+        <span className="navi-data-counts">履歴 {data.history.length}件 · 関心 {data.interests.length}件</span>
+      </summary>
+      <div className="navi-data-body">
+        <DataHeading>学習履歴</DataHeading>
+        {data.history.length ? <ul className="navi-history-list">{data.history.map(item => <li key={item.id}>
+          <span className={`navi-kind-pill navi-kind-${item.kind}`}>{item.kind === 'complete' ? '受講完了' : '閲覧'}</span>
+          <span>{item.title}</span>
+          <time>{dateFormat.format(new Date(item.at))}</time>
+        </li>)}</ul> : <p className="navi-muted">参照できる学習履歴はありません。</p>}
+        <DataHeading>登録した関心</DataHeading>
+        {data.interests.length > 0 ? <div className="navi-chips">
+          {data.interests.map(item => <span key={item.id}>{item.label}</span>)}
+        </div> : <p className="navi-muted">登録した関心はありません。</p>}
+        <p className="navi-edit-link"><Link href={interestsHref}>{data.interests.length > 0 ? '興味を編集する →' : '興味を登録する →'}</Link></p>
+      </div>
     </details>
-    {data.configured && hasEvidence ? <>
-      <p id="navi-send-description">実行すると、選んだ質問に必要なデータと公開教材を{data.provider === 'gemini' ? 'Google Gemini' : 'OpenAI'}へ送ります。</p>
-      <button className="navi-action" type="button" onClick={() => propose(selected)} disabled={pending} aria-describedby="navi-send-description">
-        {pending ? '提案中…' : '同意してナビに聞く'}
-      </button>
-    </> : <p>{data.configured ? '学習履歴や関心が登録されると、テーマを提案できます。' : 'AI提案は現在準備中です。'}</p>}
-    {error && <p className="navi-error" role="alert">{error}</p>}
-    <div aria-live="polite">
-      {pending && <p>テーマを考えています…</p>}
-      {suggestions && <Results data={data} suggestions={suggestions} loginHref={loginHref} from={from} />}
-    </div>
-    {data.materials.length > 0 && <details className="navi-data">
-      <summary>公開教材を見る</summary>
-      {data.materials.map(item => <MaterialEntry key={item.id} material={item} loginHref={loginHref} from={from} />)}
+  </div>;
+
+  const stage = <div className="navi-stage">
+    <p className="sr-only" role="status" aria-live="polite">
+      {pending ? 'テーマを考えています…' : suggestions ? `${suggestions.length}件のテーマ提案が届きました。` : ''}
+    </p>
+    {pending && <div className="navi-card navi-loading-card">
+      <span className="navi-spinner" aria-hidden="true" />
+      <div>
+        <strong>テーマを考えています…</strong>
+        <p>あなたの記録と公開教材を見比べています。</p>
+      </div>
+    </div>}
+    {!pending && suggestions && <Results data={data} suggestions={suggestions} loginHref={loginHref} from={from} layout={layout} />}
+    {!pending && !suggestions && layout === 'page' && <section className="navi-card navi-placeholder-card" aria-label="提案の見方">
+      <div className="navi-section-heading">
+        <span className="navi-section-number navi-number-pink" aria-hidden="true">02</span>
+        <div>
+          <h2>ナビからの提案がここに届きます</h2>
+          <p>{data.configured ? '左側の質問を選んで「同意してナビに聞く」を押してください。' : 'AI提案の準備が完了すると、ここにテーマ提案が届きます。公開教材は下のメニューから確認できます。'}</p>
+        </div>
+      </div>
+      <div className="navi-summary-strip">
+        <div><span>学習履歴</span><strong>{data.history.length}件</strong></div>
+        <div><span>登録した関心</span><strong>{data.interests.length}件</strong></div>
+        <div><span>参照できる公開教材</span><strong>{data.materials.length}件</strong></div>
+      </div>
+      <ul className="navi-guide-list">
+        <li><strong>なぜおすすめか</strong>が、あなたの記録・関心・人気データの根拠つきで分かります。</li>
+        <li><strong>最初に試せること</strong>を小さな一歩として提案します。</li>
+        <li>関連する<strong>公開教材</strong>があれば、そのまま詳細を確認して学習を始められます。</li>
+      </ul>
+    </section>}
+    {data.materials.length > 0 && <details className="navi-data navi-catalog">
+      <summary>
+        <span>公開教材を見る</span>
+        <span className="navi-data-counts">{data.materials.length}件</span>
+      </summary>
+      <div className="navi-data-body navi-catalog-list">
+        {data.materials.map(item => <MaterialEntry key={item.id} material={item} loginHref={loginHref} from={from} />)}
+      </div>
     </details>}
+  </div>;
+
+  return <div className={`navi-content navi-layout-${layout}`}>
+    {controls}
+    {stage}
   </div>;
 }

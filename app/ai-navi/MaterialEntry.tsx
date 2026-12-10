@@ -39,12 +39,15 @@ function MaterialDetails({id, loginHref, from}: {id: string; loginHref: string; 
     <p role="alert">教材を読み込めませんでした。</p>
     <button type="button" className="navi-action" onClick={() => {setProblem(null); setAttempt(value => value + 1);}}>再試行</button>
   </div>;
-  if (!detail) return <p role="status">教材を読み込んでいます…</p>;
-  return <div>
-    <p><strong>{detail.title}</strong></p>
-    <p>{detail.category} · {detail.kind === 'VIDEO' ? '動画' : '資料'}</p>
-    <p>{detail.description}</p>
-    <p><Link href={materialHref({id, from})}>教材を開く</Link></p>
+  if (!detail) return <p className="navi-material-status" role="status">教材を読み込んでいます…</p>;
+  return <div className="navi-material-detail">
+    <div className="navi-material-badges">
+      <span className="navi-material-category">{detail.category}</span>
+      <span className={`navi-material-kind navi-material-kind-${detail.kind.toLowerCase()}`}>{detail.kind === 'VIDEO' ? '動画' : '資料'}</span>
+    </div>
+    <p className="navi-material-title"><strong>{detail.title}</strong></p>
+    <p className="navi-material-desc">{detail.description}</p>
+    <p className="navi-material-open"><Link className="navi-material-link" href={materialHref({id, from})}>教材を開く <span aria-hidden="true">→</span></Link></p>
   </div>;
 }
 

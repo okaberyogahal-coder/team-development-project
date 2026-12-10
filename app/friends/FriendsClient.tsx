@@ -162,13 +162,21 @@ export function FriendsClient({
   }
 
   return (
-    <main className="friends-page">
+    <div className="friends-page">
       <header className="friends-header">
         <Logo priority />
         <span className="friends-header-caption">世代をこえて、つながろう。</span>
-        <Link className="friends-back-link" href={demoMode ? "/ai-navi" : "/account"}>{demoMode ? "← AIナビ体験へ" : "← マイページへ"}</Link>
+        <nav className="friends-header-nav" aria-label="ページ移動">
+          {!demoMode && (
+            <>
+              <Link className="friends-nav-link" href="/materials">教材を探す</Link>
+              <Link className="friends-nav-link" href="/ai-navi">AI未来ナビ</Link>
+            </>
+          )}
+          <Link className="friends-back-link" href={demoMode ? "/ai-navi" : "/account"}>{demoMode ? "← AIナビ体験へ" : "← マイページへ"}</Link>
+        </nav>
       </header>
-      <div className="friends-content">
+      <main className="friends-content">
         <div className="friends-heading">
           <div>
             <p className="friends-eyebrow">{demoMode ? "MOCK COMMUNITY" : "MY COMMUNITY"}</p>
@@ -187,7 +195,7 @@ export function FriendsClient({
 
         <section className="friends-search-card" aria-labelledby="friends-search-title">
           <div className="friends-section-heading">
-            <span className="friends-section-number">01</span>
+            <span className="friends-section-number" aria-hidden="true">01</span>
             <div><h2 id="friends-search-title">フレンドを探す</h2><p id="friends-search-hint">ニックネームを完全一致で検索できます。</p></div>
           </div>
           <form className="friends-search-form" onSubmit={search}>
@@ -229,9 +237,9 @@ export function FriendsClient({
         <div className="friends-lists">
           <section className="friends-list-card" aria-labelledby="incoming-title">
             <div className="friends-section-heading">
-              <span className="friends-section-number friends-number-pink">02</span>
+              <span className="friends-section-number friends-number-pink" aria-hidden="true">02</span>
               <div><h2 id="incoming-title" ref={incomingHeading} tabIndex={-1}>届いている申請</h2><p>フレンドになりたい人からの申請です。</p></div>
-              {data.incoming.length > 0 && <span className="friends-count">{data.incoming.length}</span>}
+              {data.incoming.length > 0 && <span className="friends-count friends-count-pink">{data.incoming.length}</span>}
             </div>
             {data.incoming.length === 0
               ? <p className="friends-empty">{loading ? "読み込み中…" : "届いている申請はありません。"}</p>
@@ -249,8 +257,9 @@ export function FriendsClient({
 
           <section className="friends-list-card" aria-labelledby="outgoing-title">
             <div className="friends-section-heading">
-              <span className="friends-section-number friends-number-green">03</span>
+              <span className="friends-section-number friends-number-green" aria-hidden="true">03</span>
               <div><h2 id="outgoing-title">送った申請</h2><p>承認されるとフレンドになります。</p></div>
+              {data.outgoing.length > 0 && <span className="friends-count friends-count-green">{data.outgoing.length}</span>}
             </div>
             {data.outgoing.length === 0
               ? <p className="friends-empty">{loading ? "読み込み中…" : "送っている申請はありません。"}</p>
@@ -265,7 +274,7 @@ export function FriendsClient({
 
           <section className="friends-list-card friends-current-list" aria-labelledby="friends-list-title">
             <div className="friends-section-heading">
-              <span className="friends-section-number">04</span>
+              <span className="friends-section-number" aria-hidden="true">04</span>
               <div><h2 id="friends-list-title">フレンド</h2><p>つながっているフレンドです。</p></div>
               <span className="friends-count">{data.friends.length}</span>
             </div>
@@ -284,8 +293,8 @@ export function FriendsClient({
               ))}</ul>}
           </section>
         </div>
-        <footer className="friends-footer"><span>ME LIFE</span> 小さな一歩が、未来を変える。</footer>
-      </div>
-    </main>
+      </main>
+      <footer className="friends-footer"><span>ME LIFE</span> 小さな一歩が、未来を変える。</footer>
+    </div>
   );
 }

@@ -143,15 +143,30 @@ export function PlazaPeople({ownerId, liveIds, kicked = false, selection}: {
     }
   }
 
+  const onlineCount = available?.length ?? null;
+
   return (
     <>
-      <button ref={trigger} className="world-people-trigger" type="button" aria-haspopup="dialog" onClick={showPeople}>
-        広場にいる人
+      <button
+        ref={trigger}
+        className="world-people-trigger"
+        type="button"
+        aria-label="広場にいる人"
+        aria-haspopup="dialog"
+        onClick={showPeople}
+      >
+        <span>広場にいる人</span>
+        {onlineCount !== null && (
+          <span className="world-people-count" aria-hidden="true">{onlineCount}</span>
+        )}
       </button>
       <dialog
         ref={dialog}
         className="world-people-dialog"
         aria-labelledby={titleId}
+        onClick={event => {
+          if (event.target === dialog.current) dialog.current?.close();
+        }}
         onClose={() => {
           setDialogOpen(false);
           setSelectedId(null);
@@ -161,37 +176,98 @@ export function PlazaPeople({ownerId, liveIds, kicked = false, selection}: {
       >
         <header>
           <h2 id={titleId} ref={title} tabIndex={-1}>{selectedId ? 'プロフィール' : '広場にいる人'}</h2>
-          <button type="button" onClick={() => dialog.current?.close()}>閉じる</button>
+          <button type="button" className="world-dialog-close" onClick={() => dialog.current?.close()}>閉じる</button>
         </header>
-        {presenceError && <p role="alert">{presenceError} <button type="button" onClick={refresh}>再読み込み</button></p>}
-        {selectedId ? <>
-          <button type="button" disabled={sending} onClick={() => selectPerson(null)}>一覧へ戻る</button>
-          {selected ? <section aria-label={selected.nickname + 'さんのプロフィール'}>
-            <h3>{selected.nickname}</h3>
-            {selected.ageBadge && <p>{selected.ageBadge}</p>}
-            <dl>
-              <dt>教えられること</dt><dd>{selected.teaches.join('・') || '未設定'}</dd>
-              <dt>学びたいこと</dt><dd>{selected.wantsToLearn.join('・') || '未設定'}</dd>
-            </dl>
-            {selected.connectionStatus === 'none' &&
-              <button className="world-people-primary" type="button" disabled={sending || !!presenceError} onClick={() => sendRequest(selected)}>
-                {sending ? '送信中…' : 'フレンド申請を送る'}
-              </button>}
-            {selected.connectionStatus === 'outgoing' && <p>申請済み</p>}
-            {selected.connectionStatus === 'incoming' && <Link href={accountDestinationHref('friend-requests')}>届いた申請を確認する</Link>}
-            {selected.connectionStatus === 'friend' && <p>フレンド</p>}
-          </section> : waitingForProfile ? <p role="status">プロフィールを読み込み中…</p>
-            : <p role="status">この利用者は広場から退出しました。</p>}
-          {requestMessage && <p role={requestMessage.failed ? 'alert' : 'status'}>{requestMessage.text}</p>}
-        </> : <>
-          {!people && !presenceError && <p role="status">読み込み中…</p>}
-          {available?.length === 0 && !presenceError && <p>いまはほかの利用者がいません。</p>}
-          {!!available?.length && <ul>
-            {available.map(person => <li key={person.id}>
-              <button type="button" onClick={() => selectPerson(person.id)}>{person.nickname}</button>
-            </li>)}
-          </ul>}
-        </>}
+        <div className="world-people-body">
+          {presenceError && (
+            <p className="world-people-feedback world-people-feedback-error" role="alert">
+              {presenceError} <button type="button" onClick={refresh}>再読み込み</button>
+            </p>
+          )}
+          {selectedId ? (
+            <>
+              <button type="button" className="world-people-back" disabled={sending} onClick={() => selectPerson(null)}>
+                <span aria-hidden="true">←</span> 一覧へ戻る
+              </button>
+              {selected ? (
+                <section className="world-people-profile" aria-label={selected.nickname + 'さんのプロフィール'}>
+                  <div className="world-people-profile-head">
+                    <span className="world-people-avatar" aria-hidden="true">{selected.nickname.slice(0, 1)}</span>
+                    <div>
+                      <h3>{selected.nickname}</h3>
+                      {selected.ageBadge && <p className="world-people-age">{selected.ageBadge}</p>}
+                    </div>
+                  </div>
+                  <dl>
+                    <div className="world-people-dl-row">
+                      <dt>教えられること</dt>
+                      <dd>{selected.teaches.join('・') || '未設定'}</dd>
+                    </div>
+                    <div className="world-people-dl-row">
+                      <dt>学びたいこと</dt>
+                      <dd>{selected.wantsToLearn.join('・') || '未設定'}</dd>
+                    </div>
+                  </dl>
+                  <div className="world-people-profile-action">
+                    {selected.connectionStatus === 'none' && (
+                      <button
+                        className="world-people-primary"
+                        type="button"
+                        disabled={sending || !!presenceError}
+                        onClick={() => sendRequest(selected)}
+                      >
+                        {sending ? '送信中…' : 'フレンド申請を送る'}
+                      </button>
+                    )}
+                    {selected.connectionStatus === 'outgoing' && (
+                      <p className="world-people-badge world-people-badge-outgoing">申請済み</p>
+                    )}
+                    {selected.connectionStatus === 'incoming' && (
+                      <Link className="world-people-link-btn" href={accountDestinationHref('friend-requests')}>
+                        届いた申請を確認する
+                      </Link>
+                    )}
+                    {selected.connectionStatus === 'friend' && (
+                      <p className="world-people-badge world-people-badge-friend">フレンド</p>
+                    )}
+                  </div>
+                </section>
+              ) : waitingForProfile ? (
+                <p className="world-people-empty" role="status">プロフィールを読み込み中…</p>
+              ) : (
+                <p className="world-people-empty" role="status">この利用者は広場から退出しました。</p>
+              )}
+              {requestMessage && (
+                <p
+                  className={`world-people-feedback ${requestMessage.failed ? 'world-people-feedback-error' : 'world-people-feedback-ok'}`}
+                  role={requestMessage.failed ? 'alert' : 'status'}
+                >
+                  {requestMessage.text}
+                </p>
+              )}
+            </>
+          ) : (
+            <>
+              {!people && !presenceError && <p className="world-people-empty" role="status">読み込み中…</p>}
+              {available?.length === 0 && !presenceError && (
+                <p className="world-people-empty">いまはほかの利用者がいません。</p>
+              )}
+              {!!available?.length && (
+                <ul>
+                  {available.map(person => (
+                    <li key={person.id}>
+                      <button type="button" className="world-people-item" onClick={() => selectPerson(person.id)}>
+                        <span className="world-people-avatar" aria-hidden="true">{person.nickname.slice(0, 1)}</span>
+                        <span className="world-people-item-name">{person.nickname}</span>
+                        <span className="world-people-item-arrow" aria-hidden="true">→</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+        </div>
       </dialog>
     </>
   );
