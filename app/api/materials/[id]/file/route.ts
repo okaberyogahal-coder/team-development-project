@@ -58,9 +58,10 @@ export async function GET(request: Request, {params}: Context) {
       return authJson({message: 'ファイルが見つかりません。'}, 404);
     }
     const storage = getMaterialStorage();
-    // Stream videos directly from Supabase Storage CDN via short-lived signed URLs so seeks do not hit Railway/DB.
+    // Stream videos directly from Supabase Storage CDN via signed URLs so seeks do not hit Railway/DB.
+    // Use a 60-minute TTL so long lessons or study pauses do not expire mid-playback while browsers cache the 302 target.
     if (stored.kind === 'VIDEO' && request.method === 'GET' && storage.signReadUrl) {
-      const signedUrl = await storage.signReadUrl(media.storageKey, 180, request.signal).catch(() => null);
+      const signedUrl = await storage.signReadUrl(media.storageKey, 3600, request.signal).catch(() => null);
       if (signedUrl) {
         return new Response(null, {
           status: 302,

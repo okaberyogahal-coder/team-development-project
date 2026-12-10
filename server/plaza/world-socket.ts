@@ -143,14 +143,14 @@ export function createWorldSocket() {
           validSessionIds.push(connection.sessionId);
         }
       }
-      heartbeatFailures = 0;
       if (validSessionIds.length > 0 && now - lastPresenceTouchAt >= presenceTouchMs) {
-        lastPresenceTouchAt = now;
         await getDatabase().plazaPresence.updateMany({
           where: {sessionId: {in: validSessionIds}},
           data: {lastSeenAt: nowDate},
         });
+        lastPresenceTouchAt = now;
       }
+      heartbeatFailures = 0;
     } catch {
       heartbeatFailures++;
       if (heartbeatFailures >= maxHeartbeatErrors) {
@@ -225,6 +225,7 @@ export function createWorldSocket() {
         connections.set(id, connection);
         ensureHeartbeat();
         let lastPoseAt = 0;
+        let stationarySettled = false;
         ws.on('pong', () => { connection.pongAt = Date.now(); });
         ws.on('close', () => { remove(connection); });
         ws.on('message', (data, binary) => {
@@ -236,7 +237,10 @@ export function createWorldSocket() {
             if (!pose) { connection.stop(1008); return; }
             if (connection.peer) {
               const isStop = pose.speed === 0 && connection.peer.pose.speed > 0;
-              if (!isStop && now - lastPoseAt < 40) return;
+              const isFirstSettle = pose.speed === 0 && connection.peer.pose.speed === 0 && !stationarySettled;
+              if (!isStop && !isFirstSettle && now - lastPoseAt < 40) return;
+              if (pose.speed > 0) stationarySettled = false;
+              else if (isFirstSettle) stationarySettled = true;
               lastPoseAt = now;
               connection.peer.pose = pose;
               pendingPoses.set(id, pose);

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { Icon } from "./Icon";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PasswordField } from "./PasswordField";
 import { useRouter } from "next/navigation";
 import { notifyAuthChanged } from "../../shared/auth/events";
@@ -12,7 +12,9 @@ export function LoginForm({destination, signupHref}: {destination: string; signu
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
   const submitting = useRef(false);
+  const unlockTimer = useRef<number | undefined>(undefined);
   const router = useRouter();
+  useEffect(() => () => window.clearTimeout(unlockTimer.current), []);
 
   return (
     <div className="auth-form-screen login-screen">
@@ -25,6 +27,7 @@ export function LoginForm({destination, signupHref}: {destination: string; signu
       <form className="auth-login-form" aria-busy={pending} onSubmit={async event => {
         event.preventDefault();
         if (submitting.current) return;
+        window.clearTimeout(unlockTimer.current);
         submitting.current = true;
         setMessage("");
         setPending(true);
@@ -38,6 +41,11 @@ export function LoginForm({destination, signupHref}: {destination: string; signu
           notifyAuthChanged();
           router.replace(destination);
           router.refresh();
+          unlockTimer.current = window.setTimeout(() => {
+            submitting.current = false;
+            setPending(false);
+            setMessage("画面を移動できませんでした。ブラウザのCookie設定を確認して、もう一度お試しください。");
+          }, 4000);
         } catch { setMessage("接続できませんでした。通信状態を確認してお試しください。"); }
         finally {
           if (!succeeded) {

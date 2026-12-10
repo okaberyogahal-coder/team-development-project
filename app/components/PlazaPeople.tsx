@@ -5,9 +5,10 @@ import {useCallback, useEffect, useId, useRef, useState} from 'react';
 import {plazaHeartbeatMs, type PlazaPerson} from '../../shared/plaza-people';
 import {accountDestinationHref} from '../../shared/account-navigation';
 
-export function PlazaPeople({ownerId, liveIds, selection}: {
+export function PlazaPeople({ownerId, liveIds, kicked = false, selection}: {
   ownerId: string;
   liveIds?: ReadonlySet<string> | null;
+  kicked?: boolean;
   selection?: {id: string} | null;
 }) {
   const titleId = useId();
@@ -61,9 +62,9 @@ export function PlazaPeople({ownerId, liveIds, selection}: {
   }, [refresh]);
 
   useEffect(() => {
-    // Once the WebSocket maintains presence in batch on the server, avoid polling
-    // while the roster dialog is closed; always pause while the tab is hidden.
-    if (wsPresenceActive && !dialogOpen) return;
+    // Once the WebSocket maintains presence in batch on the server (or when this tab
+    // has been kicked by a newer tab with 4409), avoid polling while the dialog is closed.
+    if ((wsPresenceActive || kicked) && !dialogOpen) return;
     const poll = () => {
       if (document.visibilityState === 'visible') void refresh();
     };
@@ -73,7 +74,7 @@ export function PlazaPeople({ownerId, liveIds, selection}: {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', poll);
     };
-  }, [refresh, wsPresenceActive, dialogOpen]);
+  }, [refresh, wsPresenceActive, kicked, dialogOpen]);
 
   useEffect(() => {
     if (dialog.current?.open) title.current?.focus();

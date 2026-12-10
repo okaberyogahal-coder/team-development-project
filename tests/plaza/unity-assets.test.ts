@@ -20,6 +20,7 @@ test('serves pre-compressed Unity build assets with caching, 304, HEAD, and stal
   await writeFile(`${wasmPath}.br`, brotliCompressSync(payload));
   await writeFile(`${wasmPath}.gz`, gzipSync(payload));
   await writeFile(join(v3Build, 'AvatarV3Unified20261104.data'), payload);
+  await writeFile(join(v3Build, 'AvatarV3Unified20261104.loader.js'), Buffer.from('window.createUnityInstance=function(){};'));
 
   const handler = createUnityAssetHandler(root);
   const server = createServer((req, res) => {
@@ -99,13 +100,21 @@ test('serves pre-compressed Unity build assets with caching, 304, HEAD, and stal
     assert.equal(headRes.headers.get('content-encoding'), 'br');
     assert.equal((await headRes.arrayBuffer()).byteLength, 0);
 
-    // 4. Versioned build gets immutable long-term caching
+    // 4. Versioned build gets immutable long-term caching on data/wasm, while unversioned loader.js stays short-lived
     const v3Res = await fetch(`${base}/unity/AvatarV3Unified20261104/Build/AvatarV3Unified20261104.data`, {
       headers: {'Accept-Encoding': 'identity'},
     });
     assert.equal(v3Res.status, 200);
     assert.equal(v3Res.headers.get('cache-control'), 'public, max-age=31536000, immutable');
     assert.equal(v3Res.headers.get('content-encoding'), null);
+
+    const v3LoaderUnversioned = await fetch(`${base}/unity/AvatarV3Unified20261104/Build/AvatarV3Unified20261104.loader.js`);
+    assert.equal(v3LoaderUnversioned.status, 200);
+    assert.match(v3LoaderUnversioned.headers.get('cache-control') || '', /max-age=300/);
+
+    const v3LoaderVersioned = await fetch(`${base}/unity/AvatarV3Unified20261104/Build/AvatarV3Unified20261104.loader.js?v=abc123def4`);
+    assert.equal(v3LoaderVersioned.status, 200);
+    assert.equal(v3LoaderVersioned.headers.get('cache-control'), 'public, max-age=31536000, immutable');
 
     // 5. Stale .br/.gz automatically falls back to raw file when source is newer
     const futureTime = new Date(Date.now() + 60_000);

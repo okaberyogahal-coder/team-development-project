@@ -20,7 +20,7 @@ import { avatarPartThumbnail } from '../../shared/avatar-thumbnails';
 import {resolveAccountAvatar} from '../../shared/account-avatar';
 import {isV3Appearance,v3Fingerprint} from '../../shared/avatar-v3';
 import {readV3Draft,writeV3Draft} from '../../shared/avatar-v3-storage';
-import {saveAvatar,type AccountAvatar} from '../../shared/account-avatar-save';
+import {AvatarSaveError,saveAvatar,type AccountAvatar} from '../../shared/account-avatar-save';
 import {previewAccepted} from '../../shared/avatar-v3-preview';
 import { readAvatarCatalog } from '../../shared/avatar-catalog';
 
@@ -102,14 +102,29 @@ export function AvatarCustomizer({
   const initialDefaultPending = useRef(assets.id !== 'legacy');
   const router = useRouter();
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const iframeWindowRef = useRef<Window | null>(null);
+  const [previewAttempt, setPreviewAttempt] = useState(0);
+  const [previewError, setPreviewError] = useState(false);
+  const [versionConflict, setVersionConflict] = useState(false);
   const [activeTab, setActiveTab] = useState<'outerwear' | 'pants' | 'hair' | 'face' | 'shoes' | 'hat' | 'accessories' | 'glasses' | 'colors' | 'costume'>('outerwear');
-  const [accessoryPage,setAccessoryPage]=useState(0);
-  const [hatPage,setHatPage]=useState(0);
-  const [{choice,revision},setSelection] = useState(() => ({
-    choice:{...DEFAULT_AVATAR_CHOICE,baseAvatarId:initialCandidateId || 'young-man',face:2},revision:0,
+  const [{choice,revision,hatPage,accessoryPage},setSelection] = useState(() => ({
+    choice:{...DEFAULT_AVATAR_CHOICE,baseAvatarId:initialCandidateId || 'young-man',face:2},revision:0,hatPage:0,accessoryPage:0,
   }));
+  const setHatPage = (updater: (page: number) => number) => setSelection(previous => ({...previous, hatPage: updater(previous.hatPage)}));
+  const setAccessoryPage = (updater: (page: number) => number) => setSelection(previous => ({...previous, accessoryPage: updater(previous.accessoryPage)}));
   const setChoice = (next:AvatarChoice|((previous:AvatarChoice)=>AvatarChoice)) => {
-    setSelection(previous=>({choice:typeof next==='function'?next(previous.choice):next,revision:previous.revision+1}));
+    initialDefaultPending.current = false;
+    setSelection(previous => {
+      const resolved = typeof next === 'function' ? next(previous.choice) : next;
+      const nextHat = resolved.hat ?? -1;
+      const nextAccessory = resolved.accessory ?? -1;
+      return {
+        choice: resolved,
+        revision: previous.revision + 1,
+        hatPage: nextHat !== (previous.choice.hat ?? -1) ? (nextHat >= 2 ? 1 : 0) : previous.hatPage,
+        accessoryPage: nextAccessory !== (previous.choice.accessory ?? -1) ? (nextAccessory >= 2 ? 1 : 0) : previous.accessoryPage,
+      };
+    });
   };
   const [catalogReceived, setCatalogReceived] = useState(false);
   const [skinColorSupported, setSkinColorSupported] = useState(false);
@@ -128,12 +143,23 @@ export function AvatarCustomizer({
   useEffect(()=>{
     const state=lifecycle.current;state.active=true;state.generation++;
     const invalidate=()=>{state.generation++;};
-    const authChanged=()=>{invalidate();state.identityChanged=true;setSessionChanged(true);setNotice('ログイン状態が変わりました。再度ログインしてください。');};
+    const markIdentityChanged=()=>{invalidate();state.identityChanged=true;setSessionChanged(true);setNotice('ログイン状態が変わりました。再度ログインしてください。');};
+    const verifyAuth=async()=>{
+      try{
+        const res=await fetch('/api/unity/session',{cache:'no-store'});
+        if(!state.active)return;
+        if(!res.ok){markIdentityChanged();return;}
+        const data=await res.json() as {authenticated?:boolean;profile?:{userId?:string}|null};
+        if(!state.active)return;
+        if(!data.authenticated||data.profile?.userId!==ownerId){markIdentityChanged();}
+      }catch{
+        // Transient network issue while checking auth broadcast; final save still verifies on the server.
+      }
+    };
     let channel:BroadcastChannel|undefined;
-    try{channel=new BroadcastChannel('melife-auth');channel.addEventListener('message',event=>{if(event.data==='changed')authChanged();});}catch{/* The final server check remains required. */}
-    window.addEventListener('focus',invalidate);document.addEventListener('visibilitychange',invalidate);
-    return()=>{state.active=false;invalidate();channel?.close();window.removeEventListener('focus',invalidate);document.removeEventListener('visibilitychange',invalidate);};
-  },[]);
+    try{channel=new BroadcastChannel('melife-auth');channel.addEventListener('message',event=>{if(event.data==='changed')void verifyAuth();});}catch{/* The final server check remains required. */}
+    return()=>{state.active=false;invalidate();channel?.close();};
+  },[ownerId]);
   const [ack, setAck] = useState<{revision:number; fingerprint:string} | null>(null);
   const [saving, setSaving] = useState(false);
   const savingRef=useRef(false);
@@ -166,9 +192,11 @@ export function AvatarCustomizer({
       else if(previous) setNotice('以前のアバターは保存されています。新しい外見は保存すると反映されます。');
       setHydrated(true);
     },0);
-    fetch(assets.previewSrc,{method:'HEAD'}).then(res=>setHasPreviewBuild(res.ok)).catch(()=>setHasPreviewBuild(false));
+    fetch(assets.previewSrc,{method:'HEAD'})
+      .then(res=>{if(res.ok)setHasPreviewBuild(true);else if(res.status===404)setHasPreviewBuild(false);else if(initialPreviewAvailable===null)setHasPreviewBuild(false);})
+      .catch(()=>{if(initialPreviewAvailable===null)setHasPreviewBuild(false);});
     return ()=>window.clearTimeout(restore);
-  },[ownerId,assets.previewSrc,stableAccountAvatar]);
+  },[ownerId,assets.previewSrc,stableAccountAvatar,initialPreviewAvailable]);
 
   useEffect(() => {
     current.current={choice,revision};
@@ -183,10 +211,18 @@ export function AvatarCustomizer({
     if(!hydrated)return;
     const send = () => iframeRef.current?.contentWindow?.postMessage({type:'miraifu:avatar',...current.current},window.location.origin);
     const receive = (event:MessageEvent) => {
-      if(event.origin!==window.location.origin||event.source!==iframeRef.current?.contentWindow)return;
-      if(event.data?.type==='miraifu:avatar-ready')send();
+      const win=iframeRef.current?.contentWindow??iframeWindowRef.current;
+      if(event.origin!==window.location.origin||event.source!==win)return;
+      if(win)iframeWindowRef.current=win;
+      if(event.data?.type==='miraifu:avatar-ready'){setPreviewError(false);send();}
+      if(event.data?.type==='miraifu:error'){
+        setAck(null);
+        setPreviewError(true);
+        setNotice('3Dプレビューの起動に失敗しました。再読み込みをお試しください。');
+      }
       if(event.data?.type==='miraifu:avatar-state'){
         if(previewAccepted(event.data,current.current.revision,current.current.choice)){
+          setPreviewError(false);
           const nextRev=current.current.revision;
           const nextFp=v3Fingerprint(current.current.choice);
           setAck(prev=>prev&&prev.revision===nextRev&&prev.fingerprint===nextFp?prev:{revision:nextRev,fingerprint:nextFp});
@@ -206,8 +242,11 @@ export function AvatarCustomizer({
     return ()=>{window.removeEventListener('message',receive);};
   },[hydrated,initialCandidateId,hasPreviewBuild]);
   useEffect(()=>{
-    const target=iframeRef;
-    return()=>{target.current?.contentWindow?.postMessage({type:'miraifu:quit'},window.location.origin);};
+    return()=>{
+      const win=iframeWindowRef.current;
+      iframeWindowRef.current=null;
+      try{win?.postMessage({type:'miraifu:quit'},window.location.origin);}catch{/* frame already detached */}
+    };
   },[]);
 
   const updateChoice = (updates:Partial<AvatarChoice>) => {setAck(null);setChoice(prev=>({...prev,...updates}));};
@@ -225,10 +264,33 @@ export function AvatarCustomizer({
       const saved=await saveAvatar(ownerId,{version:3,assetProfile:'v3-unified-20261104',choice:submitted.choice},accountVersion);
       if(!lifecycle.current.active)return;
       setAccountVersion(saved.version);
+      setVersionConflict(false);
       if(submitted.generation!==lifecycle.current.generation||lifecycle.current.identityChanged)throw new Error('外見は保存されました。ログイン状態を確認してから、もう一度開いてください。');
       router.push(saveToAccount ? '/account?avatarUpdated=1' : '/plaza');
       router.refresh();
-    }catch(error){if(lifecycle.current.active){setNotice(error instanceof Error?error.message:'保存できませんでした。もう一度お試しください。');setSaving(false);}}
+    }catch(error){
+      if(lifecycle.current.active){
+        if(error instanceof AvatarSaveError&&error.status===409){
+          setVersionConflict(true);
+          try{
+            const latestRes=await fetch('/api/account/avatar',{cache:'no-store'});
+            if(latestRes.ok){
+              const latest=await latestRes.json() as {ownerId?:string;version?:number};
+              if(lifecycle.current.active&&latest.ownerId===ownerId&&typeof latest.version==='number'&&Number.isSafeInteger(latest.version)){
+                setAccountVersion(latest.version);
+                setVersionConflict(false);
+                try{writeV3Draft(localStorage,ownerId,current.current.choice,latest.version);}catch{/* ignore storage error */}
+                setNotice('別の画面で外見が更新されていました。最新バージョンに同期したため、この内容で保存し直すにはもう一度保存ボタンを押してください。');
+                setSaving(false);
+                return;
+              }
+            }
+          }catch{/* fallback to conflict notice */}
+        }
+        setNotice(error instanceof Error?error.message:'保存できませんでした。もう一度お試しください。');
+        setSaving(false);
+      }
+    }
     finally{savingRef.current=false;}
   };
 
@@ -323,12 +385,16 @@ export function AvatarCustomizer({
         <div className="avatar-preview-body">
           {hasPreviewBuild ? (
             <iframe
+              key={previewAttempt}
               ref={iframeRef}
               onLoad={() => {
                 frameEpoch.current++;
+                const win=iframeRef.current?.contentWindow;
+                if(win)iframeWindowRef.current=win;
+                setPreviewError(false);
                 setAck(null);
-                iframeRef.current?.contentWindow?.postMessage({type:'miraifu:catalog-request'},window.location.origin);
-                if (hydrated) iframeRef.current?.contentWindow?.postMessage({type:'miraifu:avatar',...current.current},window.location.origin);
+                win?.postMessage({type:'miraifu:catalog-request'},window.location.origin);
+                if (hydrated) win?.postMessage({type:'miraifu:avatar',...current.current},window.location.origin);
               }}
               className="avatar-preview-iframe"
               title="3Dアバタープレビュー"
@@ -336,11 +402,12 @@ export function AvatarCustomizer({
             />
           ) : (
             <div className="avatar-preview-fallback">
-              <div style={{ fontSize: '48px', marginBottom: '12px' }}>🧍</div>
+              <div style={{ fontSize: '48px', marginBottom: '12px' }} aria-hidden="true">🧍</div>
               <h3>3Dプレビュー</h3>
               <div className="avatar-preview-notice" role="status">
                 {hasPreviewBuild === null ? '3Dプレビューを準備しています…' : '3Dプレビューを読み込めません。プレビューを確認できるまで確定できません。'}
               </div>
+              {hasPreviewBuild === false && <button type="button" className="avatar-btn-secondary" onClick={() => { setHasPreviewBuild(true); setPreviewAttempt(n => n + 1); }}>再読み込み</button>}
             </div>
           )}
         </div>
@@ -354,7 +421,11 @@ export function AvatarCustomizer({
           <p>{step === 1 ? '好きなタイプを選んで、着せ替えへ。' : 'パーツを選ぶと、3Dに反映されます。'}</p>
           {step === 2 && <button type="button" className="avatar-btn-secondary avatar-change-base" onClick={() => changeStep(1)}>基本アバターを変更</button>}
         </div>
-        {settingsNotice && <p className="avatar-message" role="status">{settingsNotice}</p>}
+        {settingsNotice && <p className="avatar-message" role="status">
+          {settingsNotice}
+          {previewError && <> <button type="button" className="avatar-btn-secondary" onClick={() => { setPreviewError(false); setNotice(''); setPreviewAttempt(n => n + 1); }}>プレビューを再読み込み</button></>}
+          {(sessionChanged || versionConflict) && <> <button type="button" className="avatar-btn-secondary" onClick={() => window.location.reload()}>画面を再読み込み</button></>}
+        </p>}
         {saveError && <p className="avatar-message" role="status">このブラウザでは編集中の下書きを保存できません。</p>}
         {!hydrated ? <p role="status">保存したアバターを確認しています…</p> : step === 1 ? <>
           {process.env.NODE_ENV === 'development' && genderState.status === 'ready' && genderState.source === 'development-fixture' && (

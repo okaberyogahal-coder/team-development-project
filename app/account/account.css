@@ -87,11 +87,15 @@
 .account-private-note { margin: 8px 0 0; color: #667a8e; font-size: 10px; }
 .account-unset { color: #6a7e8e; font-size: 12px; }
 .account-notice { flex: none; padding: 7px 12px; margin: 0 0 10px; border: 1px solid #96ccb8; border-radius: 9px; background: #def6e9; color: #267957; font-size: 12px; }
+.account-resume { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 10px; padding: 8px 14px; }
+.account-resume h2 { margin: 0; font-size: 13px; font-weight: 900; }
+.account-resume h2 a { color: #0755cf; text-decoration: underline; text-underline-offset: 3px; }
+.account-resume p { margin: 0; font-size: 12px; color: #456381; }
 .account-notice-warning { border-color: #decd8c; background: #fff9e6; color: #795d26; }
 .account-notice a { font-weight: 800; text-decoration: underline; text-underline-offset: 3px; margin-left: 8px; }
 .account-footer { flex: none; padding-top: 10px; text-align: center; color: #667a8e; font-size: 10px; letter-spacing: .04em; }
 .account-footer span { font-weight: 900; margin-right: 6px; }
-@media (max-height: 700px) {
+@media (max-height: 740px) {
  .account-header { height: 62px; padding-top: 8px; padding-bottom: 8px; }
  .account-header .home-brand-logo { width: 145px; }
  .account-page-body { padding: 10px 24px 8px; }

@@ -174,6 +174,7 @@ namespace FutureCity
             sendPlazaPoseAt = Time.unscaledTime + 0.1f;
             var position = player.transform.position;
             float yaw = Mathf.Repeat(player.BodyYaw, 360f);
+            if (yaw >= 360f || yaw < 0f) yaw = 0f;
             float spd = player.WalkingSpeed;
             int qx = Mathf.RoundToInt(position.x * 100f);
             int qy = Mathf.RoundToInt(position.y * 100f);
@@ -200,6 +201,7 @@ namespace FutureCity
                     1 << PlayerWalker.PeopleLayer, QueryTriggerInteraction.Collide) ||
                 !plazaHitboxes.TryGetValue(hit.collider, out var id)) return false;
             player.StopAuto();
+            PlayerWalker.LookWanted = false;
             PlayerWalker.SetFreeLook(false);
             MelifePlazaSelect(id);
             return true;

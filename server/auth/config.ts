@@ -98,12 +98,19 @@ function createAuthInstance(
       },
     },
     databaseHooks: {
-      session: { create: { before: async session => {
-        const user = await database.user.findUnique({ where: { id: session.userId }, select: { status: true, deletedAt: true } });
-        if (!user || user.deletedAt || user.status === "SUSPENDED") {
-          throw new APIError("UNAUTHORIZED", { message: "ログインできません。" });
-        }
-      } } },
+      session: {
+        create: { before: async session => {
+          const user = await database.user.findUnique({ where: { id: session.userId }, select: { status: true, deletedAt: true } });
+          if (!user || user.deletedAt || user.status === "SUSPENDED") {
+            throw new APIError("UNAUTHORIZED", { message: "ログインできません。" });
+          }
+        } },
+        update: { before: async session => {
+          if (!session.userId) return;
+          const user = await database.user.findUnique({ where: { id: session.userId }, select: { status: true, deletedAt: true } });
+          if (!user || user.deletedAt || user.status === "SUSPENDED") return false;
+        } },
+      },
     },
     logger: { disabled: true },
   });

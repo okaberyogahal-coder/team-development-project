@@ -48,6 +48,8 @@
 .world-page .world-viewer-toolbar .world-fullscreen-control:hover{background:#0645a8}
 .world-session-error{display:flex;gap:12px;align-items:center;padding:8px 16px;background:#fff0ee;color:#a02e2e;font-size:12px}
 .world-session-error p{margin:0}
+.world-session-error button{flex:none;padding:4px 10px;border:1px solid #d59a92;border-radius:7px;background:#fff;color:#8e2520;font:inherit;font-weight:700;cursor:pointer}
+.world-session-error button:hover{background:#ffece9}
 @media(max-width:700px){.world-page .world-viewer-toolbar{gap:8px;padding:5px 10px}.world-viewer-toolbar .home-brand-logo{width:84px;flex-basis:84px}.world-session-name{min-width:70px}.world-page .world-viewer-toolbar nav{gap:6px}.world-page .world-viewer-toolbar .world-header-control{width:92px;flex-basis:92px}}
 
 .world-people-trigger,.world-people-dialog button{min-height:44px;padding:8px 14px;border:1px solid #adc8db;border-radius:9px;background:#fff;color:#153b78;font:inherit;font-weight:700;cursor:pointer}

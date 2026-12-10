@@ -65,4 +65,18 @@ test('clearConversations invalidates active conversations without resetting the 
  assert.throws(()=>s.get('a',before.conversationId,20*60001+1),/NOT_FOUND/);
  const after=s.start('a',lesson,20*60001+2);
  assert.throws(()=>s.beginQuestion('a',after.conversationId,0,20*60001+2),/LIMIT/);
+ assert.equal(s.questionBlockReason('a',20*60001+2),'LIMIT');
+});
+test('questionBlockReason reports BUSY and RATE_LIMIT without mutating active conversations',()=>{
+ const s=new InstructorStore();
+ assert.equal(s.questionBlockReason('a',0),null);
+ const c=s.start('a',lesson,0);
+ const lease=s.beginQuestion('a',c.conversationId,0,0);
+ assert.equal(s.questionBlockReason('a',1),'BUSY');
+ s.cancelQuestion(lease);
+ assert.equal(s.questionBlockReason('a',1),null);
+ s.cancelQuestion(s.beginQuestion('a',c.conversationId,0,1));
+ s.cancelQuestion(s.beginQuestion('a',c.conversationId,0,2));
+ assert.equal(s.questionBlockReason('a',3),'RATE_LIMIT');
+ assert.equal(s.get('a',c.conversationId,3).conversationId,c.conversationId);
 });

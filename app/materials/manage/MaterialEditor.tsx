@@ -55,7 +55,8 @@ function upload(
     request.open('PUT', `/api/materials/${material.id}/file`);
     request.responseType = 'json';
     request.setRequestHeader('X-Material-Version', String(material.version));
-    request.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+    const expectedMime = materialFiles[material.kind].mime;
+    request.setRequestHeader('Content-Type', file.type === expectedMime ? expectedMime : 'application/octet-stream');
     request.upload.onprogress = event => { if (event.lengthComputable) onProgress(Math.round(event.loaded * 100 / event.total)); };
     const failure = () => {
       clearActive();
@@ -119,6 +120,9 @@ export function MaterialEditor({initial, created}: {initial: EditableMaterial | 
     const fields = Object.fromEntries(new FormData(event.currentTarget));
     const button = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
     const action = button?.value === 'publish' ? 'publish' : 'save';
+    if (material && material.mediaId && material.kind !== kind && !window.confirm('種類を変更して保存すると、現在送信済みのファイルは解除されます。続けますか？')) {
+      return;
+    }
     void run(async () => {
       const id = material?.id ?? (draftId.current ??= generateDraftId());
       const updated = await save(id, {...fields, kind, action, version: material?.version ?? 0});

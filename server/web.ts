@@ -2,6 +2,7 @@ import {createServer} from 'node:http';
 import {parseArgs} from 'node:util';
 import next from 'next';
 import {plazaWorldPath} from '../shared/plaza-world';
+import {pruneExpiredSessions} from './auth/session';
 import {disconnectSharedDatabase, getSharedDatabase} from './db/connection';
 import {createWorldSocket} from './plaza/world-socket';
 import {createUnityAssetHandler} from './static/unity-assets';
@@ -54,8 +55,7 @@ async function start() {
   server.keepAliveTimeout = 65_000;
   server.headersTimeout = 66_000;
   const sessionPruneTimer = setInterval(() => {
-    const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    void getSharedDatabase().authSession.deleteMany({where: {expiresAt: {lt: cutoff}}}).catch(() => {});
+    void pruneExpiredSessions(getSharedDatabase);
   }, 60 * 60 * 1000);
   sessionPruneTimer.unref();
   let shuttingDown = false;
@@ -63,13 +63,20 @@ async function start() {
     if (shuttingDown) return;
     shuttingDown = true;
     clearInterval(sessionPruneTimer);
-    const forceExit = setTimeout(() => process.exit(0), 8_000);
+    const forceExit = setTimeout(() => process.exit(0), 10_000);
     forceExit.unref();
     console.log(`Received ${signal}, shutting down gracefully...`);
     void (async () => {
-      await Promise.allSettled([
+      const drain = Promise.allSettled([
         new Promise<void>(resolve => server.close(() => resolve())),
         worldSocket.close(),
+      ]);
+      await Promise.race([
+        drain,
+        new Promise<void>(resolve => {
+          const timer = setTimeout(resolve, 6_000);
+          timer.unref();
+        }),
       ]);
       await disconnectSharedDatabase().catch(() => {});
       process.exit(0);

@@ -42,7 +42,7 @@ export default async function MaterialPage({params, searchParams}: {
     {destination.section && !lesson && <p role="status">現在利用できる版の教材を表示しています。</p>}
     {lesson && !progress && <p role="alert">学習記録を読み込めませんでした。教材は引き続き閲覧できます。</p>}
     {lesson ? <MaterialStudy key={`${lesson.id}:${lesson.version}`} lesson={lesson} questions={pilotQuestions()}
-      initialProgress={progress ?? {sectionId: null, results: {}}} requestedSection={destination.section} from={destination.from}
+      initialProgress={progress ?? {sectionId: null, results: {}}} progressLoaded={Boolean(progress)} requestedSection={destination.section} from={destination.from}
       provider={model?.apiKey && model.model ? model.provider ?? null : null}>{player}</MaterialStudy> : player}
   </article>;
 }

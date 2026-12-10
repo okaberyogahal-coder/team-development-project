@@ -58,27 +58,41 @@ async function readExact(handle: FileHandle, length: number, position: number): 
   return buf;
 }
 
+const MAX_MP4_BOXES = 512;
+const UPLOAD_CHUNK_TIMEOUT_MS = 30_000;
+
+async function readExactInto(handle: FileHandle, buf: Buffer, length: number, position: number): Promise<boolean> {
+  let read = 0;
+  while (read < length) {
+    const res = await handle.read(buf, read, length - read, position + read);
+    if (res.bytesRead === 0) return false;
+    read += res.bytesRead;
+  }
+  return true;
+}
+
 async function validMp4File(handle: FileHandle, fileSize: number): Promise<boolean> {
   if (fileSize < 24) return false;
-  const ftyp = await readExact(handle, 8, 0);
-  if (!ftyp || ftyp.toString('latin1', 4, 8) !== 'ftyp') return false;
+  const headerBuf = Buffer.allocUnsafe(16);
+  if (!await readExactInto(handle, headerBuf, 8, 0)) return false;
+  if (headerBuf.toString('latin1', 4, 8) !== 'ftyp') return false;
   let metadata = false, media = false;
+  let boxes = 0;
   for (let offset = 0; offset <= fileSize - 8;) {
-    const box = await readExact(handle, 8, offset);
-    if (!box) return false;
-    let size = box.readUInt32BE(0);
+    if (++boxes > MAX_MP4_BOXES) return false;
+    if (!await readExactInto(handle, headerBuf, 8, offset)) return false;
+    let size = headerBuf.readUInt32BE(0);
     let header = 8;
     if (size === 1) {
       if (offset > fileSize - 16) return false;
-      const ext = await readExact(handle, 8, offset + 8);
-      if (!ext) return false;
-      const extendedSize = ext.readBigUInt64BE(0);
+      if (!await readExactInto(handle, headerBuf, 8, offset + 8)) return false;
+      const extendedSize = headerBuf.readBigUInt64BE(0);
       if (extendedSize > BigInt(fileSize - offset)) return false;
       size = Number(extendedSize);
       header = 16;
     } else if (size === 0) size = fileSize - offset;
     if (size < header || offset + size > fileSize) return false;
-    const type = box.toString('latin1', 4, 8);
+    const type = headerBuf.toString('latin1', 4, 8);
     if (type === 'moov') metadata = size > header;
     if (type === 'mdat') media = size > header;
     offset += size;
@@ -120,7 +134,22 @@ export async function readMaterialFile(request: Request, kind: MaterialKind): Pr
   try {
     handle = await open(filePath, 'wx+', 0o600);
     while (true) {
-      const {done, value} = await reader.read();
+      let chunkTimer: ReturnType<typeof setTimeout> | undefined;
+      let result: ReadableStreamReadResult<Uint8Array>;
+      try {
+        result = await Promise.race([
+          reader.read(),
+          new Promise<never>((_, reject) => {
+            chunkTimer = setTimeout(() => {
+              void reader.cancel().catch(() => {});
+              reject(new MaterialError(408, 'ファイルの送信が時間内に完了しませんでした。もう一度お試しください。'));
+            }, UPLOAD_CHUNK_TIMEOUT_MS);
+          }),
+        ]);
+      } finally {
+        if (chunkTimer) clearTimeout(chunkTimer);
+      }
+      const {done, value} = result;
       if (done) break;
       length += value.length;
       if (length > limit) {
@@ -147,7 +176,10 @@ export async function readMaterialFile(request: Request, kind: MaterialKind): Pr
 
 export function getMaterialRange(value: string | null, size: number) {
   if (!value) return null;
-  const match = /^bytes=(\d*)-(\d*)$/.exec(value);
+  const trimmed = value.trim();
+  // RFC 9110 §14.2: ignore multi-range headers (e.g. PDFium viewer) and serve full 200 instead of 416.
+  if (trimmed.includes(',')) return null;
+  const match = /^bytes=(\d*)-(\d*)$/.exec(trimmed);
   if (!match || (!match[1] && !match[2]) || size <= 0) return false;
   const first = match[1] ? Number(match[1]) : null;
   const last = match[2] ? Number(match[2]) : null;

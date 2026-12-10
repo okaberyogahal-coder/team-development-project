@@ -17,5 +17,5 @@ export default async function FriendsPage({searchParams}: {searchParams: Promise
   const user = await getCurrentWorldUser();
   if (!user) redirect(accountFlowHref('/login', focusIncoming ? 'friend-requests' : 'friends'));
   const friends = await readFriendPage(getDatabase(), user.id);
-  return <FriendsClient nickname={user.profile?.nickname || "利用者"} initialData={{ ...friends, matches: [] }} focusIncoming={focusIncoming} />;
+  return <FriendsClient ownerId={user.id} nickname={user.profile?.nickname || "利用者"} initialData={{ ...friends, matches: [] }} focusIncoming={focusIncoming} />;
 }

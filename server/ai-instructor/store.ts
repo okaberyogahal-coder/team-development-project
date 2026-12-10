@@ -28,6 +28,15 @@ export class InstructorStore {
   return c;
  }
  private view(c:Conversation):ConversationView{return structuredClone({conversationId:c.id,sequence:c.sequence,materialId:c.lesson.id,materialVersion:c.lesson.version,messages:c.messages,results:c.results,remaining:20-(this.budgets.get(c.owner)?.total??20),historyTruncated:c.truncated});}
+ questionBlockReason(owner:string,now:number):'BUSY'|'LIMIT'|'RATE_LIMIT'|null{
+  this.sweep(now);
+  const budget=this.budgets.get(owner);
+  if(!budget)return null;
+  if(budget.pending)return 'BUSY';
+  if(budget.total>=20)return 'LIMIT';
+  if(budget.recent.filter(at=>at>now-60000).length>=3)return 'RATE_LIMIT';
+  return null;
+ }
  get(owner:string,id:string,now:number):ConversationView{return this.view(this.find(owner,id,now));}
  private writable(owner:string,id:string,sequence:number,now:number):Conversation{
   const c=this.find(owner,id,now);

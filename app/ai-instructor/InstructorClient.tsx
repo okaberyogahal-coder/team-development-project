@@ -37,22 +37,31 @@ export function InstructorClient(){
    if(!id)return;
    try{
     const data=await callAPI<InstructorBootstrap&{conversation:ConversationView}>(undefined,undefined,id);
-    if(generation===epoch.current&&current.current?.conversationId===id&&data.conversation.sequence>=current.current.sequence)publish(data.conversation);
+    if(generation===epoch.current&&current.current?.conversationId===id){
+     if(data.conversation.sequence>=current.current.sequence)publish(data.conversation);
+     else if(document.visibilityState==='visible')setConversation(current.current);
+    }
    }catch(e){
     if(generation!==epoch.current)return;
     if(e instanceof RequestError&&['UNSELECTED','NOT_FOUND','EXPIRED','STALE'].includes(e.code)){
      epoch.current++;controller.current?.abort();pending.current=false;setBusy(false);fail(e);
+    }else if(document.visibilityState==='visible'&&current.current){
+     setConversation(current.current);
     }
    }
    return;
   }
   const generation=++epoch.current;controller.current?.abort();const abort=new AbortController();controller.current=abort;
-  pending.current=false;setBusy(false);setConversation(null);
+  pending.current=false;setBusy(false);
   try{
    const data=await callAPI<InstructorBootstrap&{conversation?:ConversationView}>(undefined,abort.signal,current.current?.conversationId);
    if(generation!==epoch.current)return;
    setBootstrap(data);setLoginRequired(false);setError('');publish(data.conversation??null);
-  }catch(e){if(generation===epoch.current)fail(e);}
+  }catch(e){
+   if(generation!==epoch.current)return;
+   fail(e);
+   if(document.visibilityState==='visible'&&current.current)setConversation(current.current);
+  }
   finally{if(generation===epoch.current)setLoading(false);}
  },[fail,publish]);
  const cancelActive=useCallback(()=>{epoch.current+=1;controller.current?.abort();},[]);

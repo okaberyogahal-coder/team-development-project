@@ -32,4 +32,13 @@ test('conflicts and storage failures are distinguished without leaking details',
  assert.equal(response.status,503);assert.ok(!(await response.text()).includes('database-password-secret'));
 });
 
-test('legacy profiles load for editing but require demographics on save',()=>{const legacy={...input,gender:null,age:null};assert.equal(profileEditInput(legacy,true).gender,null);assert.throws(()=>profileEditInput(legacy));});
+test('legacy profiles load for editing but require demographics on save',()=>{
+ const legacy={...input,gender:null,age:null};
+ assert.equal(profileEditInput(legacy,true).gender,null);
+ assert.throws(()=>profileEditInput(legacy));
+ const underage={...input,gender:'male',age:17,nickname:'a'.repeat(25),strengths:'s'.repeat(510)};
+ const loaded=profileEditInput(underage,true);
+ assert.equal(loaded.gender,'male');
+ assert.equal(loaded.age,17);
+ assert.throws(()=>profileEditInput(underage));
+});

@@ -112,7 +112,9 @@ export function createUnityAssetHandler(publicRoot = resolve(process.cwd(), 'pub
     }
 
     const etag = `"${servedStat.size.toString(16)}-${Math.trunc(servedStat.mtimeMs).toString(16)}-${encoding}"`;
-    const isImmutable = VERSIONED_BUILD_DIR.test(buildDir) || (versionParam !== null && VERSION_QUERY_VALUE.test(versionParam));
+    const isLoader = fileName.endsWith('.loader.js');
+    const isImmutable = (versionParam !== null && VERSION_QUERY_VALUE.test(versionParam))
+      || (!isLoader && VERSIONED_BUILD_DIR.test(buildDir));
     const cacheControl = isImmutable
       ? 'public, max-age=31536000, immutable'
       : 'public, max-age=300, stale-while-revalidate=3600';
