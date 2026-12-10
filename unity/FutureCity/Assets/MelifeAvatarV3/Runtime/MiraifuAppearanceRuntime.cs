@@ -31,12 +31,13 @@ namespace MiraifuAppearancePrototype
         void Changed(AvatarSettings settings)
         {
             var set=Find(settings.modelId);if(set.baselineJsonSha!=lab.Actor.model.sourceJsonSha)throw new InvalidOperationException("装備とアバターの生成元JSONが一致しません。");Clear();var state=Get(settings.modelId);var body=lab.Actor.PartRenderer("body");
-            if(state.glasses>=0)Add(set.glasses[state.glasses],state.glassesFits[state.glasses],body,set.headBoneIndex,false);
-            if(state.accessory>=0)Add(set.accessories[state.accessory],state.accessoryFits[state.accessory],body,set.headBoneIndex,state.accessory==2||state.accessory==3);
-            // A costume already has headwear. Keep the chosen hat in state but suppress its renderer.
-            bool hatVisible=state.hat>=0&&settings.costume<0;
+            // A full-body costume has its own head/headwear; keep equipment in state but suppress renderers to prevent clipping.
+            bool costumeActive=settings.costume>=0;
+            if(!costumeActive&&state.glasses>=0)Add(set.glasses[state.glasses],state.glassesFits[state.glasses],body,set.headBoneIndex,false);
+            if(!costumeActive&&state.accessory>=0)Add(set.accessories[state.accessory],state.accessoryFits[state.accessory],body,set.headBoneIndex,state.accessory==2||state.accessory==3);
+            bool hatVisible=!costumeActive&&state.hat>=0;
             if(hatVisible)Add(set.hats[state.hat],state.hatFits[state.hat],body,set.headBoneIndex,false);
-            lab.Actor.PartRenderer("hair").enabled=settings.costume<0&&!(hatVisible&&state.hideHairWithHat);
+            lab.Actor.PartRenderer("hair").enabled=!costumeActive&&!(hatVisible&&state.hideHairWithHat);
         }
         void Add(MiraifuAppearanceSet.Item item,AppearanceFit fit,SkinnedMeshRenderer body,int head,bool beard)
         {

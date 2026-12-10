@@ -38,7 +38,7 @@ namespace FutureCity
             const int msaaSamples = 2;
             const int cascades = 1;
             const int shadowRes = 1024;
-            renderScale = Mathf.Min(renderScale, 0.9f);
+            renderScale = Mathf.Min(renderScale, 1.0f);
             QualitySettings.anisotropicFiltering = AnisotropicFiltering.Enable;
             QualitySettings.lodBias = 1.2f;
             QualitySettings.vSyncCount = 0;

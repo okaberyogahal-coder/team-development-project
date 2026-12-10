@@ -25,6 +25,7 @@ export function AccountAvatarPreview({ownerId,nickname,gender,accountAvatar}:{ow
  const frameWindow = useRef<{win: Window; quitType: 'miraifu:quit' | 'melife:quit'} | null>(null);
  const readyKeyRef = useRef<string | null>(null);
  const [state,setState] = useState<PreviewState>('idle');
+ const [progress,setProgress] = useState<number | null>(null);
  const [displayProfile,setDisplayProfile] = useState<DemoProfile|null>(null);
  const [load3d,setLoad3d] = useState(false);
  const [attempt,setAttempt] = useState(0);
@@ -35,7 +36,6 @@ export function AccountAvatarPreview({ownerId,nickname,gender,accountAvatar}:{ow
   () => ({ownerId: accountOwnerId, version: accountVersion, appearance: serializedAppearance === 'null' ? null : JSON.parse(serializedAppearance)}),
   [accountOwnerId, accountVersion, serializedAppearance],
  );
- // Resolve the browser fallback after hydration and mount the 3D iframe only on user request.
  /* eslint-disable react-hooks/set-state-in-effect */
  useEffect(()=>{
   if(gender!=='male'&&gender!=='female'){readyKeyRef.current=null;setDisplayProfile(null);setLoad3d(false);setState('incomplete');return;}
@@ -59,21 +59,24 @@ export function AccountAvatarPreview({ownerId,nickname,gender,accountAvatar}:{ow
    }
   };
   const alreadyReady = readyKeyRef.current === currentFrameKey && Boolean(frame.current?.contentWindow);
-  if (!alreadyReady) setState('loading');
+  if (!alreadyReady) { setState('loading'); setProgress(null); }
   else if (v3Appearance) sendV3();
   else frame.current?.contentWindow?.postMessage({type:'melife:initialize',mode:'profile',profile:{...profile,gender}},window.location.origin);
-  const timer = alreadyReady ? undefined : setTimeout(()=>{readyKeyRef.current=null;setState('error');},90000);
+  const timer = alreadyReady ? undefined : setTimeout(()=>{readyKeyRef.current=null;setState('error');},45000);
   function receive(event:MessageEvent) {
    if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow) return;
    if (frame.current?.contentWindow) {
     frameWindow.current = {win: frame.current.contentWindow, quitType: v3Appearance ? 'miraifu:quit' : 'melife:quit'};
    }
    if (v3Appearance) {
-    if (event.data?.type === 'miraifu:avatar-ready') {
+    if (event.data?.type === 'miraifu:progress' && typeof event.data.progress === 'number' && Number.isFinite(event.data.progress)) {
+     setProgress(Math.max(0, Math.min(100, Math.round(event.data.progress * 100))));
+    } else if (event.data?.type === 'miraifu:avatar-ready') {
      sendV3();
     } else if (event.data?.type === 'miraifu:avatar-state' && previewAccepted(event.data, 1, v3Appearance.choice)) {
      if (timer) clearTimeout(timer);
      readyKeyRef.current = currentFrameKey;
+     setProgress(100);
      setState('ready');
     } else if (event.data?.type === 'miraifu:error' || event.data?.type === 'melife:error') {
      if (timer) clearTimeout(timer);
@@ -108,20 +111,45 @@ export function AccountAvatarPreview({ownerId,nickname,gender,accountAvatar}:{ow
  const v3Appearance = displayProfile && isV3Appearance(displayProfile.appearance) ? displayProfile.appearance : null;
  const poster = posterSrc(displayProfile);
  const iframeSrc = v3Appearance ? V3_UNIFIED_ASSETS.previewSrc : '/unity/FutureCity/index.html?experience=profile';
+ const retryLoad = () => {
+  const active = frameWindow.current;
+  frameWindow.current = null;
+  try { active?.win.postMessage({type: active.quitType}, window.location.origin); } catch { /* ignore */ }
+  readyKeyRef.current = null;
+  setLoad3d(true);
+  setProgress(null);
+  setState('loading');
+  setAttempt(value => value + 1);
+ };
  return <div className="account-avatar-stage" aria-busy={state==='loading'}>
-  {(Boolean(v3Appearance) || load3d)&&displayProfile?.id===ownerId&&(state==='loading'||state==='ready')&&<iframe key={`${ownerId}-${v3Appearance ? 'v3' : 'legacy'}-${attempt}`} ref={frame} title="現在の3Dアバター" src={iframeSrc} onLoad={()=>{
-   const win = frame.current?.contentWindow;
-   if (win) frameWindow.current = {win, quitType: v3Appearance ? 'miraifu:quit' : 'melife:quit'};
-   if (v3Appearance) win?.postMessage({type:'miraifu:avatar',revision:1,choice:v3Appearance.choice},window.location.origin);
-  }} onError={()=>{readyKeyRef.current=null;setState('error');}} />}
+  {(Boolean(v3Appearance) || load3d)&&displayProfile?.id===ownerId&&(state==='loading'||state==='ready')&&<iframe
+   key={`${ownerId}-${v3Appearance ? 'v3' : 'legacy'}-${attempt}`}
+   ref={frame}
+   className={state === 'ready' ? 'account-avatar-frame-ready' : 'account-avatar-frame-booting'}
+   title="現在の3Dアバター"
+   src={iframeSrc}
+   onLoad={()=>{
+    const win = frame.current?.contentWindow;
+    if (win) frameWindow.current = {win, quitType: v3Appearance ? 'miraifu:quit' : 'melife:quit'};
+    if (v3Appearance) win?.postMessage({type:'miraifu:avatar',revision:1,choice:v3Appearance.choice},window.location.origin);
+   }}
+   onError={()=>{readyKeyRef.current=null;setState('error');}}
+  />}
+  {state==='ready'&&v3Appearance&&<span className="account-avatar-drag-hint" aria-hidden="true">ドラッグで回転</span>}
   {state==='idle'&&displayProfile?.id===ownerId&&<div className="account-avatar-poster-wrap">
    {poster ? <Image className="account-avatar-poster" src={poster} alt={`${nickname}さんのアバター`} width={256} height={256} sizes="(min-width: 1024px) 260px, 200px" priority />
     : <span className="account-avatar-empty" aria-hidden="true">3D</span>}
    <button type="button" className="account-avatar-load-3d" onClick={()=>{readyKeyRef.current=null;setLoad3d(true);}}>3Dで表示する</button>
   </div>}
-  {state==='loading'&&<div className="account-avatar-placeholder" role="status"><span className="account-avatar-loader" aria-hidden="true"/><strong>アバターを読み込み中</strong><p>初回は少し時間がかかります。</p></div>}
+  {state==='loading'&&<div className="account-avatar-placeholder" role="status">
+   {poster && <Image className="account-avatar-poster account-avatar-poster-loading" src={poster} alt="" width={256} height={256} sizes="(min-width: 1024px) 260px, 200px" priority aria-hidden="true" />}
+   <div className="account-avatar-loading-pill">
+    <span className="account-avatar-loader" aria-hidden="true"/>
+    <span>{progress !== null && progress > 0 && progress < 100 ? `3D読み込み中… ${progress}%` : '3Dアバターを準備中…'}</span>
+   </div>
+  </div>}
   {state==='missing'&&<div className="account-avatar-placeholder"><span className="account-avatar-empty" aria-hidden="true">＋</span><strong>あなたらしい姿を、ここに。</strong><p>このブラウザには、設定済みの<br/>アバターがありません。</p><Link href="/avatar">アバターを作成する →</Link></div>}
   {state==='incomplete'&&<div className="account-avatar-placeholder"><strong>プロフィールを完成させましょう。</strong><p>性別の設定後に、あなたの<br/>アバターを表示できます。</p><Link href="/account/edit">プロフィールを編集する →</Link></div>}
-  {state==='error'&&<div className="account-avatar-placeholder"><strong role="alert">アバターを表示できませんでした。</strong><p>通信状態とブラウザの保存設定を<br/>確認して、もう一度お試しください。</p><button type="button" onClick={()=>{readyKeyRef.current=null;setLoad3d(true);setState('loading');setAttempt(value=>value+1);}}>もう一度読み込む ↻</button></div>}
+  {state==='error'&&<div className="account-avatar-placeholder"><strong role="alert">アバターを表示できませんでした。</strong><p>通信状態とブラウザの保存設定を<br/>確認して、もう一度お試しください。</p><button type="button" onClick={retryLoad}>もう一度読み込む ↻</button></div>}
  </div>;
 }

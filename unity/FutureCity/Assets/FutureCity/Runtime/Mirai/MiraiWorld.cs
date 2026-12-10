@@ -100,6 +100,20 @@ namespace FutureCity
         readonly List<Rect> uiRects = new List<Rect>();
         readonly List<Rect> uiRectsLast = new List<Rect>();
         bool clearFocus;
+        float focusRegainedAt = -10f;
+
+        public void OnHostPaused()
+        {
+            if (player != null) player.PauseForModal();
+        }
+
+        public void OnKeyboardFocusChanged(bool focused)
+        {
+            if (focused) focusRegainedAt = Time.unscaledTime;
+        }
+
+        static Color Darken(Color c, float factor) => new Color(c.r * factor, c.g * factor, c.b * factor, 1f);
+        static bool IsLightColor(Color c) => 0.299f * c.r + 0.587f * c.g + 0.114f * c.b > 0.62f;
 
         // ================================================================== 初期化
         public void Init(MaterialLibrary library, PlayerWalker walker, Camera camera, MiraiCampus c)
@@ -123,7 +137,10 @@ namespace FutureCity
             {
                 float scale = p.age < 12 ? 0.72f : p.age < 16 ? 0.9f : p.age >= 90 ? 0.94f : 1f;
                 var go = MiraiAvatar.Build(lib, root.transform, "Demo_" + p.name, scale, p.color, Mat.FlowerWhite, true, p.age);
-                go.transform.position = campus.W(p.spot.x, p.spot.y, MiraiCampus.DeckTop + 0.12f);
+                Vector3 spot = campus.W(p.spot.x, p.spot.y, MiraiCampus.DeckTop + MiraiPlaza.FloorLift);
+                if (Physics.Raycast(new Vector3(spot.x, 12f, spot.z), Vector3.down, out var groundHit, 20f, ~(1 << PlayerWalker.PeopleLayer), QueryTriggerInteraction.Ignore))
+                    spot.y = groundHit.point.y;
+                go.transform.position = spot;
                 var ct = go.AddComponent<Citizen>();
                 ct.profile = p;
                 ct.halo = go.transform.Find("Halo");
@@ -274,6 +291,16 @@ namespace FutureCity
         void OnDestroy()
         {
             if (instance == this) { instance = null; UIOpen = false; PointerOverUI = false; PromptVisible = false; }
+            DisposeAvatarTheme();
+            foreach (var tex in solid.Values)
+                if (tex != null) Destroy(tex);
+            solid.Clear();
+            foreach (var style in btnStyles.Values)
+            {
+                if (style?.normal?.background != null) Destroy(style.normal.background);
+                if (style?.hover?.background != null) Destroy(style.hover.background);
+            }
+            btnStyles.Clear();
         }
 
         /// <summary>画面下の短いお知らせを出す（戦闘モードの切りかえなど、ほかの仕組みから）</summary>
@@ -365,7 +392,7 @@ namespace FutureCity
                     if (d < seatBest) { seatBest = d; nearSeat = s; }
                 }
             }
-            PromptVisible = player.IsSitting || focus != null || pendingRoom != null || nearGate != null || nearSeat != null;
+            PromptVisible = player.IsSitting || CanDismissProfilePrompt || pendingRoom != null || nearGate != null || nearSeat != null;
 
             if (InputBridge.Down(FKey.Escape) && CanDismissProfilePrompt) dismissedProfilePrompts.Add(focus);
             else if ((InputBridge.Down(FKey.E) && !CombatSystem.Active) || InputBridge.Down(FKey.Enter)) ActivatePrompt();
@@ -384,6 +411,7 @@ namespace FutureCity
                 var ray = cam.ScreenPointToRay(new Vector3(aim.x, aim.y, 0f));
                 bool hitWorld = Physics.Raycast(ray, out RaycastHit hit, 250f, ~0, QueryTriggerInteraction.Ignore);
                 if (TrySelectPlazaAvatar(ray, hitWorld ? hit.distance : 250f)) return;
+                if (Time.unscaledTime - focusRegainedAt < 0.25f) return;
                 if (hitWorld)
                 {
                     var ct = hit.collider.GetComponentInParent<Citizen>();
@@ -431,7 +459,7 @@ namespace FutureCity
         {
             ApplyAvatarColor();
             SetPanel(Panel.None);
-            Toast("ミライフ広場へようこそ。マウスで見回し、W A S D で歩けます。1〜6 キーで下のメニューを開けます。");
+            Toast("ミライフ広場へようこそ。ドラッグで見回し、W A S D で移動、1〜6 キーでメニューを開けます。");
         }
 
         void ActivatePrompt()
@@ -443,7 +471,7 @@ namespace FutureCity
                 currentSeat = null;
                 player.StopAuto();
             }
-            else if (focus != null) { personView = focus.profile; SetPanel(Panel.Person); }
+            else if (CanDismissProfilePrompt) { personView = focus.profile; SetPanel(Panel.Person); }
             else if (pendingRoom != null) EnterRoom(pendingRoom);
             else if (nearGate != null) OpenFeature(nearGate.feature);
             else if (nearSeat != null)
@@ -456,13 +484,10 @@ namespace FutureCity
                 }
                 Vector3 sitPos = nearSeat.seatPoint;
                 float sitYaw = nearSeat.yaw;
-                Vector3 approach = sitPos + Quaternion.Euler(0f, sitYaw, 0f) * Vector3.forward * 0.65f;
                 float? surfaceY = nearSeat.SurfaceY;
                 currentSeat = nearSeat;
-                player.MoveTo(approach, () =>
-                {
-                    player.Sit(sitPos, sitYaw, surfaceY: surfaceY);
-                });
+                // Sit directly when within interaction range so table/desk colliders never block seating.
+                player.Sit(sitPos, sitYaw, surfaceY: surfaceY);
             }
         }
 
@@ -517,7 +542,14 @@ namespace FutureCity
                 case MiraiFeature.Learn: SetPanel(Panel.Learn); break;
                 case MiraiFeature.Teach: SetPanel(Panel.Teach); break;
                 case MiraiFeature.Connect: SetPanel(Panel.Connect); break;
-                default: SetPanel(Panel.Navi); break;
+                default:
+#if UNITY_WEBGL && !UNITY_EDITOR
+                    SetPanel(Panel.None);
+                    WebSessionBridge.OpenWebNavi();
+#else
+                    SetPanel(Panel.Navi);
+#endif
+                    break;
             }
         }
 
@@ -679,15 +711,18 @@ namespace FutureCity
         }
 
         // ================================================================== GUI：スタイル
-        GUIStyle sPanel, sCard, sTitle, sH2, sBody, sSmall, sBtn2, sChip, sTag, sInput, sLabelBig, sCenter;
+        GUIStyle sPanel, sCard, sTitle, sH2, sBody, sSmall, sBtn2, sChip, sTag, sPlayerTag, sInput, sLabelBig, sCenter;
         readonly Dictionary<Color, GUIStyle> btnStyles = new Dictionary<Color, GUIStyle>();
         readonly Dictionary<Color, Texture2D> solid = new Dictionary<Color, Texture2D>();
 
-        static readonly Color Ink = new Color(0.16f, 0.16f, 0.18f);
-        static readonly Color SubInk = new Color(0.36f, 0.36f, 0.4f);
-        static readonly Color Cream = new Color(1f, 0.988f, 0.965f);
-        static readonly Color Line = new Color(0.86f, 0.82f, 0.75f);
-        static readonly Color Muted = new Color(0.62f, 0.62f, 0.64f);
+        // ME LIFE unified design palette (#153b78 / #456381 / #fffef9 / #214e8a / #0755cf)
+        static readonly Color Ink = new Color(21f / 255f, 59f / 255f, 120f / 255f);
+        static readonly Color SubInk = new Color(69f / 255f, 99f / 255f, 129f / 255f);
+        static readonly Color Cream = new Color(1f, 0.996f, 0.976f);
+        static readonly Color Line = new Color(33f / 255f, 78f / 255f, 138f / 255f);
+        static readonly Color SoftLine = new Color(173f / 255f, 207f / 255f, 228f / 255f);
+        static readonly Color BrandBlue = new Color(7f / 255f, 85f / 255f, 207f / 255f);
+        static readonly Color Muted = new Color(0.55f, 0.65f, 0.74f);
 
         static Texture2D Rounded(Color fill, Color border, int radius, int bw)
         {
@@ -739,8 +774,8 @@ namespace FutureCity
             sPanel = new GUIStyle(GUI.skin.box) { border = new RectOffset(18, 18, 18, 18), padding = new RectOffset(0, 0, 0, 0) };
             sPanel.normal.background = Rounded(Cream, Line, 18, 2);
             sCard = new GUIStyle(GUI.skin.button) { border = new RectOffset(14, 14, 14, 14), alignment = TextAnchor.UpperLeft };
-            sCard.normal.background = Rounded(Color.white, Line, 14, 2);
-            sCard.hover.background = Rounded(new Color(1f, 0.97f, 0.9f), new Color(0.9f, 0.7f, 0.4f), 14, 3);
+            sCard.normal.background = Rounded(Color.white, SoftLine, 14, 2);
+            sCard.hover.background = Rounded(new Color(0.94f, 0.98f, 1f), BrandBlue, 14, 2);
             sCard.active.background = sCard.hover.background;
 
             sTitle = Txt(34, true, Ink);
@@ -753,23 +788,27 @@ namespace FutureCity
             sCenter.alignment = TextAnchor.MiddleCenter;
 
             sBtn2 = new GUIStyle(GUI.skin.button) { fontSize = 22, fontStyle = FontStyle.Bold, richText = true, wordWrap = true, border = new RectOffset(14, 14, 14, 14) };
-            sBtn2.normal.background = Rounded(Color.white, new Color(0.55f, 0.55f, 0.58f), 14, 2);
-            sBtn2.hover.background = Rounded(new Color(0.96f, 0.96f, 0.96f), new Color(0.3f, 0.3f, 0.33f), 14, 3);
+            sBtn2.normal.background = Rounded(Color.white, SoftLine, 14, 2);
+            sBtn2.hover.background = Rounded(new Color(0.93f, 0.97f, 1f), BrandBlue, 14, 2);
             sBtn2.active.background = sBtn2.hover.background;
             sBtn2.normal.textColor = Ink;
             sBtn2.hover.textColor = Ink;
 
             sChip = new GUIStyle(GUI.skin.box) { fontSize = 19, richText = true, alignment = TextAnchor.MiddleCenter, padding = new RectOffset(14, 14, 6, 6), border = new RectOffset(14, 14, 14, 14) };
-            sChip.normal.background = Rounded(Color.white, Line, 14, 2);
+            sChip.normal.background = Rounded(Color.white, SoftLine, 14, 2);
             sChip.normal.textColor = Ink;
 
             sTag = new GUIStyle(GUI.skin.box) { fontSize = 19, richText = true, alignment = TextAnchor.MiddleCenter, padding = new RectOffset(14, 14, 8, 8), border = new RectOffset(14, 14, 14, 14) };
-            sTag.normal.background = Rounded(new Color(1f, 1f, 1f, 0.94f), Line, 14, 2);
+            sTag.normal.background = Rounded(new Color(1f, 0.996f, 0.976f, 0.96f), SoftLine, 14, 2);
             sTag.normal.textColor = Ink;
 
+            sPlayerTag = new GUIStyle(GUI.skin.box) { fontSize = 19, fontStyle = FontStyle.Bold, richText = true, alignment = TextAnchor.MiddleCenter, padding = new RectOffset(14, 14, 7, 7), border = new RectOffset(14, 14, 14, 14) };
+            sPlayerTag.normal.background = Rounded(new Color(1f, 0.996f, 0.976f, 0.97f), BrandBlue, 14, 2);
+            sPlayerTag.normal.textColor = Ink;
+
             sInput = new GUIStyle(GUI.skin.textField) { fontSize = 22, padding = new RectOffset(12, 12, 10, 10), border = new RectOffset(10, 10, 10, 10), wordWrap = true };
-            sInput.normal.background = Rounded(Color.white, new Color(0.5f, 0.5f, 0.55f), 10, 2);
-            sInput.focused.background = Rounded(Color.white, new Color(0.2f, 0.5f, 0.85f), 10, 3);
+            sInput.normal.background = Rounded(Color.white, SoftLine, 10, 2);
+            sInput.focused.background = Rounded(Color.white, BrandBlue, 10, 3);
             sInput.normal.textColor = Ink;
             sInput.focused.textColor = Ink;
         }
@@ -778,11 +817,13 @@ namespace FutureCity
         {
             if (btnStyles.TryGetValue(c, out var s)) return s;
             s = new GUIStyle(sBtn2);
-            s.normal.background = Rounded(c, c * 0.85f, 14, 2);
-            s.hover.background = Rounded(Color.Lerp(c, Color.white, 0.15f), c * 0.7f, 14, 3);
+            s.normal.background = Rounded(c, Darken(c, 0.78f), 14, 2);
+            s.hover.background = Rounded(Color.Lerp(c, Color.white, 0.12f), Darken(c, 0.65f), 14, 3);
             s.active.background = s.hover.background;
-            s.normal.textColor = Color.white;
-            s.hover.textColor = Color.white;
+            Color textCol = IsLightColor(c) ? Ink : Color.white;
+            s.normal.textColor = textCol;
+            s.hover.textColor = textCol;
+            s.active.textColor = textCol;
             btnStyles[c] = s;
             return s;
         }
@@ -797,7 +838,7 @@ namespace FutureCity
             Track(r);
             bool old = GUI.enabled;
             GUI.enabled = enabled;
-            bool clicked = GUI.Button(r, text, color.HasValue ? Primary(color.Value) : sBtn2);
+            bool clicked = GUI.Button(r, text, ButtonStyle(color));
             GUI.enabled = old;
             return clicked && enabled;
         }
@@ -843,7 +884,6 @@ namespace FutureCity
                 DrawBottomBar();
                 if (PlayerWalker.FreeLook && !CombatSystem.Active) DrawAim();   // 戦闘モードの照準は CombatSystem が描く
             }
-            DrawToast();
 
             switch (panel)
             {
@@ -859,6 +899,7 @@ namespace FutureCity
                 case Panel.Help: DrawHelp(); break;
                 case Panel.RoomTopics: DrawRoomTopics(); break;
             }
+            DrawToast();
             FinishFrame();
         }
 
@@ -918,42 +959,56 @@ namespace FutureCity
                 Vector3 w = r.door + Vector3.up * 5.2f;
                 float d = Vector3.Distance(camPos, w);
                 if (d > 75f || !ToGui(w, s, out var p)) continue;
-                TagAt(p, $"<b><color={Hex(r.color * 0.8f)}>{r.name}</color></b>  <size=18>{RoomCount(r)}/8人</size>");
+                TagAt(p, $"<b><color={Hex(Darken(r.color, 0.72f))}>{r.name}</color></b>  <size=18>{RoomCount(r)}/8人</size>");
             }
             if (ToGui(campus.W(0f, -campus.Half + 3f, 7.2f), s, out var wp) && Vector3.Distance(camPos, campus.W(0f, -campus.Half + 3f)) < 60f)
                 TagAt(wp, "<b>ようこそ　ミライフへ</b>", true);
             if (ToGui(campus.W(0f, 0f, 4.4f), s, out var lp) && Vector3.Distance(camPos, campus.Center) < 40f)
                 TagAt(lp, "<b>ロビー</b>  <size=18>（通話はありません）</size>");
 
+            foreach (var avatar in plazaAvatars.Values)
+            {
+                if (avatar.model == null) continue;
+                Vector3 head = avatar.model.transform.position + Vector3.up * 2.05f;
+                float d = Vector3.Distance(camPos, head);
+                if (d > 24f || !ToGui(head, s, out var p)) continue;
+                string label = string.IsNullOrWhiteSpace(avatar.peer.nickname) ? "参加者" : Plain(avatar.peer.nickname) + "さん";
+                reusableTagContent.text = $"<color=#0755CF>●</color> {label}";
+                var size = sPlayerTag.CalcSize(reusableTagContent);
+                GUI.Box(new Rect(p.x - size.x * 0.5f, p.y - size.y, size.x, size.y), reusableTagContent, sPlayerTag);
+            }
+
             foreach (var c in citizens)
             {
                 float d = Vector3.Distance(camPos, c.HeadPosition);
                 if (d > 14f || !ToGui(c.HeadPosition + Vector3.up * 0.3f, s, out var p)) continue;
                 var pr = c.profile;
-                TagAt(p, $"<b>{pr.name}さん</b> {pr.age}歳 <size=16><color=#888888>デモ</color></size>");
+                TagAt(p, $"<b>{pr.name}さん</b> <size=16><color=#456381>{AgeBadgeLabel(pr.age)}・デモ</color></size>");
             }
         }
 
         // ---- 左上：現在地と参加人数
         void DrawStatus()
         {
-            var r = new Rect(16f, 16f, 430f, (currentRoom != null ? 254f : 104f) + (webSession != null ? 38f : 0f));
+            var r = new Rect(16f, 16f, 430f, currentRoom != null ? 256f : 104f);
             Box(r, sPanel);
             string where = currentRoom != null ? $"{currentRoom.name}（{RoomCount(currentRoom)}/8人）" : "ロビー・庭";
             GUI.Label(new Rect(r.x + 20f, r.y + 12f, r.width - 40f, 36f), $"<b>現在地：</b>{where}", sBody);
             int participantCount = 1 + plazaAvatars.Count;
             string participantSuffix = plazaAvatars.Count == 0 ? "（あなた）" : "（あなた含む）";
             GUI.Label(new Rect(r.x + 20f, r.y + 52f, r.width - 40f, 36f), $"広場の参加者：<b>{participantCount}</b>/50人{participantSuffix}", sSmall);
-            if (webSession != null)
-                GUI.Label(new Rect(r.x + 20f, r.yMax - 40f, r.width - 40f, 36f), webSession.authenticated ? $"{Plain(me.name)}さんとして参加中" : "ゲストとして見学中", sSmall);
             if (currentRoom != null)
             {
+#if UNITY_WEBGL && !UNITY_EDITOR
+                GUI.Label(new Rect(r.x + 20f, r.y + 98f, r.width - 40f, 38f), "お題を見ながら交流を楽しめます。", sSmall);
+#else
                 float bw = (r.width - 52f) / 2f;
-                if (Btn(new Rect(r.x + 20f, r.y + 92f, bw, 50f), mic ? "マイク ON" : "マイク OFF", mic ? new Color(0.85f, 0.3f, 0.3f) : (Color?)null))
+                if (Btn(new Rect(r.x + 20f, r.y + 92f, bw, 50f), mic ? "マイク ON" : "マイク OFF", mic ? new Color(0.75f, 0.24f, 0.24f) : (Color?)null))
                 { mic = !mic; Toast(mic ? "マイクをONにしました（デモ：通話サービス未接続）" : "マイクをOFFにしました"); }
-                if (Btn(new Rect(r.x + 32f + bw, r.y + 92f, bw, 50f), camOn ? "カメラ ON" : "カメラ OFF", camOn ? new Color(0.85f, 0.3f, 0.3f) : (Color?)null))
+                if (Btn(new Rect(r.x + 32f + bw, r.y + 92f, bw, 50f), camOn ? "カメラ ON" : "カメラ OFF", camOn ? new Color(0.75f, 0.24f, 0.24f) : (Color?)null))
                 { camOn = !camOn; Toast(camOn ? "カメラをONにしました（デモ：通話サービス未接続）" : "カメラをOFFにしました"); }
-                if (Btn(new Rect(r.x + 20f, r.y + 146f, r.width - 40f, 44f), "お題を選ぶ")) SetPanel(Panel.RoomTopics);
+#endif
+                if (Btn(new Rect(r.x + 20f, r.y + 146f, r.width - 40f, 44f), "お題を選ぶ", BrandBlue)) SetPanel(Panel.RoomTopics);
                 if (Btn(new Rect(r.x + 20f, r.y + 200f, r.width - 40f, 44f), "ロビーへ戻る")) LeaveRoom(true);
             }
         }
@@ -979,27 +1034,27 @@ namespace FutureCity
         {
             string title = null, sub = null, button = null;
             bool profilePrompt = CanDismissProfilePrompt;
-            Color col = new Color(0.25f, 0.55f, 0.35f);
+            Color col = BrandBlue;
             if (player.IsSitting)
             {
                 title = "座っています";
-                sub = "その場で休めます。";
+                sub = "その場で休めます。W A S D や Space でも立ち上がれます。";
                 button = $"立ち上がる（{ActKey}）";
-                col = new Color(0.35f, 0.58f, 0.78f);
+                col = BrandBlue;
             }
             else if (focus != null)
             {
                 if (!profilePrompt) return;
-                title = $"{focus.profile.name}さん（{focus.profile.age}歳）";
+                title = $"{focus.profile.name}さん（{AgeBadgeLabel(focus.profile.age)}）";
                 sub = "プロフィールを見ることができます（デモ人物）";
                 button = $"プロフィールを見る（{ActKey}）";
             }
             else if (pendingRoom != null)
             {
                 title = pendingRoom.name;
-                sub = $"{pendingRoom.caption}。いま {RoomCount(pendingRoom)}/8人。入室してもマイク・カメラはOFFのままです。";
+                sub = $"{pendingRoom.caption}。いま {RoomCount(pendingRoom)}/8人。";
                 button = $"入室する（{ActKey}）";
-                col = pendingRoom.color * 0.85f;
+                col = Darken(pendingRoom.color, 0.78f);
             }
             else if (nearGate != null)
             {
@@ -1013,7 +1068,7 @@ namespace FutureCity
                 title = "椅子・ベンチ";
                 sub = "近くの椅子やベンチに座ることができます。";
                 button = $"座る（{ActKey}）";
-                col = new Color(0.35f, 0.58f, 0.78f);
+                col = BrandBlue;
             }
             if (title == null) return;
             float w = Mathf.Min(900f, W - 40f);
@@ -1031,7 +1086,7 @@ namespace FutureCity
 
         void DrawBottomBar()
         {
-            float bw = Mathf.Min(190f, (W - 40f - 5f * 12f) / 6f), bh = 78f;
+            float bw = Mathf.Min(186f, (W - 210f - 5f * 12f) / 6f), bh = 74f;
             float total = bw * 6f + 12f * 5f;
             float x = (W - total) * 0.5f, y = H - bh - 22f;
             Box(new Rect(x - 14f, y - 14f, total + 28f, bh + 28f), sPanel);
@@ -1048,9 +1103,10 @@ namespace FutureCity
         void DrawToast()
         {
             if (string.IsNullOrEmpty(toast) || Time.time > toastUntil) return;
-            float w = Mathf.Min(1000f, W - 40f);
-            var r = new Rect((W - w) * 0.5f, panel == Panel.None ? H - 336f : H - 96f, w, 70f);
-            Box(r, sTag);
+            float w = Mathf.Min(960f, W - 40f);
+            var r = new Rect((W - w) * 0.5f, panel == Panel.None ? H - 336f : H - 96f, w, 66f);
+            // Non-interactive feedback pill: do not Track(r) so clicks/drags pass through.
+            GUI.Box(r, "", sTag);
             GUI.Label(new Rect(r.x + 16f, r.y, r.width - 32f, r.height), toast, sCenter);
         }
 
@@ -1089,20 +1145,20 @@ namespace FutureCity
         // ================================================================== 紹介・入場
         void DrawIntro()
         {
-            GUI.DrawTexture(new Rect(0f, 0f, W, H), Solid(new Color(1f, 0.98f, 0.94f, 0.55f)));
-            float w = Mathf.Min(1180f, W - 30f), h = Mathf.Min(860f, H - 30f);
+            GUI.DrawTexture(new Rect(0f, 0f, W, H), Solid(new Color(0.937f, 0.984f, 0.988f, 0.65f)));
+            float w = Mathf.Min(1160f, W - 30f), h = Mathf.Min(820f, H - 30f);
             var r = new Rect((W - w) * 0.5f, (H - h) * 0.5f, w, h);
             Box(r, sPanel);
-            float x = r.x + 46f, y = r.y + 34f, iw = w - 92f;
-            GUI.Label(new Rect(x, y, iw, 64f), "<size=52><b><color=#2E7D4F>ミライフ</color></b></size>　<size=22>MIRAI LIFE</size>", sTitle);
-            y += 72f;
+            float x = r.x + 44f, y = r.y + 32f, iw = w - 88f;
+            GUI.Label(new Rect(x, y, iw, 62f), "<size=48><b><color=#0755CF>ミライフ</color></b></size>　<size=22><color=#456381>ME LIFE</color></size>", sTitle);
+            y += 68f;
             GUI.Label(new Rect(x, y, iw, 40f), "<b>何歳からでも、新しい未来へ挑戦できる人生アップデート空間</b>", sH2);
-            y += 50f;
-            GUI.Label(new Rect(x, y, iw, 120f),
-                MiraiData.Year + "年（設定）。人は長い人生のなかで、仕事や趣味や役割を何度も変えながら学び直します。" +
+            y += 48f;
+            GUI.Label(new Rect(x, y, iw, 112f),
+                "人は長い人生のなかで、仕事や趣味や役割を変えながら学び直します。" +
                 "ミライフは、年齢に関係なく、知っていることを教え、だれかの教材から学び、次の学びに気づける場所です。" +
                 "あなたも、分野によって先生にも生徒にもなれます。", sBody);
-            y += 120f;
+            y += 116f;
 
             float bw = (iw - 3f * 14f) / 4f;
             for (int i = 0; i < 4; i++)
@@ -1110,43 +1166,43 @@ namespace FutureCity
                 var f = (MiraiFeature)i;
                 var br = new Rect(x + i * (bw + 14f), y, bw, 112f);
                 GUI.Box(br, "", sCard);
-                GUI.DrawTexture(new Rect(br.x, br.y, br.width, 10f), Solid(MiraiData.FeatureColor(f)));
+                GUI.DrawTexture(new Rect(br.x, br.y, br.width, 8f), Solid(MiraiData.FeatureColor(f)));
                 GUI.Label(new Rect(br.x + 16f, br.y + 18f, br.width - 32f, 36f), $"<b><color={Hex(MiraiData.FeatureColor(f))}>{MiraiData.FeatureName(f)}</color></b>", sH2);
                 GUI.Label(new Rect(br.x + 16f, br.y + 56f, br.width - 32f, 52f), MiraiData.FeatureCaption(f), sSmall);
             }
             y += 132f;
 
             GUI.Label(new Rect(x, y, iw, 36f), webSession != null
-                ? webSession.authenticated ? $"<b>{Plain(me.name)}さん、ようこそ。</b>　アバター：{WebSessionBridge.AvatarLabel(webSession.profile.avatarId)}"
-                    : "<b>ゲストとして見学できます。</b>　登録すると、あなたの表示名とアバターで参加できます。"
+                ? webSession.authenticated ? $"<b>{Plain(me.name)}さん、ようこそ。</b>"
+                    : "<b>ゲストとして見学できます。</b>　ログインすると、あなたの表示名と3Dアバターで参加できます。"
                 : "<b>あなたの服の色をえらべます</b>（あとで変えられます・えらばなくても大丈夫です）", sBody);
-            y += 44f;
+            y += 42f;
             for (int i = 0; webSession == null && i < AvatarColors.Length; i++)
             {
-                var sr = new Rect(x + i * 100f, y, 84f, 64f);
+                var sr = new Rect(x + i * 100f, y, 84f, 60f);
                 if (Btn(sr, i == avatarChoice ? "✓" : "", AvatarColors[i])) { avatarChoice = i; ApplyAvatarColor(); }
             }
             if (webSession != null)
             {
-                GUI.DrawTexture(new Rect(x, y, 64f, 64f), Solid(me.color));
-                GUI.Label(new Rect(x + 84f, y + 8f, iw - 84f, 56f), webSession.authenticated
-                    ? "登録したアバターをアイコンと服の色に反映しています。"
+                GUI.Label(new Rect(x, y, iw, 44f), webSession.authenticated
+                    ? "マイページで設定した3Dアバターとプロフィールで参加しています。"
                     : "見学中の操作やお試しデータは保存されません。", sSmall);
             }
-            y += 84f;
+            float btnY = r.yMax - 32f - 78f;
+            float noteW = Mathf.Max(260f, iw - 610f);
+            float noteY = Mathf.Min(y + 56f, btnY - 6f);
 #if UNITY_WEBGL && !UNITY_EDITOR
-            const string featureNote = "教材の投稿と閲覧にはログインが必要です。";
+            const string featureNote = "教材の投稿・閲覧やフレンド申請にはログインが必要です。";
 #else
             const string featureNote = "※ 教材・予約・AI・通話は体験用のデモです。操作した内容は保存されません。";
 #endif
-            GUI.Label(new Rect(x, y, iw - 380f, 100f),
-                "マウスを動かすだけで見回せます（ボタンは不要）。W A S D で歩き、1〜6 キーで下のメニューを開けます。\n" +
+            GUI.Label(new Rect(x, noteY, noteW, 88f),
+                "ドラッグで見回し・ホイールでズーム・W A S D で移動・1〜6 キーでメニューを開けます。\n" +
                 featureNote, sSmall);
-            float btnY = r.yMax - 34f - 84f;
             bool authed = webSession != null && webSession.authenticated;
-            if (Btn(new Rect(r.xMax - 46f - 340f - 240f - 16f, btnY, 240f, 84f), authed ? "<size=22>マイページ</size>" : "<size=22>ログインする</size>", new Color(0.25f, 0.45f, 0.65f)))
+            if (Btn(new Rect(r.xMax - 44f - 330f - 230f - 16f, btnY, 230f, 78f), authed ? "<size=22>マイページ</size>" : "<size=22>ログインする</size>"))
                 WebSessionBridge.OpenAccount(authed);
-            if (Btn(new Rect(r.xMax - 46f - 340f, btnY, 340f, 84f), "<size=28>3D広場へ参加する</size>", new Color(0.18f, 0.6f, 0.36f)))
+            if (Btn(new Rect(r.xMax - 44f - 330f, btnY, 330f, 78f), "<size=26>3D広場へ参加する</size>", BrandBlue))
                 StartPlaza();
         }
 
@@ -1154,6 +1210,13 @@ namespace FutureCity
         void DrawLearn()
         {
             Color acc = MiraiData.FeatureColor(MiraiFeature.Learn);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            var c = Frame("学ぶ（教材ライブラリ）", acc, 760f, 360f);
+            GUI.Label(new Rect(c.x, c.y + 8f, c.width, 96f),
+                "ミライフのみんなが投稿した動画や資料を、自分のペースで学べます。\n下のボタンから教材ページへ移動します。", sBody);
+            if (Btn(new Rect(c.x, c.y + 124f, 340f, 68f), "公開教材を探す  →", acc))
+                WebSessionBridge.OpenMaterials(false);
+#else
             var c = Frame("学ぶ", acc, 1240f, 860f);
             float tw = 260f;
             if (Tab(new Rect(c.x, c.y, tw, 60f), "教材", learnTab == LearnTab.Courses, acc)) { learnTab = LearnTab.Courses; scroll = Vector2.zero; }
@@ -1163,6 +1226,7 @@ namespace FutureCity
             if (learnTab == LearnTab.Courses) DrawCourseList(body, acc);
             else if (learnTab == LearnTab.Sessions) DrawSessionList(body, acc);
             else DrawLaterList(body);
+#endif
         }
 
         void DrawCourseList(Rect body, Color acc)
@@ -1315,12 +1379,20 @@ namespace FutureCity
         void DrawTeach()
         {
             Color acc = MiraiData.FeatureColor(MiraiFeature.Teach);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            var c = Frame("教える（自分の教材）", acc, 760f, 360f);
+            GUI.Label(new Rect(c.x, c.y + 8f, c.width, 96f),
+                "動画やPDF資料を投稿して、あなたの知恵や経験をみんなに届けられます。\n下のボタンから教材管理ページへ移動します。", sBody);
+            if (Btn(new Rect(c.x, c.y + 124f, 360f, 68f), "自分の教材を管理する  →", acc))
+                WebSessionBridge.OpenMaterials(true);
+#else
             var c = Frame("教える", acc, 1240f, 860f);
             if (Tab(new Rect(c.x, c.y, 280f, 60f), "自分の教材", teachTab == TeachTab.Materials, acc)) { teachTab = TeachTab.Materials; scroll = Vector2.zero; }
             if (Tab(new Rect(c.x + 292f, c.y, 280f, 60f), "講座をひらく", teachTab == TeachTab.Lectures, acc)) { teachTab = TeachTab.Lectures; scroll = Vector2.zero; }
             var body = new Rect(c.x, c.y + 80f, c.width, c.height - 80f);
             if (teachTab == TeachTab.Materials) DrawMyMaterials(body, acc);
             else DrawMyLectures(body, acc);
+#endif
         }
 
         void DrawMyMaterials(Rect body, Color acc)
@@ -1475,7 +1547,7 @@ namespace FutureCity
                     SetPanel(Panel.None);
                     Guide(r.door, r.name);
                 }
-                if (Btn(new Rect(rr.xMax - 304f, y + 24f, 284f, 64f), "この部屋に入る", r.color * 0.85f))
+                if (Btn(new Rect(rr.xMax - 304f, y + 24f, 284f, 64f), "この部屋に入る", Darken(r.color, 0.78f)))
                 {
                     SetPanel(Panel.None);
                     Vector3 d = r.center - r.door; d.y = 0f;
@@ -1487,7 +1559,7 @@ namespace FutureCity
 
             // Could：教えられる人・学びたい人の候補（デモ）
             y += 6f;
-            GUI.Label(new Rect(c.x, y, c.width, 36f), "<b>あなたと話が合いそうな人</b>　<size=18><color=#888888>（デモ人物・試作機能）</color></size>", sH2);
+            GUI.Label(new Rect(c.x, y, c.width, 36f), "<b>あなたと話が合いそうな人</b>　<size=18><color=#456381>（デモ人物）</color></size>", sH2);
             y += 46f;
             float x = c.x;
             foreach (var p in people)
@@ -1498,7 +1570,7 @@ namespace FutureCity
                 if (why == null) continue;
                 if (x + 360f > c.xMax) { x = c.x; y += 74f; }
                 if (y > c.yMax - 64f) break;
-                if (Btn(new Rect(x, y, 350f, 64f), $"{p.name}さん（{p.age}歳）<size=17>\n{why}</size>")) { personView = p; SetPanel(Panel.Person); }
+                if (Btn(new Rect(x, y, 350f, 64f), $"{p.name}さん（{AgeBadgeLabel(p.age)}）<size=17>\n{why}</size>")) { personView = p; SetPanel(Panel.Person); }
                 x += 362f;
             }
         }
@@ -1556,7 +1628,7 @@ namespace FutureCity
 
         void DrawWebProfile()
         {
-            Color acc = new Color(0.35f, 0.45f, 0.6f);
+            Color acc = BrandBlue;
             var c = Frame("わたしのプロフィール", acc, 1120f, 720f);
             bool authenticated = webSession.authenticated;
             float width = c.width - 30f;
@@ -1571,14 +1643,14 @@ namespace FutureCity
             GUI.Label(new Rect(0f, y, width, 52f), $"<b>{Plain(me.name)}{(authenticated ? "さん" : "で見学中")}</b>", sTitle);
             y += 68f;
             GUI.Label(new Rect(0f, y, width, 48f), authenticated
-                ? $"アバター：{WebSessionBridge.AvatarLabel(webSession.profile.avatarId)}（人型の服の色に反映）"
+                ? "設定済みの3Dアバターとプロフィールで参加しています。"
                 : "ログインすると、登録したプロフィールで参加できます。", sBody);
             y += 68f;
             GUI.Label(new Rect(0f, y, width, teachesHeight), teaches, sBody);
             y += teachesHeight + 16f;
             GUI.Label(new Rect(0f, y, width, learnsHeight), learns, sBody);
             y += learnsHeight + 16f;
-            GUI.Label(new Rect(0f, y, width, 64f), "登録したプロフィールを表示しています。教材・予約のお試しデータは保存されません。", sSmall);
+            GUI.Label(new Rect(0f, y, width, 64f), "プロフィールや3Dアバターの変更はマイページから行えます。", sSmall);
             GUI.EndScrollView();
             if (Btn(new Rect(c.x, c.yMax - 70f, 330f, 64f), authenticated ? "マイページをひらく" : "ログインする", acc))
                 WebSessionBridge.OpenAccount(authenticated);
@@ -1694,21 +1766,22 @@ namespace FutureCity
         {
             var p = personView;
             if (p == null) { SetPanel(Panel.None); return; }
-            Color acc = new Color(0.35f, 0.45f, 0.6f);
-            var c = Frame($"{p.name}さんのプロフィール", acc, 1100f, 860f);
+            Color acc = BrandBlue;
+            var c = Frame($"{p.name}さんのプロフィール", acc, 1100f, 820f);
             float y = c.y;
-            GUI.Label(new Rect(c.x, y, c.width, 50f), $"<size=32><b>{p.name}さん</b></size>　<size=26>{p.age}歳</size>　<size=18><color=#888888>デモ人物（実際の参加者ではありません）</color></size>", sTitle);
+            GUI.Label(new Rect(c.x, y, c.width, 50f), $"<size=32><b>{p.name}さん</b></size>　<size=22>{AgeBadgeLabel(p.age)}</size>　<size=18><color=#456381>デモ人物（実際の参加者ではありません）</color></size>", sTitle);
             y += 60f;
             GUI.Label(new Rect(c.x, y, c.width, 44f), p.bio, sBody);
             y += 56f;
             GUI.Label(new Rect(c.x, y, c.width, 36f), "<b>教えられること</b>", sH2);
-            y = Chips(c.x, y + 42f, c.width, p.teaches, new Color(1f, 0.9f, 0.78f)) + 16f;
+            y = Chips(c.x, y + 42f, c.width, p.teaches, new Color(0.87f, 0.96f, 0.91f)) + 16f;
             GUI.Label(new Rect(c.x, y, c.width, 36f), "<b>学びたいこと</b>", sH2);
-            y = Chips(c.x, y + 42f, c.width, p.learns, new Color(0.85f, 0.93f, 1f)) + 16f;
+            y = Chips(c.x, y + 42f, c.width, p.learns, new Color(0.91f, 0.95f, 1f)) + 16f;
             GUI.Label(new Rect(c.x, y, c.width, 36f), "<b>資格</b>　<size=18>（自己申告）</size>", sH2);
             y += 42f;
             if (p.quals.Count == 0) { GUI.Label(new Rect(c.x, y, c.width, 34f), "登録なし", sSmall); y += 36f; }
             foreach (var q in p.quals) { GUI.Label(new Rect(c.x, y, c.width, 34f), "・" + q.name, sBody); y += 36f; }
+#if !(UNITY_WEBGL && !UNITY_EDITOR)
             y += 12f;
             GUI.Label(new Rect(c.x, y, c.width, 36f), $"<b>{p.name}さんの教材</b>", sH2);
             y += 46f;
@@ -1720,46 +1793,65 @@ namespace FutureCity
                 if (Btn(new Rect(c.x, y, c.width, 60f), $"{co.title}　<size=18>（{co.KindLabel}・{co.minutes}分）</size>")) OpenCourse(co, Panel.Person);
                 y += 70f;
             }
+#endif
         }
 
         // ================================================================== ヘルプ・設定
         void DrawHelp()
         {
-            Color acc = new Color(0.35f, 0.45f, 0.6f);
+            Color acc = BrandBlue;
             var c = Frame("使い方と設定", acc, 1100f, 860f);
-            float y = c.y;
             string[] lines =
             {
-                "<b>まわりを見る</b>：<b>マウスを動かすだけ</b>（ボタンは不要）。ホイールで近づく・離れる。Esc でマウスカーソルを出し、画面をクリックすると戻ります。",
-                "<b>歩く</b>：W A S D か 矢印キー（Shift で速く）。画面中央の点で地面を指してクリックすると、そこまで歩きます。",
+                "<b>まわりを見る</b>：左右どちらかのボタンで<b>ドラッグ</b>（または Q／E キー）。ホイールで近づく・離れる。V キーでマウス固定を切り替えられます。",
+                "<b>歩く・ジャンプ</b>：W A S D か矢印キー（Shift で速く、Space でジャンプ）。地面をクリックすると、そこまで自動で歩きます。",
                 "<b>メニュー</b>：<b>1</b> 学ぶ／<b>2</b> 教える／<b>3</b> つながる／<b>4</b> 未来ナビ／<b>5</b> プロフィール／<b>6</b> ヘルプ",
                 "<b>視点をもどす</b>：R キー、または下の「視点をもどす」ボタン。",
-                "<b>人や入口</b>：近づくと説明が出ます。「ひらく」「入室する」を押したときだけ動きます。",
+                "<b>人やベンチ・入口</b>：近づくと案内が出ます。E（または Enter）キーで座る・入室する・話すことができます。ほかの参加者をクリックするとプロフィールを確認できます。",
                 "<b>画面を閉じる</b>：右上の「閉じる」か Esc キー。開いている間は歩きません。",
-                "<b>戦闘モード</b>：<b>F</b> で切りかえ。左クリック ビーム／右クリック ねらう／<b>E</b> パンチ／<b>Enter</b> 話す（クリックで歩くのは止まります）。",
+#if !(UNITY_WEBGL && !UNITY_EDITOR)
+                "<b>戦闘モード</b>：<b>F</b> で切りかえ。左クリック ビーム／右クリック ねらう／<b>E</b> パンチ／<b>Enter</b> 話す。",
+#endif
             };
-            foreach (var l in lines) { GUI.Label(new Rect(c.x, y, c.width, 64f), l, sBody); y += 66f; }
-            y += 16f;
+            float iw = c.width - 28f;
+            float totalH = 0f;
+            float[] lineHeights = new float[lines.Length];
+            for (int i = 0; i < lines.Length; i++)
+            {
+                lineHeights[i] = Mathf.Max(42f, sBody.CalcHeight(new GUIContent(lines[i]), iw)) + 12f;
+                totalH += lineHeights[i];
+            }
+            totalH += 260f;
+            Track(c);
+            scroll = GUI.BeginScrollView(c, scroll, new Rect(0f, 0f, iw, totalH));
+            float y = 0f;
+            for (int i = 0; i < lines.Length; i++)
+            {
+                GUI.Label(new Rect(0f, y, iw, lineHeights[i]), lines[i], sBody);
+                y += lineHeights[i];
+            }
+            y += 14f;
 
-            GUI.Label(new Rect(c.x, y + 10f, 260f, 40f), "<b>文字の大きさ</b>", sBody);
+            GUI.Label(new Rect(0f, y + 10f, 260f, 40f), "<b>文字の大きさ</b>", sBody);
             string[] sizes = { "ふつう", "大きい", "とても大きい" };
             float[] vals = { 1f, 1.15f, 1.35f };
             for (int i = 0; i < 3; i++)
-                if (Btn(new Rect(c.x + 260f + i * 230f, y, 218f, 60f), sizes[i], Mathf.Abs(userScale - vals[i]) < 0.01f ? acc : (Color?)null)) userScale = vals[i];
+                if (Btn(new Rect(260f + i * 230f, y, 218f, 60f), sizes[i], Mathf.Abs(userScale - vals[i]) < 0.01f ? acc : (Color?)null)) userScale = vals[i];
+            y += 78f;
+            GUI.Label(new Rect(0f, y + 10f, 260f, 40f), "<b>まわりを見る速さ</b>", sBody);
+            if (Btn(new Rect(260f, y, 64f, 60f), "－", null, player.lookSensitivity > 0.3f)) player.lookSensitivity = Mathf.Max(0.3f, player.lookSensitivity - 0.2f);
+            GUI.Label(new Rect(330f, y + 10f, 120f, 40f), $"<b>{player.lookSensitivity:0.0}</b>", sCenter);
+            if (Btn(new Rect(456f, y, 64f, 60f), "＋", null, player.lookSensitivity < 4f)) player.lookSensitivity = Mathf.Min(4f, player.lookSensitivity + 0.2f);
             y += 80f;
-            GUI.Label(new Rect(c.x, y + 10f, 260f, 40f), "<b>まわりを見る速さ</b>", sBody);
-            if (Btn(new Rect(c.x + 260f, y, 64f, 60f), "－", null, player.lookSensitivity > 0.3f)) player.lookSensitivity = Mathf.Max(0.3f, player.lookSensitivity - 0.2f);
-            GUI.Label(new Rect(c.x + 330f, y + 10f, 120f, 40f), $"<b>{player.lookSensitivity:0.0}</b>", sCenter);
-            if (Btn(new Rect(c.x + 456f, y, 64f, 60f), "＋", null, player.lookSensitivity < 4f)) player.lookSensitivity = Mathf.Min(4f, player.lookSensitivity + 0.2f);
-            y += 80f;
-            if (Btn(new Rect(c.x, y, 300f, 64f), "視点をもどす")) { player.ResetView(); SetPanel(Panel.None); }
-            if (Btn(new Rect(c.x + 320f, y, 340f, 64f), "はじめの場所にもどる"))
+            if (Btn(new Rect(0f, y, 300f, 64f), "視点をもどす")) { player.ResetView(); SetPanel(Panel.None); }
+            if (Btn(new Rect(320f, y, 340f, 64f), "はじめの場所にもどる", acc))
             {
                 if (currentRoom != null) LeaveRoom(false);
                 if (player.IsSitting) StandUpFromSeat();
                 player.Teleport(campus.Spawn, campus.SpawnYaw);
                 SetPanel(Panel.None);
             }
+            GUI.EndScrollView();
         }
         void RegisterCampusBenchSeats()
         {

@@ -62,7 +62,7 @@ namespace MiraifuAvatarPrototype
         static void Tint(Renderer renderer,string html)
         {
             ColorUtility.TryParseHtmlString(html,out var color);var block=new MaterialPropertyBlock();renderer.GetPropertyBlock(block);
-            block.SetTexture("_BaseMap",Texture2D.whiteTexture);block.SetTexture("_MainTex",Texture2D.whiteTexture);block.SetColor("_BaseColor",color);block.SetColor("_Color",color);renderer.SetPropertyBlock(block);
+            block.SetTexture("_BaseMap",Texture2D.whiteTexture);block.SetTexture("_MainTex",Texture2D.whiteTexture);block.SetColor("_BaseColor",color);block.SetColor("_Color",color);block.SetFloat("_Smoothness",0.16f);renderer.SetPropertyBlock(block);
         }
     }
 }

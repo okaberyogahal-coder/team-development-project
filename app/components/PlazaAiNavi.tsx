@@ -29,6 +29,15 @@ export function PlazaAiNavi({openOnLoad = false}: {openOnLoad?: boolean}) {
     }
   }, [openOnLoad]);
 
+  useEffect(() => {
+    const receive = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin) return;
+      if (event.data?.type === 'melife:open-navi') openPanel();
+    };
+    window.addEventListener('message', receive);
+    return () => window.removeEventListener('message', receive);
+  }, [openPanel]);
+
   return <>
     <button ref={trigger} className="world-navi-trigger" type="button" aria-haspopup="dialog"
       aria-controls="world-navi-panel" aria-expanded={open} onClick={openPanel}>

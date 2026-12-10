@@ -11,7 +11,7 @@ namespace FutureCity
         {
             if(currentRoom==null){SetPanel(Panel.None);return;}
             var room=currentRoom;
-            var body=Frame(room.name+"のお題",room.color*.8f,1080f,850f);
+            var body=Frame(room.name+"のお題",Darken(room.color,0.78f),1080f,850f);
             var topics=Topics.ForRoom(room.id);var current=Topics.Current(room.id);
             if(current==null){GUI.Label(body,"この部屋のお題はまだありません。",sBody);return;}
             float width=body.width-28f;
@@ -30,14 +30,14 @@ namespace FutureCity
                 float h=sBody.CalcHeight(new GUIContent("・"+hint),width);
                 GUI.Label(new Rect(0,y,width,h),"・"+Plain(hint),sBody);y+=h+10f;
             }
-            if(Btn(new Rect(0,y,Mathf.Min(width,340f),56f),"次のお題へ",room.color*.8f))
+            if(Btn(new Rect(0,y,Mathf.Min(width,340f),56f),"次のお題へ",Darken(room.color,0.78f)))
             {Topics.Next(room.id);scroll=Vector2.zero;}
             y+=74f;
             GUI.Label(new Rect(0,y,width,36f),"<b>ほかのお題を選ぶ</b>",sSmall);y+=42f;
             for(int i=0;i<topics.Length;i++)
             {
                 bool on=Topics.Index(room.id)==i;
-                if(Btn(new Rect(0,y,width,56f),(on?"● ":"")+(i+1)+". "+Plain(topics[i].title),on?room.color*.8f:(Color?)null))
+                if(Btn(new Rect(0,y,width,56f),(on?"● ":"")+(i+1)+". "+Plain(topics[i].title),on?Darken(room.color,0.78f):(Color?)null))
                 {Topics.Select(room.id,i);scroll=Vector2.zero;}
                 y+=64f;
             }

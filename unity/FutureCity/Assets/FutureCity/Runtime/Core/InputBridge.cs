@@ -47,16 +47,38 @@ namespace FutureCity
             }
         }
 
+        static Key MapAlt(FKey k)
+        {
+            switch (k)
+            {
+                case FKey.Shift: return Key.RightShift;
+                case FKey.Enter: return Key.NumpadEnter;
+                case FKey.One: return Key.Numpad1;
+                case FKey.Two: return Key.Numpad2;
+                case FKey.Three: return Key.Numpad3;
+                case FKey.Four: return Key.Numpad4;
+                case FKey.Five: return Key.Numpad5;
+                case FKey.Six: return Key.Numpad6;
+                default: return Key.None;
+            }
+        }
+
         public static bool Held(FKey k)
         {
             var kb = Keyboard.current;
-            return kb != null && kb[Map(k)].isPressed;
+            if (kb == null) return false;
+            if (kb[Map(k)].isPressed) return true;
+            var alt = MapAlt(k);
+            return alt != Key.None && kb[alt].isPressed;
         }
 
         public static bool Down(FKey k)
         {
             var kb = Keyboard.current;
-            return kb != null && kb[Map(k)].wasPressedThisFrame;
+            if (kb == null) return false;
+            if (kb[Map(k)].wasPressedThisFrame) return true;
+            var alt = MapAlt(k);
+            return alt != Key.None && kb[alt].wasPressedThisFrame;
         }
 
         public static Vector2 MouseDelta => Mouse.current != null ? Mouse.current.delta.ReadValue() * 0.1f : Vector2.zero;
@@ -74,7 +96,8 @@ namespace FutureCity
             {
                 if (Mouse.current == null) return 0f;
                 float y = Mouse.current.scroll.ReadValue().y;
-                return Mathf.Abs(y) > 0.01f ? Mathf.Sign(y) : 0f;
+                if (Mathf.Abs(y) <= 0.01f) return 0f;
+                return Mathf.Clamp(y / 120f, -1f, 1f);
             }
         }
 #else
@@ -114,8 +137,36 @@ namespace FutureCity
             }
         }
 
-        public static bool Held(FKey k) => Input.GetKey(Map(k));
-        public static bool Down(FKey k) => Input.GetKeyDown(Map(k));
+        static KeyCode MapAlt(FKey k)
+        {
+            switch (k)
+            {
+                case FKey.Shift: return KeyCode.RightShift;
+                case FKey.Enter: return KeyCode.KeypadEnter;
+                case FKey.One: return KeyCode.Keypad1;
+                case FKey.Two: return KeyCode.Keypad2;
+                case FKey.Three: return KeyCode.Keypad3;
+                case FKey.Four: return KeyCode.Keypad4;
+                case FKey.Five: return KeyCode.Keypad5;
+                case FKey.Six: return KeyCode.Keypad6;
+                default: return KeyCode.None;
+            }
+        }
+
+        public static bool Held(FKey k)
+        {
+            if (Input.GetKey(Map(k))) return true;
+            var alt = MapAlt(k);
+            return alt != KeyCode.None && Input.GetKey(alt);
+        }
+
+        public static bool Down(FKey k)
+        {
+            if (Input.GetKeyDown(Map(k))) return true;
+            var alt = MapAlt(k);
+            return alt != KeyCode.None && Input.GetKeyDown(alt);
+        }
+
         public static Vector2 MouseDelta => new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y"));
         public static bool RightMouse => Input.GetMouseButton(1);
         public static bool LeftMouseDown => Input.GetMouseButtonDown(0);
@@ -129,7 +180,8 @@ namespace FutureCity
             get
             {
                 float y = Input.mouseScrollDelta.y;
-                return Mathf.Abs(y) > 0.01f ? Mathf.Sign(y) : 0f;
+                if (Mathf.Abs(y) <= 0.01f) return 0f;
+                return Mathf.Clamp(y, -1f, 1f);
             }
         }
 #endif

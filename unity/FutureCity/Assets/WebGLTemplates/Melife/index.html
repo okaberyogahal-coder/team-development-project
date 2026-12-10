@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ミライフ ワールド</title>
+  <script>if (window.parent !== window) document.documentElement.classList.add('host-session-header');</script>
   <link rel="preload" href="Build/{{{ FRAMEWORK_FILENAME }}}" as="script">
   <link rel="preload" href="Build/{{{ CODE_FILENAME }}}" as="fetch" crossorigin>
   <link rel="preload" href="Build/{{{ DATA_FILENAME }}}" as="fetch" crossorigin>
@@ -27,6 +28,8 @@
     p{margin:8px 0;font-size:14px;line-height:1.7;color:#456381}
     #status{font-weight:800;color:#153b78}
     progress{display:block;width:min(300px,100%);height:12px;accent-color:#0755cf;margin:14px auto 12px}
+    #loading-retry{margin-top:12px;padding:9px 20px;border:1.5px solid #143e85;border-radius:11px;background:#0755cf;color:#fff;font:inherit;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 3px 0 #123f8b}
+    #loading-retry:hover{background:#0645a7}
     .avatar-experience body{background:#effbfc;color:#153b78}
   </style>
 </head>
@@ -41,7 +44,7 @@
   </div>
   <div class="unity-stage">
   <canvas id="unity-canvas" tabindex="0" aria-label="ミライフの3Dワールド"></canvas>
-  <div id="loading" role="status"><div class="loading-card"><span class="loading-eyebrow" aria-hidden="true">ME LIFE WORLD</span><h1>ミライフへようこそ</h1><p id="status">ワールドを読み込んでいます…</p><progress id="progress" max="1" value="0"></progress><p>初回は読み込みに時間がかかる場合があります。</p></div></div>
+  <div id="loading" role="status"><div class="loading-card"><span class="loading-eyebrow" aria-hidden="true">ME LIFE WORLD</span><h1>ミライフへようこそ</h1><p id="status">ワールドを読み込んでいます…</p><progress id="progress" max="1" value="0"></progress><p id="loading-hint">初回は読み込みに時間がかかる場合があります。</p><button id="loading-retry" type="button" hidden>再読み込み</button></div></div>
   </div>
   <script src="session.js"></script>
   <script src="avatar.js"></script>
@@ -51,6 +54,8 @@
     if(experienceMode==='avatar'||experienceMode==='profile')document.documentElement.classList.add('avatar-experience');
     if(experienceMode==='profile')document.documentElement.classList.add('host-session-header');
     const canvas = document.getElementById('unity-canvas');
+    const loadingRetry = document.getElementById('loading-retry');
+    loadingRetry.addEventListener('click', () => window.location.reload());
     let hostOccluded = false;
     let quitting = false;
     function syncPaused() {
@@ -69,12 +74,13 @@
     document.addEventListener('visibilitychange', syncPaused);
     window.addEventListener('pagehide', event => { if (!event.persisted) quitInstance(); });
     function syncKeyboardFocus() {
-      if(window.unityInstance && !quitting)window.unityInstance.SendMessage('MelifeSessionBridge','SetKeyboardFocus',document.hasFocus() && document.activeElement === canvas ? '1':'0');
+      if (!window.unityInstance || quitting) return;
+      try { window.unityInstance.SendMessage('MelifeSessionBridge', 'SetKeyboardFocus', document.hasFocus() && document.activeElement === canvas ? '1' : '0'); } catch {}
     }
     canvas.addEventListener('pointerdown',()=>{canvas.focus({preventScroll:true});syncKeyboardFocus();},true);
     canvas.addEventListener('focus',syncKeyboardFocus);
     canvas.addEventListener('blur',syncKeyboardFocus);
-    window.addEventListener('blur',()=>{if(window.unityInstance)window.unityInstance.SendMessage('MelifeSessionBridge','SetKeyboardFocus','0');});
+    window.addEventListener('blur',()=>{if(window.unityInstance && !quitting){try{window.unityInstance.SendMessage('MelifeSessionBridge','SetKeyboardFocus','0');}catch{}}});
     window.addEventListener('focus',syncKeyboardFocus);
     const loading = document.getElementById('loading');
     let hostReadyTimer;
@@ -82,8 +88,10 @@
     function showError(message) {
       window.parent.postMessage({type:'melife:error'},window.location.origin);
       loading.hidden = false;
-      document.getElementById('status').textContent = 'ワールドを起動できませんでした。ページを再読み込みしてください。';
+      document.getElementById('status').textContent = 'ワールドを起動できませんでした。';
+      document.getElementById('loading-hint').textContent = '通信状態を確認して、もう一度読み込んでください。';
       document.getElementById('progress').hidden = true;
+      loadingRetry.hidden = false;
       document.body.dataset.unityState = 'error';
       console.error(message);
     }
@@ -91,6 +99,7 @@
     window.addEventListener('message', event => {
       if (window.parent === window || event.source !== window.parent || event.origin !== window.location.origin) return;
       if (event.data?.type === 'melife:occluded') { hostOccluded = Boolean(event.data.occluded); syncPaused(); return; }
+      if (event.data?.type === 'melife:focus-canvas') { canvas.focus({preventScroll:true}); syncKeyboardFocus(); return; }
       if (event.data?.type === 'melife:quit') { quitInstance(); return; }
       if (event.data?.type !== 'melife:initialize' || !window.unityInstance) return;
       const {mode, profile} = event.data;
@@ -99,6 +108,10 @@
       }
       clearInterval(hostReadyTimer);
       loading.hidden = true;
+      if (!experienceMode && !hostOccluded) {
+        canvas.focus({preventScroll:true});
+        syncKeyboardFocus();
+      }
       if (mode === 'profile' && profile?.appearance?.version !== 3) window.parent.postMessage({type:'melife:profile-ready'},window.location.origin);
     });
     if (!experienceMode && window.parent !== window) window.addEventListener('message', event => {
@@ -122,6 +135,9 @@
       const value = event.detail;
       if (window.parent !== window && (value?.mode === 'appearance' || value?.mode === 'complete'))
         window.parent.postMessage({type:'melife:' + value.mode,profileId:value.profileId,nickname:value.nickname,appearance:value.appearance},window.location.origin);
+    });
+    window.addEventListener('melife-open-web-navi', () => {
+      if (window.parent !== window) window.parent.postMessage({type:'melife:open-navi'},window.location.origin);
     });
     document.body.dataset.unityState = 'loading';
     if (typeof createUnityInstance !== 'function') {
@@ -149,6 +165,7 @@
         syncKeyboardFocus();
         syncPaused();
         loading.hidden = window.parent === window;
+        if (window.parent === window) { canvas.focus({preventScroll:true}); syncKeyboardFocus(); }
 
         document.body.dataset.unityState = 'ready';
         if (window.parent !== window) { notifyHost(); hostReadyTimer = setInterval(notifyHost,1000); }

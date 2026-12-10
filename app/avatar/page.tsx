@@ -39,17 +39,6 @@ export default async function AvatarPage({ searchParams }: Props) {
     : registered.status === 'ready'
       ? registered
       : { status: 'ready', gender: profile.gender, source: 'profile' };
-  const currentModeLabel = selectedGender === 'male'
-    ? '男性用（若者・大人・シニア）'
-    : selectedGender === 'female'
-      ? '女性用（若者・大人・シニア）'
-      : '男女6体';
-  const avatarFilterHref = (gender?: 'male' | 'female') => {
-    const filter = new URLSearchParams();
-    if (entry) filter.set('next', 'plaza');
-    if (gender) filter.set('avatarGenderFixture', gender);
-    return filter.size ? `/avatar?${filter}` : '/avatar';
-  };
 
   const previewPath = V3_UNIFIED_ASSETS.previewSrc.split('?')[0].replace(/^\/+/, '');
   const initialPreviewAvailable = existsSync(join(process.cwd(), 'public', previewPath));
@@ -66,14 +55,6 @@ export default async function AvatarPage({ searchParams }: Props) {
           <Link href={entry ? '/plaza' : '/account'} className="avatar-btn-secondary">{entry ? '編集せずに広場へ' : 'マイページへ戻る'}</Link>
         </div>
       </header>
-      <div className="avatar-v3-nav-banner">
-        <span className="avatar-v3-nav-desc">表示するモデル：{currentModeLabel}</span>
-        <div className="avatar-v3-nav-links" role="group" aria-label="アバターの表示">
-          <Link href={avatarFilterHref()} className={`avatar-v3-pill ${!selectedGender ? 'active' : ''}`} aria-current={!selectedGender ? 'page' : undefined}>全6体</Link>
-          <Link href={avatarFilterHref('male')} className={`avatar-v3-pill ${selectedGender === 'male' ? 'active' : ''}`} aria-current={selectedGender === 'male' ? 'page' : undefined}>男性</Link>
-          <Link href={avatarFilterHref('female')} className={`avatar-v3-pill ${selectedGender === 'female' ? 'active' : ''}`} aria-current={selectedGender === 'female' ? 'page' : undefined}>女性</Link>
-        </div>
-      </div>
       <AvatarCustomizer
         key={user.id}
         ownerId={user.id}
@@ -82,6 +63,8 @@ export default async function AvatarPage({ searchParams }: Props) {
         assets={V3_UNIFIED_ASSETS}
         initialPreviewAvailable={initialPreviewAvailable}
         allCandidatesMode={!selectedGender}
+        showModelFilter
+        initialGenderFilter={selectedGender ?? 'all'}
         saveToAccount={!entry}
       />
     </div>

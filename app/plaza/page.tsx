@@ -22,7 +22,16 @@ export default async function PlazaPage({searchParams}: {searchParams: Promise<{
   busy: false,
   canRetry: false,
   error: '',
- } : undefined;
+ } : {
+  authenticated: false,
+  ownerId: null,
+  state: 'guest',
+  status: 'ゲストで見学中',
+  avatarId: null,
+  busy: false,
+  canRetry: false,
+  error: '',
+ };
  return <main className="unity-page world-page">
   <WorldFullscreen initialSession={initialSession}>
    <UnityExperience mode="world" />

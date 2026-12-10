@@ -108,6 +108,20 @@ async function main() {
   const futureShellDir = await resolveFutureCityShell(futureWasm.size);
   console.log(`deploy-railway: FutureCity shell verified (${futureShellDir}, wasmFileSize=${futureWasm.size})`);
 
+  const v3Wasm = manifest.find(item => item.path === 'public/unity/AvatarV3Unified20261104/Build/AvatarV3Unified20261104.wasm');
+  if (v3Wasm) {
+    const v3LoaderPath = join(root, 'public', 'unity', 'AvatarV3Unified20261104', 'Build', 'AvatarV3Unified20261104.loader.js');
+    if (existsSync(v3LoaderPath)) {
+      const v3Loader = await readFile(v3LoaderPath, 'utf8');
+      const v3Match = v3Loader.match(/wasmFileSize\s*:\s*(\d+)/);
+      const v3LoaderSize = v3Match ? Number(v3Match[1]) : null;
+      if (v3LoaderSize !== v3Wasm.size) {
+        throw new Error(`AvatarV3Unified20261104.loader.js の wasmFileSize (${v3LoaderSize}) が scripts/railway-webgl-assets.json (${v3Wasm.size}) と一致しません。`);
+      }
+      console.log(`deploy-railway: AvatarV3 shell verified (wasmFileSize=${v3Wasm.size})`);
+    }
+  }
+
   const stageDir = await mkdtemp(join(tmpdir(), 'melife-railway-stage-'));
   try {
     for (const file of rootFiles) {

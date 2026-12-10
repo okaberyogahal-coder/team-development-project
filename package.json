@@ -8,7 +8,7 @@
   "scripts": {
     "auth:setup": "node scripts/auth-setup.mjs",
     "build:unity": "node scripts/build-unity.mjs",
-    "build:unity:v3": "node scripts/build-v3-unity.mjs",
+    "build:unity:v3": "node scripts/build-avatar-v3.mjs",
     "build:unity:v3-world": "node scripts/build-v3-world.mjs",
     "compress:unity": "node scripts/compress-unity.mjs",
     "deploy:railway": "node scripts/deploy-railway.mjs",

@@ -8,8 +8,10 @@ type WorldState = {
   ids: ReadonlySet<string> | null;
   selection: {id: string} | null;
   status: string;
+  statusTone: 'info' | 'warning' | 'error';
   kicked: boolean;
   canReconnect: boolean;
+  reconnectLabel: string;
   reconnect: () => void;
 };
 
@@ -58,10 +60,12 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
     let rosterReady = false;
     let selection: WorldState['selection'] = null;
     let status = '';
+    let statusTone: WorldState['statusTone'] = 'info';
     let socket: WebSocket | null = null;
     let retry: number | undefined;
     let bufferedRetry: number | undefined;
     let delay = 500;
+    let consecutiveFailedUpgrades = 0;
     let pose: WorldPose | null = lastPoseRef.current;
     let sent = '';
     let blockedReason: null | 'auth' | 'kicked' = null;
@@ -75,7 +79,9 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
     function reconnectNow() {
       if (socket) return;
       blockedReason = null;
+      consecutiveFailedUpgrades = 0;
       status = '';
+      statusTone = 'info';
       delay = 500;
       window.clearTimeout(retry);
       retry = undefined;
@@ -90,8 +96,10 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
         ids: rosterReady ? new Set(ids) : null,
         selection,
         status,
+        statusTone,
         kicked: blockedReason === 'kicked',
-        canReconnect: blockedReason !== null,
+        canReconnect: blockedReason !== null || (Boolean(status) && retry !== undefined),
+        reconnectLabel: blockedReason === 'kicked' ? 'こちらで再接続' : '今すぐ再接続',
         reconnect: () => reconnectRef.current(),
       });
     }
@@ -112,10 +120,12 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
       const rounded = (value: number) => Math.round(value * 100) / 100;
       const roundedYaw = rounded(pose.yaw);
       const safeYaw = roundedYaw >= 360 || roundedYaw < 0 ? 0 : roundedYaw;
-      const data = JSON.stringify({
+      const payload: WorldPose = {
         x: rounded(pose.x), y: rounded(pose.y), z: rounded(pose.z),
         yaw: safeYaw, speed: rounded(pose.speed),
-      });
+        ...(pose.action !== undefined ? {action: pose.action} : {}),
+      };
+      const data = JSON.stringify(payload);
       if (sent !== data) { socket.send(data); sent = data; }
     }
     function connect() {
@@ -123,17 +133,29 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
       const url = new URL(plazaWorldPath, window.location.href);
       url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
       const current = new WebSocket(url);
+      let opened = false;
       socket = current;
-      current.addEventListener('open', () => { if (socket === current) sendPose(); });
+      current.addEventListener('open', () => {
+        if (socket !== current) return;
+        opened = true;
+        consecutiveFailedUpgrades = 0;
+        sendPose();
+      });
       current.addEventListener('message', event => {
         if (socket !== current || typeof event.data !== 'string') return;
-        const message = JSON.parse(event.data) as WorldMessage;
+        let message: WorldMessage;
+        try {
+          message = JSON.parse(event.data) as WorldMessage;
+        } catch {
+          return;
+        }
         switch (message.type) {
           case 'snapshot':
             ids.clear();
             for (const peer of message.peers) ids.add(peer.id);
             delay = 500;
             status = '';
+            statusTone = 'info';
             rosterReady = true;
             notifyWsConnected(true, false);
             break;
@@ -154,19 +176,38 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
         ids.clear();
         rosterReady = false;
         selection = null;
+        if (!opened && code === 1006) {
+          consecutiveFailedUpgrades++;
+          if (consecutiveFailedUpgrades >= 3) {
+            frame()?.contentWindow?.postMessage({type: 'melife:host-session-command', action: 'refresh'}, window.location.origin);
+          }
+        } else {
+          consecutiveFailedUpgrades = 0;
+        }
         if (code === 4401) {
           frame()?.contentWindow?.postMessage({type: 'melife:host-session-command', action: 'refresh'}, window.location.origin);
         }
         blockedReason = code === 4409 ? 'kicked' : code === 4401 ? 'auth' : null;
         notifyWsConnected(false, blockedReason === 'kicked');
         render({type: 'snapshot', peers: []});
-        status = code === 4409 ? '別の画面で広場に参加しています。' : code === 4401
-          ? 'ログイン状態を確認してください。' : '広場の同期に再接続しています。';
-        publish();
-        if (blockedReason !== null) return;
+        if (code === 4409) {
+          status = '別の画面で広場に参加しています。';
+          statusTone = 'warning';
+        } else if (code === 4401) {
+          status = 'ログイン状態を確認してください。';
+          statusTone = 'error';
+        } else {
+          status = '広場の同期に再接続しています…';
+          statusTone = 'info';
+        }
+        if (blockedReason !== null) {
+          publish();
+          return;
+        }
         const jittered = Math.round(delay * (0.5 + Math.random()));
         retry = window.setTimeout(() => { retry = undefined; connect(); }, jittered);
         delay = Math.min(delay * 2, 8000);
+        publish();
       });
     }
     function receive(event: MessageEvent) {
@@ -214,7 +255,9 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
       disconnect(true);
       rosterReady = false;
       blockedReason = null;
+      consecutiveFailedUpgrades = 0;
       status = '';
+      statusTone = 'info';
       publish();
     }
     function onPageHide() {
@@ -226,6 +269,9 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
         connect();
       }
     }
+    function onOnline() {
+      if (blockedReason === null && !socket) reconnectNow();
+    }
     let authChannel: BroadcastChannel | null = null;
     try {
       authChannel = new BroadcastChannel('melife-auth');
@@ -235,18 +281,32 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
         }
       });
     } catch { /* BroadcastChannel optional */ }
+    let avatarChannel: BroadcastChannel | null = null;
+    try {
+      avatarChannel = new BroadcastChannel('melife-avatar');
+      avatarChannel.addEventListener('message', event => {
+        // Reconnect WS cleanly when the user saves a new avatar in another tab so remote peers see it immediately.
+        if (event.data?.ownerId === ownerId && socket && blockedReason === null) {
+          disconnect(false);
+          connect();
+        }
+      });
+    } catch { /* BroadcastChannel optional */ }
 
     root.addEventListener('load', reloaded, true);
     window.addEventListener('message', receive);
     window.addEventListener('pagehide', onPageHide);
     window.addEventListener('pageshow', onPageShow);
+    window.addEventListener('online', onOnline);
     if (pose) connect();
     return () => {
       root.removeEventListener('load', reloaded, true);
       window.removeEventListener('message', receive);
       window.removeEventListener('pagehide', onPageHide);
       window.removeEventListener('pageshow', onPageShow);
+      window.removeEventListener('online', onOnline);
       authChannel?.close();
+      avatarChannel?.close();
       disconnect(false);
     };
   }, [ownerId, viewer]);

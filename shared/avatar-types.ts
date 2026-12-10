@@ -97,10 +97,13 @@ export const COLOR_PALETTE = {
     { label: 'ブラック', hex: '#111827' },
   ],
   hair: [
-    { label: 'ナチュラルブラウン', hex: '#60412E' },
     { label: 'ダークブラック', hex: '#1C1917' },
+    { label: 'ダークブラウン', hex: '#403B38' },
+    { label: 'ナチュラルブラウン', hex: '#60412E' },
+    { label: 'チェスナット', hex: '#654A3C' },
     { label: 'ライトアッシュ', hex: '#8B7355' },
     { label: 'シルバーグレー', hex: '#9CA3AF' },
+    { label: 'プラチナシルバー', hex: '#D4D4D8' },
     { label: 'ゴールドブロンド', hex: '#D4AF37' },
   ],
 };

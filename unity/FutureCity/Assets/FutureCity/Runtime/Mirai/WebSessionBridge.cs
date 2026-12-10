@@ -47,6 +47,7 @@ namespace FutureCity
         [DllImport("__Internal")] static extern void MelifeSessionApplied(string json);
         [DllImport("__Internal")] static extern void MelifeOpenAccount(int authenticated);
         [DllImport("__Internal")] static extern void MelifeOpenMaterials(int manage);
+        [DllImport("__Internal")] static extern void MelifeOpenWebNavi();
 #endif
 
         public static void Attach(MiraiWorld world)
@@ -64,7 +65,9 @@ namespace FutureCity
         public void SetKeyboardFocus(string focused)
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
-            WebGLInput.captureAllKeyboardInput = focused == "1";
+            bool hasFocus = focused == "1";
+            WebGLInput.captureAllKeyboardInput = hasFocus;
+            if (world != null) world.OnKeyboardFocusChanged(hasFocus);
 #endif
         }
 
@@ -75,6 +78,7 @@ namespace FutureCity
             bool isPaused = paused == "1";
             AudioListener.pause = isPaused;
             OnDemandRendering.renderFrameInterval = isPaused ? 12 : 1;
+            if (isPaused && world != null) world.OnHostPaused();
 #endif
         }
 
@@ -111,6 +115,13 @@ namespace FutureCity
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
             MelifeOpenMaterials(manage ? 1 : 0);
+#endif
+        }
+
+        public static void OpenWebNavi()
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            MelifeOpenWebNavi();
 #endif
         }
 

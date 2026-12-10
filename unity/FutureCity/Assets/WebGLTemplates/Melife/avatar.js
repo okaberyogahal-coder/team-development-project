@@ -22,8 +22,11 @@
     window.unityInstance.SendMessage('MiraifuCreativeAvatar', 'ApplyJson', JSON.stringify(latest));
   }
   try {
-    var query = new URLSearchParams(window.location.search).get('avatar');
-    accept(JSON.parse(query || localStorage.getItem('miraifu_avatar') || 'null'));
+    var params = new URLSearchParams(window.location.search);
+    var query = params.get('avatar');
+    var hostedPlaza = typeof document !== 'undefined' && document.documentElement && document.documentElement.classList.contains('host-session-header');
+    if (query) accept(JSON.parse(query));
+    else if (!hostedPlaza) accept(JSON.parse(localStorage.getItem('miraifu_avatar') || 'null'));
   } catch (_) {}
   window.addEventListener('message', function (event) {
     if (event.origin !== window.location.origin || event.source !== window.parent) return;

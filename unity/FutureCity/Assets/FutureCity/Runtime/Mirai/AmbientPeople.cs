@@ -21,23 +21,24 @@ namespace FutureCity
             var root = new GameObject("AmbientPeople").transform;
             root.SetParent(parent, false);
             var rnd = new System.Random(2127);
-            float y = MiraiCampus.DeckTop;
+            float ringY = MiraiCampus.DeckTop + MiraiPlaza.FloorLift;
+            float avenueY = MiraiCampus.DeckTop + 0.075f;
 
             // ---- 経路（キャンパス中心からの位置）
             var ringCCW = new List<Vector3>();
             for (int i = 0; i < 24; i++)
             {
                 float a = i / 24f * Mathf.PI * 2f;
-                ringCCW.Add(c.W(Mathf.Cos(a) * 14.8f, Mathf.Sin(a) * 14.8f, y));
+                ringCCW.Add(c.W(Mathf.Cos(a) * 14.8f, Mathf.Sin(a) * 14.8f, ringY));
             }
             var ringCW = new List<Vector3>(ringCCW);
             ringCW.Reverse();
             var routes = new List<List<Vector3>>
             {
-                new List<Vector3> { c.W(1.6f, -66f, y), c.W(1.6f, -21f, y), c.W(-1.6f, -21f, y), c.W(-1.6f, -66f, y) },
-                new List<Vector3> { c.W(21f, 1.6f, y), c.W(66f, 1.6f, y), c.W(66f, -1.6f, y), c.W(21f, -1.6f, y) },
-                new List<Vector3> { c.W(-21f, -1.6f, y), c.W(-66f, -1.6f, y), c.W(-66f, 1.6f, y), c.W(-21f, 1.6f, y) },
-                new List<Vector3> { c.W(-1.6f, 21f, y), c.W(-1.6f, 66f, y), c.W(1.6f, 66f, y), c.W(1.6f, 21f, y) },
+                new List<Vector3> { c.W(1.6f, -66f, avenueY), c.W(1.6f, -21f, avenueY), c.W(-1.6f, -21f, avenueY), c.W(-1.6f, -66f, avenueY) },
+                new List<Vector3> { c.W(21f, 1.6f, avenueY), c.W(66f, 1.6f, avenueY), c.W(66f, -1.6f, avenueY), c.W(21f, -1.6f, avenueY) },
+                new List<Vector3> { c.W(-21f, -1.6f, avenueY), c.W(-66f, -1.6f, avenueY), c.W(-66f, 1.6f, avenueY), c.W(-21f, 1.6f, avenueY) },
+                new List<Vector3> { c.W(-1.6f, 21f, avenueY), c.W(-1.6f, 66f, avenueY), c.W(1.6f, 66f, avenueY), c.W(1.6f, 21f, avenueY) },
             };
             var sky = park.skywalk;
             var skyRev = new List<Vector3>(sky);

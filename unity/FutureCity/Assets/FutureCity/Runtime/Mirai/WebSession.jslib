@@ -24,5 +24,8 @@ mergeInto(LibraryManager.library, {
     var path = manage ? '/materials/manage' : '/materials';
     try { window.top.location.assign(path); }
     catch (error) { window.location.assign(path); }
+  },
+  MelifeOpenWebNavi: function () {
+    window.dispatchEvent(new CustomEvent('melife-open-web-navi'));
   }
 });

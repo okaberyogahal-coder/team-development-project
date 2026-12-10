@@ -54,6 +54,19 @@ namespace FutureCity
         RuntimeAnimatorController standingController;
         Transform cachedBody;
         PersonAnimator bodyPersonAnimator;
+        int cachedAppearanceVersion = -1;
+        bool bodyVisible = true;
+        Renderer[] cachedBodyRenderers;
+        Transform cachedBodyRenderersOwner;
+        public bool IsJumping => isJumping;
+        public void PauseForModal()
+        {
+            StopAuto();
+            LookWanted = false;
+            SetFreeLook(false);
+            planarVel = Vector3.zero;
+            pressing = dragging = false;
+        }
         bool isSitting;
         bool isJumping;
         Vector3? sitStandPos;
@@ -195,6 +208,9 @@ namespace FutureCity
             new Vector3(0f, 0f, 0.75f),
             new Vector3(-0.75f, 0f, 0.45f),
             new Vector3(0.75f, 0f, 0.45f),
+            new Vector3(0f, 0f, -0.78f),
+            new Vector3(-0.85f, 0f, -0.35f),
+            new Vector3(0.85f, 0f, -0.35f),
             new Vector3(-1.05f, 0f, 0.25f),
             new Vector3(1.05f, 0f, 0.25f),
         };
@@ -437,12 +453,18 @@ namespace FutureCity
 
         void SyncBodyAnimator()
         {
-            if (body == cachedBody && (bodyAnimator == null || bodyAnimator.isActiveAndEnabled)) return;
+            int appearanceVer = importedBody != null ? importedBody.AppearanceVersion : -1;
+            if (body == cachedBody && appearanceVer == cachedAppearanceVersion &&
+                (body == null || (bodyAnimator != null && bodyAnimator.isActiveAndEnabled)))
+                return;
             RestoreStandingController();
             cachedBody = body;
             importedBody = body != null ? body.GetComponent<ImportedAvatar>() : null;
+            cachedAppearanceVersion = importedBody != null ? importedBody.AppearanceVersion : -1;
             bodyAnimator = body != null ? body.GetComponentInChildren<Animator>() : null;
             bodyPersonAnimator = body != null ? body.GetComponentInChildren<PersonAnimator>(true) : null;
+            cachedBodyRenderers = null;
+            cachedBodyRenderersOwner = null;
             hasVertParam = false;
             hasIsJumpParam = false;
             hasSittingParam = false;
@@ -457,6 +479,24 @@ namespace FutureCity
                 }
             }
             SetBodySitting(isSitting);
+            if (!bodyVisible) SetBodyVisible(false, true);
+        }
+
+        void SetBodyVisible(bool visible, bool force = false)
+        {
+            if (body == null) return;
+            if (!force && visible == bodyVisible && cachedBodyRenderersOwner == body) return;
+            bodyVisible = visible;
+            if (cachedBodyRenderers == null || cachedBodyRenderersOwner != body)
+            {
+                cachedBodyRenderers = body.GetComponentsInChildren<Renderer>(true);
+                cachedBodyRenderersOwner = body;
+            }
+            for (int i = 0; i < cachedBodyRenderers.Length; i++)
+            {
+                if (cachedBodyRenderers[i] != null)
+                    cachedBodyRenderers[i].forceRenderingOff = !visible;
+            }
         }
 
         void LateUpdate()
@@ -558,12 +598,12 @@ namespace FutureCity
             float allowed = smoothDistance;
             if (Physics.SphereCast(pivot, 0.2f, dir, out RaycastHit hit, smoothDistance, mask, QueryTriggerInteraction.Ignore))
                 allowed = Mathf.Max(0.6f, hit.distance - 0.1f);
-            float rate = allowed < camDist ? 18f : 4f;
+            float rate = allowed < camDist ? 22f : 4f;
             camDist = Mathf.Lerp(camDist, allowed, 1f - Mathf.Exp(-rate * dt));
-            if (camDist > allowed + 0.4f) camDist = allowed + 0.4f;   // 壁を大きく突き抜けない
+            if (camDist > allowed) camDist = allowed;   // 壁を突き抜けない
 
             cam.transform.SetPositionAndRotation(pivot + dir * camDist, rot);
-            if (body != null) body.gameObject.SetActive(camDist > 0.9f);
+            SetBodyVisible(camDist > 0.9f);
         }
     }
 }
