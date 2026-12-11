@@ -62,8 +62,14 @@ export async function pruneExpiredSessions(
 ): Promise<boolean> {
   if (!process.env.DATABASE_URL) return false;
   try {
-    const cutoff = new Date(Date.now() - retentionMs);
-    await database().authSession.deleteMany({where: {expiresAt: {lt: cutoff}}});
+    const db = database();
+    const cutoffMs = Date.now() - retentionMs;
+    const cutoff = new Date(cutoffMs);
+    await Promise.all([
+      db.authSession.deleteMany({where: {expiresAt: {lt: cutoff}}}),
+      db.authRateLimit.deleteMany({where: {lastRequest: {lt: BigInt(cutoffMs)}}}),
+      db.plazaPresence.deleteMany({where: {lastSeenAt: {lt: cutoff}}}),
+    ]);
     return true;
   } catch {
     return false;

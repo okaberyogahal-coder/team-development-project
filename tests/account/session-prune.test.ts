@@ -24,3 +24,40 @@ test('pruneExpiredSessions skips cleanly when DATABASE_URL is unset and swallows
     else process.env.DATABASE_URL = previous;
   }
 });
+
+test('pruneExpiredSessions prunes expired auth sessions, rate limits, and stale plaza presence', async () => {
+  const previous = process.env.DATABASE_URL;
+  process.env.DATABASE_URL = 'postgresql://example.invalid/db';
+  const calls: string[] = [];
+  const fakeDb = {
+    authSession: {
+      deleteMany: async (arg: {where: {expiresAt: {lt: Date}}}) => {
+        assert.ok(arg.where.expiresAt.lt instanceof Date);
+        calls.push('authSession');
+        return {count: 1};
+      },
+    },
+    authRateLimit: {
+      deleteMany: async (arg: {where: {lastRequest: {lt: bigint}}}) => {
+        assert.equal(typeof arg.where.lastRequest.lt, 'bigint');
+        calls.push('authRateLimit');
+        return {count: 2};
+      },
+    },
+    plazaPresence: {
+      deleteMany: async (arg: {where: {lastSeenAt: {lt: Date}}}) => {
+        assert.ok(arg.where.lastSeenAt.lt instanceof Date);
+        calls.push('plazaPresence');
+        return {count: 3};
+      },
+    },
+  };
+  try {
+    const ok = await pruneExpiredSessions(() => fakeDb as never, 60_000);
+    assert.equal(ok, true);
+    assert.deepEqual(calls.sort(), ['authRateLimit', 'authSession', 'plazaPresence']);
+  } finally {
+    if (previous === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = previous;
+  }
+});

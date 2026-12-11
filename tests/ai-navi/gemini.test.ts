@@ -3,6 +3,7 @@ import test from 'node:test';
 import {createDemoContext} from '../../server/ai-navi/demo-data';
 import {generateSuggestions} from '../../server/ai-navi/model';
 import {readNaviModelConfig} from '../../server/ai-navi/model-config';
+import {readGeminiConfig, requestGemini} from '../../server/ai/gemini';
 
 const config = {provider: 'gemini', model: 'gemini-3.5-flash-lite', apiKey: 'fixture-key'} as const;
 const context = createDemoContext('photography', Date.UTC(2026, 9, 24));
@@ -115,4 +116,66 @@ test('reports the existing upstream error when both Gemini keys fail', async () 
     }), {code});
     assert.deepEqual(keys, ['fixture-key', 'backup-key']);
   }
+});
+
+test('applies thinkingConfig low on Gemini 3 models, omits on older models, and honors GEMINI_THINKING_LEVEL', async () => {
+  const prompt = {instructions: 'sys', input: 'hi', schema: {type: 'object'}, maxOutputTokens: 256};
+  const captureBody = async (cfg: ReturnType<typeof readGeminiConfig>) => {
+    let body: {generationConfig?: {thinkingConfig?: unknown}} = {};
+    await requestGemini(cfg, prompt, new AbortController().signal, async (_url, init) => {
+      body = JSON.parse(String(init?.body));
+      return Response.json({});
+    });
+    return body.generationConfig?.thinkingConfig;
+  };
+  assert.deepEqual(await captureBody(readGeminiConfig({GEMINI_API_KEY: 'k'})), {thinkingLevel: 'low'});
+  assert.equal(await captureBody(readGeminiConfig({GEMINI_API_KEY: 'k', GEMINI_MODEL: 'gemini-2.5-flash'})), undefined);
+  assert.deepEqual(
+    await captureBody(readGeminiConfig({GEMINI_API_KEY: 'k', GEMINI_THINKING_LEVEL: 'minimal'})),
+    {thinkingLevel: 'minimal'},
+  );
+});
+
+test('cools down a failing primary Gemini key, recovers after expiry, and retries primary if backup fails', async () => {
+  const prompt = {instructions: 'sys', input: 'hi', schema: {type: 'object'}, maxOutputTokens: 256};
+  const cfg = readGeminiConfig({GEMINI_API_KEY: 'primary', GEMINI_API_KEY_BACKUP: 'backup'});
+  const cooldowns = new Map<string, number>();
+  let now = 1_000_000;
+  const call = (handler: (key: string | null) => Response) => {
+    const keys: (string | null)[] = [];
+    return requestGemini(cfg, prompt, new AbortController().signal, async (_url, init) => {
+      const key = new Headers(init?.headers).get('x-goog-api-key');
+      keys.push(key);
+      return handler(key);
+    }, {cooldowns, now: () => now}).then(res => ({status: res.status, keys}));
+  };
+
+  // 1st call: primary returns 402 -> falls back to backup and enters 5-min cooldown.
+  const first = await call(key => new Response(null, {status: key === 'primary' ? 402 : 200}));
+  assert.equal(first.status, 200);
+  assert.deepEqual(first.keys, ['primary', 'backup']);
+
+  // 2nd call within 5 min: skips broken primary and hits backup directly.
+  now += 60_000;
+  const second = await call(() => new Response(null, {status: 200}));
+  assert.equal(second.status, 200);
+  assert.deepEqual(second.keys, ['backup']);
+
+  // 3rd call: if backup fails during cooldown, clears cooldown and tries primary as safety net.
+  now += 60_000;
+  const third = await call(key => new Response(null, {status: key === 'backup' ? 429 : 200}));
+  assert.equal(third.status, 200);
+  assert.deepEqual(third.keys, ['backup', 'primary']);
+
+  // 4th call: cooldown cleared -> primary is tried first again.
+  const fourth = await call(() => new Response(null, {status: 200}));
+  assert.equal(fourth.status, 200);
+  assert.deepEqual(fourth.keys, ['primary']);
+
+  // 5th call: primary hits 429 (30s cooldown) -> skips for 20s, retries primary after 31s.
+  await call(key => new Response(null, {status: key === 'primary' ? 429 : 200}));
+  now += 20_000;
+  assert.deepEqual((await call(() => new Response(null, {status: 200}))).keys, ['backup']);
+  now += 15_000;
+  assert.deepEqual((await call(() => new Response(null, {status: 200}))).keys, ['primary']);
 });

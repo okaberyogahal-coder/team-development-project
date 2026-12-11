@@ -127,23 +127,31 @@ export async function readNaviData(
     : null;
 
   return db.$transaction(async tx => {
-    const profile = await tx.user.findUnique({
-      where: {id: userId},
-      select: {profile: {select: {wantsToLearn: true}}, preferences: {select: {interests: true}}},
-    });
+    const where = {userId, material: published};
+    const catalogOrder = [{createdAt: 'desc'}, {id: 'asc'}] satisfies Prisma.LearningMaterialOrderByWithRelationInput[];
+    const [profile, viewed, completed, freshPopularity, recent] = await Promise.all([
+      tx.user.findUnique({
+        where: {id: userId},
+        select: {profile: {select: {wantsToLearn: true}}, preferences: {select: {interests: true}}},
+      }),
+      tx.materialProgress.findMany({
+        where: {...where, startedAt: {lte: now}},
+        select: progressFields, orderBy: [{startedAt: 'desc'}, {materialId: 'asc'}], take: historyLimit,
+      }),
+      tx.materialProgress.findMany({
+        where: {...where, status: 'COMPLETED', completedAt: {lte: now}},
+        select: progressFields, orderBy: [{completedAt: 'desc'}, {materialId: 'asc'}], take: historyLimit,
+      }),
+      reusablePopularity ? Promise.resolve(null) : readPopularity(tx, now),
+      tx.learningMaterial.findMany({
+        where: published, select: {...materialFields, createdAt: true}, orderBy: catalogOrder, take: 24,
+      }),
+    ]);
+
     const labels = [...(profile?.preferences?.interests ?? []), ...(profile?.profile?.wantsToLearn ?? [])];
     const interests = [...new Set(labels.map(label => label.trim()).filter(Boolean))]
       .slice(0, 10).map((label, index) => ({id: `interest:${index + 1}`, label}));
 
-    const where = {userId, material: published};
-    const viewed = await tx.materialProgress.findMany({
-      where: {...where, startedAt: {lte: now}},
-      select: progressFields, orderBy: [{startedAt: 'desc'}, {materialId: 'asc'}], take: historyLimit,
-    });
-    const completed = await tx.materialProgress.findMany({
-      where: {...where, status: 'COMPLETED', completedAt: {lte: now}},
-      select: progressFields, orderBy: [{completedAt: 'desc'}, {materialId: 'asc'}], take: historyLimit,
-    });
     function historyEntry(row: typeof viewed[number], kind: 'view' | 'complete', at: Date) {
       const sameVersion = row.materialVersion === row.material.version;
       return {
@@ -160,15 +168,11 @@ export async function readNaviData(
 
     let popularity = reusablePopularity;
     if (!popularity) {
-      popularity = await readPopularity(tx, now);
+      popularity = freshPopularity!;
       if (cacheTtlMs > 0) {
         writeCachedNaviPopularity(db, popularity, now.getTime() + cacheTtlMs, cacheEpoch);
       }
     }
-    const catalogOrder = [{createdAt: 'desc'}, {id: 'asc'}] satisfies Prisma.LearningMaterialOrderByWithRelationInput[];
-    const recent = await tx.learningMaterial.findMany({
-      where: published, select: {id: true}, orderBy: catalogOrder, take: 24,
-    });
     const recentIds = recent.map(item => item.id);
     const popularIds = popularity.items.map(item => item.materialId);
     const {historyMatches, interestMatches} = await findMatchingMaterialIdsByGroup(
@@ -179,9 +183,18 @@ export async function readNaviData(
     const historyIds = [...history.map(item => item.materialId), ...historyMatches, ...recentIds];
     const interestIds = [...interestMatches, ...recentIds];
     const discoverIds = [...new Set([...historyIds, ...interestIds, ...popularIds])];
-    const catalog = await tx.learningMaterial.findMany({
-      where: {...published, id: {in: discoverIds}}, select: materialFields, orderBy: catalogOrder,
-    });
+    const recentById = new Map(recent.map(item => [item.id, item]));
+    const missingIds = discoverIds.filter(id => !recentById.has(id));
+    const extraCatalog = missingIds.length > 0
+      ? await tx.learningMaterial.findMany({
+        where: {...published, id: {in: missingIds}}, select: {...materialFields, createdAt: true}, orderBy: catalogOrder,
+      })
+      : [];
+    const discoverSet = new Set(discoverIds);
+    const catalog = [
+      ...recent.filter(item => discoverSet.has(item.id)),
+      ...extraCatalog,
+    ].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || a.id.localeCompare(b.id));
     const materials = catalog.map(({id, title, description, category, tags, version}) => ({
       id, title, description, version, topics: [category, ...tags], published: true,
     }));

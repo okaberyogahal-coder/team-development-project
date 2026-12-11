@@ -37,12 +37,49 @@ function assertValidAssetPath(assetPath) {
   }
 }
 
-async function hasFreshGzip(assetPath) {
+async function hasFreshCompressed(assetPath, ext, expectedSize) {
   try {
-    const [raw, gz] = await Promise.all([stat(assetPath), stat(assetPath + '.gz')]);
-    return gz.isFile() && gz.mtimeMs >= raw.mtimeMs;
+    const [raw, compressed] = await Promise.all([stat(assetPath), stat(assetPath + ext)]);
+    if (!compressed.isFile() || compressed.size === 0 || compressed.mtimeMs < raw.mtimeMs) return false;
+    return expectedSize ? compressed.size === expectedSize : true;
   } catch {
     return false;
+  }
+}
+
+async function downloadBrotli(asset) {
+  if (asset.source !== 'gzip' || !Number.isSafeInteger(asset.brSize) || asset.brSize <= 0) return;
+  if (await hasFreshCompressed(asset.path, '.br', asset.brSize)) return;
+  const brTemporary = asset.path + '.br.download';
+  try {
+    const object = await client.send(new GetObjectCommand({
+      Bucket: WEBGL_BUCKET,
+      Key: 'br/' + asset.sha256,
+    }));
+    if (object.ContentLength !== asset.brSize) {
+      object.Body?.destroy();
+      throw new Error('Unexpected stored brotli byte count for ' + asset.path);
+    }
+    let brBytes = 0;
+    const countBr = new Transform({
+      transform(chunk, _encoding, callback) {
+        brBytes += chunk.length;
+        callback(null, chunk);
+      },
+    });
+    await pipeline(object.Body, countBr, createWriteStream(brTemporary));
+    if (brBytes !== asset.brSize) {
+      throw new Error('Brotli byte count mismatch for ' + asset.path);
+    }
+    await rename(brTemporary, asset.path + '.br');
+    const now = new Date();
+    await utimes(asset.path + '.br', now, now);
+    console.log('Restored precompressed ' + asset.path + '.br (' + asset.brSize + ' bytes)');
+  } catch (error) {
+    // Non-fatal fallback: compress-unity.mjs will generate .br during build if absent.
+    console.warn('Skipping precompressed .br for ' + asset.path + ': ' + (error instanceof Error ? error.message : String(error)));
+  } finally {
+    await rm(brTemporary, { force: true });
   }
 }
 
@@ -86,6 +123,7 @@ async function download(asset) {
   await mkdir(dirname(asset.path), { recursive: true });
   if (await fileMatches(asset)) {
     console.log('Cached ' + asset.path + ' (' + asset.size + ' bytes)');
+    await downloadBrotli(asset);
     return;
   }
   const temporary = asset.path + '.download';
@@ -132,6 +170,7 @@ async function download(asset) {
       await rename(temporary, asset.path);
     }
     console.log('Verified ' + asset.path + ' (' + asset.size + ' bytes)');
+    await downloadBrotli(asset);
   } finally {
     await Promise.all([
       rm(temporary, { force: true }),
@@ -188,22 +227,25 @@ try {
         }
         console.log('Copied ' + copy.path + ' from ' + primary.path + ' (' + copy.size + ' bytes)');
       }
-      if (primary.source === 'gzip' && !(await hasFreshGzip(copy.path))) {
-        const primaryGz = primary.path + '.gz';
-        const copyGz = copy.path + '.gz';
-        const copyGzTmp = copy.path + '.gz.download';
+      for (const [ext, expectedSize] of [['.gz', copy.encodedSize], ['.br', copy.brSize]]) {
+        if (primary.source !== 'gzip') continue;
+        if (ext === '.br' && (!Number.isSafeInteger(expectedSize) || expectedSize <= 0)) continue;
+        if (await hasFreshCompressed(copy.path, ext, expectedSize)) continue;
+        const primaryComp = primary.path + ext;
+        const copyComp = copy.path + ext;
+        const copyCompTmp = copyComp + '.download';
         try {
-          const gzStat = await stat(primaryGz);
-          if (gzStat.isFile()) {
-            await copyFile(primaryGz, copyGzTmp);
-            await rename(copyGzTmp, copyGz);
+          const compStat = await stat(primaryComp);
+          if (compStat.isFile()) {
+            await copyFile(primaryComp, copyCompTmp);
+            await rename(copyCompTmp, copyComp);
             const now = new Date();
-            await utimes(copyGz, now, now);
+            await utimes(copyComp, now, now);
           }
         } catch {
           // Optional pre-compressed cache; compress-unity.mjs will regenerate if absent.
         } finally {
-          await rm(copyGzTmp, { force: true });
+          await rm(copyCompTmp, { force: true });
         }
       }
     }
