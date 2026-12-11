@@ -152,7 +152,26 @@ namespace FutureCity.EditorTools
             if (moved.Count > 0) AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
         }
 
-        public static IDisposable ApplyWebGLCodeSettings(int initialMemoryMb = 128)
+        public static IDisposable TemporarilyOverrideLinkXml(string xmlContent)
+        {
+            const string assetPath = "Assets/link.xml";
+            string projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            string fullPath = Path.GetFullPath(Path.Combine(projectRoot, assetPath));
+            bool existed = File.Exists(fullPath);
+            byte[] originalBytes = existed ? File.ReadAllBytes(fullPath) : null;
+            File.WriteAllText(fullPath, xmlContent, new System.Text.UTF8Encoding(false));
+            AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceSynchronousImport);
+            Debug.Log("[WebGLBuildOptimizer] Temporarily overrode Assets/link.xml for WebGL build.");
+
+            return new Scope(() =>
+            {
+                if (existed && originalBytes != null) File.WriteAllBytes(fullPath, originalBytes);
+                else if (File.Exists(fullPath)) File.Delete(fullPath);
+                AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceSynchronousImport);
+            });
+        }
+
+        public static IDisposable ApplyWebGLCodeSettings(int initialMemoryMb = 128, ManagedStrippingLevel strippingLevel = ManagedStrippingLevel.Medium)
         {
             var prevCodeGen = PlayerSettings.GetIl2CppCodeGeneration(NamedBuildTarget.WebGL);
             var prevStrip = PlayerSettings.GetManagedStrippingLevel(NamedBuildTarget.WebGL);
@@ -162,7 +181,7 @@ namespace FutureCity.EditorTools
             var prevDefaultRp = GraphicsSettings.defaultRenderPipeline;
 
             PlayerSettings.SetIl2CppCodeGeneration(NamedBuildTarget.WebGL, Il2CppCodeGeneration.OptimizeSize);
-            PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.WebGL, ManagedStrippingLevel.Medium);
+            PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.WebGL, strippingLevel);
             PlayerSettings.stripEngineCode = true;
             PlayerSettings.stripUnusedMeshComponents = true;
             PlayerSettings.WebGL.initialMemorySize = initialMemoryMb;

@@ -36,7 +36,9 @@ namespace FutureCity.EditorTools
             string previous=PlayerSettings.WebGL.template;
             try
             {
-                using (WebGLBuildOptimizer.ApplyWebGLCodeSettings(64))
+                const string avatarOnlyLinkXml = "<linker>\n  <assembly fullname=\"Melife.AvatarV3\" preserve=\"all\" />\n</linker>\n";
+                using (WebGLBuildOptimizer.ApplyWebGLCodeSettings(64, ManagedStrippingLevel.High))
+                using (WebGLBuildOptimizer.TemporarilyOverrideLinkXml(avatarOnlyLinkXml))
                 using (WebGLBuildOptimizer.TemporarilyExcludeFolders("Assets/FutureCity/Resources", "Assets/FutureCityPhotos/Resources"))
                 {
                     PlayerSettings.WebGL.template="PROJECT:AvatarV3";

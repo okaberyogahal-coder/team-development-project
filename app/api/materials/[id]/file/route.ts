@@ -39,6 +39,14 @@ export async function PUT(request: Request, {params}: Context) {
   }
 }
 
+function etagMatches(ifNoneMatch: string | null, etag: string): boolean {
+  if (!ifNoneMatch) return false;
+  if (ifNoneMatch.trim() === '*') return true;
+  const stripWeak = (value: string) => value.trim().replace(/^W\//, '');
+  const target = stripWeak(etag);
+  return ifNoneMatch.split(',').some(candidate => stripWeak(candidate) === target);
+}
+
 export async function GET(request: Request, {params}: Context) {
   try {
     const identity = await getCurrentAccountIdentity();
@@ -78,15 +86,33 @@ export async function GET(request: Request, {params}: Context) {
     const {size} = file;
     const range = getMaterialRange(request.headers.get('range'), size);
     if (range === false) return new Response(null, {status: 416, headers: {'Content-Range': `bytes */${size}`, 'Cache-Control': 'no-store'}});
+    const etag = `"media-${file.id}"`;
+    const csp = stored.kind === 'DOCUMENT'
+      ? "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; sandbox allow-downloads"
+      : "default-src 'none'; media-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'";
+    if (!range && etagMatches(request.headers.get('if-none-match'), etag)) {
+      return new Response(null, {
+        status: 304,
+        headers: {
+          ETag: etag,
+          'Cache-Control': 'private, no-cache',
+          Vary: 'Cookie',
+          'Cross-Origin-Resource-Policy': 'same-origin',
+          'Content-Security-Policy': csp,
+        },
+      });
+    }
     const headers = new Headers({
       'Content-Type': mime,
       'Content-Disposition': `inline; filename="material.${extension}"`,
       'Content-Length': String(range ? range.end - range.start + 1 : size),
-      'Accept-Ranges': 'bytes', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
+      'Accept-Ranges': 'bytes',
+      ETag: etag,
+      'Cache-Control': 'private, no-cache',
+      Vary: 'Cookie',
+      'X-Content-Type-Options': 'nosniff',
       'Cross-Origin-Resource-Policy': 'same-origin',
-      'Content-Security-Policy': stored.kind === 'DOCUMENT'
-        ? "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; sandbox allow-downloads"
-        : "default-src 'none'; media-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'",
+      'Content-Security-Policy': csp,
     });
     if (range) headers.set('Content-Range', `bytes ${range.start}-${range.end}/${size}`);
     if (request.method === 'HEAD') return new Response(null, {status: range ? 206 : 200, headers});
