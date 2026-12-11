@@ -11,8 +11,8 @@ export function readGeminiConfig(env: Record<string, string | undefined>): Gemin
   };
 }
 
-async function isGeminiKeyError(response: Response): Promise<boolean> {
-  if (response.status === 401) return true;
+async function shouldRetryWithBackupKey(response: Response): Promise<boolean> {
+  if (response.status === 401 || response.status === 402 || response.status === 429) return true;
   if (response.status !== 400 && response.status !== 403) return false;
 
   let data: {error?: {details?: unknown; message?: unknown}} | null;
@@ -25,9 +25,10 @@ async function isGeminiKeyError(response: Response): Promise<boolean> {
   const {details, message} = data?.error ?? {};
   return (Array.isArray(details) && details.some(detail =>
     detail?.['@type'] === 'type.googleapis.com/google.rpc.ErrorInfo' &&
-    typeof detail.reason === 'string' && detail.reason.startsWith('API_KEY_'),
+    typeof detail.reason === 'string' &&
+    (detail.reason.startsWith('API_KEY_') || detail.reason === 'BILLING_DISABLED'),
   )) || (typeof message === 'string' &&
-    /^(?:API key not valid\.|Your API key was reported as leaked\.)/i.test(message));
+    /^(?:API key not valid\.|API key expired\.|Your API key was reported as leaked\.)/i.test(message));
 }
 
 export async function requestGemini(
@@ -45,8 +46,8 @@ export async function requestGemini(
   });
   const response = await request(config.apiKey);
   const backup = config.backupApiKey;
-  if (!backup || backup === config.apiKey || !(await isGeminiKeyError(response))) return response;
-  if (!response.bodyUsed) await response.body?.cancel();
+  if (!backup || backup === config.apiKey || !(await shouldRetryWithBackupKey(response))) return response;
+  if (!response.bodyUsed) await response.body?.cancel().catch(() => {});
   signal.throwIfAborted();
   return request(backup);
 }
