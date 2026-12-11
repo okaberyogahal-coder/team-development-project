@@ -8,7 +8,7 @@
 2. `http://localhost:3004/ai-instructor` を開き、既存の開発用ユーザーでログインします。アカウントは `data/local-demo/README.md` を参照してください。ログイン後は教材画面に戻ります。
 3. 本文と送信先の説明を確認して「学習を始める」を選びます。本文だけ読む場合は開始不要です。
 
-文字チャットにGeminiを使う場合は、`.env.local` に `GEMINI_API_KEY` を設定して再起動します。既定モデルは `gemini-3.5-flash-lite` で、`GEMINI_MODEL` で変更できます。`GEMINI_API_KEY_BACKUP` も設定すると、通常キーが無効と判定されたときに予備キーで一度試します。
+文字チャットにGeminiを使う場合は、`.env.local` に `GEMINI_API_KEY` を設定して再起動します。既定モデルは `gemini-3.5-flash-lite` で、`GEMINI_MODEL` で変更できます。`GEMINI_API_KEY_BACKUP` も設定すると、通常キーが無効・残高切れ（402）・上限到達（429）と判定されたときに予備キーで一度試します。
 
 Geminiキーが未設定なら、`OPENAI_API_KEY` と `OPENAI_MODEL` でOpenAIを利用できます。構造化出力に対応したモデルIDを指定してください。AIへの接続設定がない場合も本文と固定問題は利用できます。
 

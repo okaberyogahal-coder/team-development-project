@@ -48,39 +48,42 @@ test('the local instructor prefers Gemini and accepts a backup-only configuratio
  }),{provider:'gemini',apiKey:'primary',backupApiKey:'backup',model:'configured-gemini'});
 });
 
-test('Gemini retries a rejected key and validates the structured answer against the lesson',async()=>{
+test('Gemini retries rejected, depleted, or rate-limited keys and validates the structured answer',async()=>{
  const input={lesson,messages:[],question:'光は？'};
  const config=readTutorModelConfig({GEMINI_API_KEY:'primary',GEMINI_API_KEY_BACKUP:'backup'});
- const keys:(string|null)[]=[];
  const geminiReply=(answer:typeof reply)=>Response.json({candidates:[{finishReason:'STOP',
   content:{parts:[{text:'internal thought',thought:true},{text:JSON.stringify(answer)}]},
  }]});
- const result=await generateTutorReply(input,config,async(url,init)=>{
-  assert.equal(url,'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent');
-  const request=JSON.parse(String(init?.body));
-  assert.equal(request.generationConfig.responseMimeType,'application/json');
-  assert.deepEqual(request.generationConfig.responseJsonSchema.required,['kind','text','sectionIds']);
-  assert.deepEqual(JSON.parse(request.contents[0].parts[0].text),input);
-  keys.push(new Headers(init?.headers).get('x-goog-api-key'));
-  return keys.length===1?new Response(null,{status:401}):geminiReply(reply);
- });
- assert.deepEqual(result,reply);
- assert.deepEqual(keys,['primary','backup']);
+ for(const status of [401,402,429]){
+  const keys:(string|null)[]=[];
+  const result=await generateTutorReply(input,config,async(url,init)=>{
+   assert.equal(url,'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent');
+   const request=JSON.parse(String(init?.body));
+   assert.equal(request.generationConfig.responseMimeType,'application/json');
+   assert.deepEqual(request.generationConfig.responseJsonSchema.required,['kind','text','sectionIds']);
+   assert.deepEqual(JSON.parse(request.contents[0].parts[0].text),input);
+   keys.push(new Headers(init?.headers).get('x-goog-api-key'));
+   return keys.length===1?new Response(null,{status}):geminiReply(reply);
+  });
+  assert.deepEqual(result,reply);
+  assert.deepEqual(keys,['primary','backup']);
+ }
  await assert.rejects(generateTutorReply(input,config,async()=>geminiReply({...reply,sectionIds:['missing']})),/INVALID_OUTPUT/);
 });
 
-test('Gemini quotas and refusals do not trigger the backup key',async()=>{
+test('Gemini refusals do not trigger the backup key and double-429 reports UPSTREAM_LIMIT',async()=>{
  const input={lesson,messages:[],question:'q'};
  const config=readTutorModelConfig({GEMINI_API_KEY:'primary',GEMINI_API_KEY_BACKUP:'backup'});
- for(const [response,code] of [
-  [new Response(null,{status:429}),'UPSTREAM_LIMIT'],
-  [Response.json({promptFeedback:{blockReason:'SAFETY'}}),'REFUSED'],
- ] as const){
-  const keys:(string|null)[]=[];
-  await assert.rejects(generateTutorReply(input,config,async(_url,init)=>{
-   keys.push(new Headers(init?.headers).get('x-goog-api-key'));
-   return response;
-  }),new RegExp(code));
-  assert.deepEqual(keys,['primary']);
- }
+ const refusalKeys:(string|null)[]=[];
+ await assert.rejects(generateTutorReply(input,config,async(_url,init)=>{
+  refusalKeys.push(new Headers(init?.headers).get('x-goog-api-key'));
+  return Response.json({promptFeedback:{blockReason:'SAFETY'}});
+ }),/REFUSED/);
+ assert.deepEqual(refusalKeys,['primary']);
+ const limitKeys:(string|null)[]=[];
+ await assert.rejects(generateTutorReply(input,config,async(_url,init)=>{
+  limitKeys.push(new Headers(init?.headers).get('x-goog-api-key'));
+  return new Response(null,{status:429});
+ }),/UPSTREAM_LIMIT/);
+ assert.deepEqual(limitKeys,['primary','backup']);
 });

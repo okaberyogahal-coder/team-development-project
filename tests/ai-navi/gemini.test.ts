@@ -61,12 +61,17 @@ test('rejects Gemini blocked or truncated output and reports upstream quota limi
   });
 });
 
-test('retries Gemini once with the backup key on credential errors', async () => {
+test('retries Gemini once with the backup key on credential, billing, or quota errors', async () => {
   const primaryFailures = [
     new Response(null, {status: 401}),
+    Response.json({error: {code: 402, status: 'RESOURCE_EXHAUSTED', message: 'Your prepayment credits are depleted.'}}, {status: 402}),
+    new Response(null, {status: 429}),
     Response.json({error: {details: [{
       '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason: 'API_KEY_INVALID',
     }]}}, {status: 400}),
+    Response.json({error: {details: [{
+      '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason: 'BILLING_DISABLED',
+    }]}}, {status: 403}),
     Response.json({error: {message: 'Your API key was reported as leaked. Please use another API key.'}}, {status: 403}),
   ];
   for (const failure of primaryFailures) {
@@ -82,10 +87,9 @@ test('retries Gemini once with the backup key on credential errors', async () =>
   }
 });
 
-test('does not switch Gemini keys for a successful response, quota, or unrelated request errors', async () => {
+test('does not switch Gemini keys for a successful response, refusal, or unrelated request errors', async () => {
   const cases = [
     {response: reply(suggestion)},
-    {response: new Response(null, {status: 429}), code: 'UPSTREAM_LIMIT'},
     {response: Response.json({error: {message: 'Invalid generationConfig'}}, {status: 400}), code: 'UPSTREAM'},
     {response: Response.json({error: {message: 'Project is suspended'}}, {status: 403}), code: 'UPSTREAM'},
     {response: Response.json({promptFeedback: {blockReason: 'SAFETY'}}), code: 'REFUSED'},
@@ -102,11 +106,13 @@ test('does not switch Gemini keys for a successful response, quota, or unrelated
   }
 });
 
-test('reports the existing upstream error when both Gemini keys are rejected', async () => {
-  const keys: (string | null)[] = [];
-  await assert.rejects(generateSuggestions(context, {...config, backupApiKey: 'backup-key'}, async (_url, init) => {
-    keys.push(new Headers(init?.headers).get('x-goog-api-key'));
-    return new Response(null, {status: 401});
-  }), {code: 'UPSTREAM'});
-  assert.deepEqual(keys, ['fixture-key', 'backup-key']);
+test('reports the existing upstream error when both Gemini keys fail', async () => {
+  for (const [status, code] of [[401, 'UPSTREAM'], [402, 'UPSTREAM'], [429, 'UPSTREAM_LIMIT']] as const) {
+    const keys: (string | null)[] = [];
+    await assert.rejects(generateSuggestions(context, {...config, backupApiKey: 'backup-key'}, async (_url, init) => {
+      keys.push(new Headers(init?.headers).get('x-goog-api-key'));
+      return new Response(null, {status});
+    }), {code});
+    assert.deepEqual(keys, ['fixture-key', 'backup-key']);
+  }
 });
