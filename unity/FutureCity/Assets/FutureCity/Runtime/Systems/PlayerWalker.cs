@@ -496,8 +496,12 @@ namespace FutureCity
 
                 if (cc.isGrounded && vy < 0f) vy = -2f;
                 if (InputBridge.Down(FKey.Space)) TryJump();
-                vy += gravity * dt;
-                cc.Move((planarVel + Vector3.up * vy) * dt);
+                if (isJumping) MoveJump(dt);
+                else
+                {
+                    vy += gravity * dt;
+                    cc.Move((planarVel + Vector3.up * vy) * dt);
+                }
                 if (vy <= 0f && cc.isGrounded) isJumping = false;
 
                 // 戦闘モードでは照準の方向、通常は進む方向へなめらかに回す
@@ -515,6 +519,28 @@ namespace FutureCity
 
                 if (transform.position.y < -20f) Teleport(spawnPos, spawnYaw);
             }
+        }
+
+        void MoveJump(float dt)
+        {
+            // Sweep both sides of the apex so a long frame still checks collisions at the top.
+            if (vy > 0f && vy + gravity * dt < 0f)
+            {
+                float ascentTime = -vy / gravity;
+                MoveJumpStep(ascentTime);
+                dt -= ascentTime;
+            }
+            MoveJumpStep(dt);
+        }
+
+        void MoveJumpStep(float dt)
+        {
+            // Use the average vertical speed over the step under constant gravity.
+            float nextSpeed = vy + gravity * dt;
+            float rise = (vy + nextSpeed) * 0.5f * dt;
+            vy = nextSpeed;
+            var collisions = cc.Move(planarVel * dt + Vector3.up * rise);
+            if ((collisions & CollisionFlags.Above) != 0 && vy > 0f) vy = 0f;
         }
 
         void Look(Vector2 md)
