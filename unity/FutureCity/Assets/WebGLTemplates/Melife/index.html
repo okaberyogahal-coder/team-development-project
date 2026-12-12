@@ -22,12 +22,17 @@
     #unity-canvas{width:100%;height:100%;display:block;outline:none}
     #loading{position:absolute;inset:0;display:grid;place-items:center;padding:24px;background:radial-gradient(circle,#448ac31a 1px,transparent 1.5px) 0 0/18px 18px,#effbfc;color:#153b78}
     #loading[hidden]{display:none}
-    .loading-card{width:min(420px,100%);padding:28px 26px;border:1.5px solid #214e8a;border-radius:20px;background:#fffef9;box-shadow:3px 3px 0 #c6e2eb;text-align:center}
-    .loading-eyebrow{display:inline-block;margin:0 0 10px;padding:3px 10px;border-radius:5px;background:#ffe04b;color:#153b78;box-shadow:2px 2px 0 #e9ca39;font-size:10px;font-weight:900;letter-spacing:.12em;transform:rotate(-2deg)}
-    h1{font-size:22px;font-weight:900;margin:0 0 10px;color:#153b78}
+    .loading-card{width:min(440px,100%);padding:26px 26px 24px;border:1.5px solid #214e8a;border-radius:22px;background:#fffef9;box-shadow:4px 4px 0 #c6e2eb;text-align:center}
+    .loading-mascot{display:block;width:54px;height:auto;margin:0 auto 8px;filter:drop-shadow(0 3px 5px #153b7822);animation:loading-bob 3.2s ease-in-out infinite}
+    @keyframes loading-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+    @media (prefers-reduced-motion:reduce){.loading-mascot{animation:none}}
+    .loading-eyebrow{display:inline-block;margin:0 0 8px;padding:3px 10px;border-radius:5px;background:#ffe04b;color:#153b78;box-shadow:2px 2px 0 #e9ca39;font-size:10px;font-weight:900;letter-spacing:.12em;transform:rotate(-2deg)}
+    h1{font-size:22px;font-weight:900;margin:0 0 8px;color:#153b78}
     p{margin:8px 0;font-size:14px;line-height:1.7;color:#456381}
     #status{font-weight:800;color:#153b78}
     progress{display:block;width:min(300px,100%);height:12px;accent-color:#0755cf;margin:14px auto 12px}
+    .loading-tip{margin:14px 0 0;padding:10px 13px;border:1.5px dashed #dfc256;border-radius:12px;background:#fffbe0;color:#5a410b;font-size:12px;font-weight:700;line-height:1.65;text-align:left}
+    .loading-tip strong{display:inline-block;margin-right:6px;padding:1px 7px;border-radius:5px;background:#ffe04b;color:#153b78;font-size:10px;font-weight:900;vertical-align:1px}
     #loading-retry{margin-top:12px;padding:9px 20px;border:1.5px solid #143e85;border-radius:11px;background:#0755cf;color:#fff;font:inherit;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 3px 0 #123f8b}
     #loading-retry:hover{background:#0645a7}
     .avatar-experience body{background:#effbfc;color:#153b78}
@@ -44,7 +49,7 @@
   </div>
   <div class="unity-stage">
   <canvas id="unity-canvas" tabindex="0" aria-label="ミライフの3Dワールド"></canvas>
-  <div id="loading" role="status"><div class="loading-card"><span class="loading-eyebrow" aria-hidden="true">ME LIFE WORLD</span><h1>ミライフへようこそ</h1><p id="status">ワールドを読み込んでいます…</p><progress id="progress" max="1" value="0"></progress><p id="loading-hint">初回は読み込みに時間がかかる場合があります。</p><button id="loading-retry" type="button" hidden>再読み込み</button></div></div>
+  <div id="loading" role="status"><div class="loading-card"><img class="loading-mascot" src="/images/plaza-navi-pet.webp" alt="" width="54" height="64"><span class="loading-eyebrow" aria-hidden="true">ME LIFE WORLD</span><h1>ミライフへようこそ</h1><p id="status">ワールドを読み込んでいます…</p><progress id="progress" max="1" value="0"></progress><p id="loading-hint">初回は読み込みに時間がかかる場合があります。</p><p id="loading-tip" class="loading-tip"><strong>豆知識</strong><span id="loading-tip-text">ベンチの近くで E キーを押すと、腰かけてひと休みできます。</span></p><button id="loading-retry" type="button" hidden>再読み込み</button></div></div>
   </div>
   <script src="session.js"></script>
   <script src="avatar.js"></script>
@@ -66,6 +71,7 @@
       if (quitting) return;
       quitting = true;
       clearInterval(hostReadyTimer);
+      clearInterval(tipTimer);
       const inst = window.unityInstance;
       window.unityInstance = null;
       if (!inst) return;
@@ -83,6 +89,21 @@
     window.addEventListener('blur',()=>{if(window.unityInstance && !quitting){try{window.unityInstance.SendMessage('MelifeSessionBridge','SetKeyboardFocus','0');}catch{}}});
     window.addEventListener('focus',syncKeyboardFocus);
     const loading = document.getElementById('loading');
+    const loadingTips = [
+      'ベンチの近くで E キーを押すと、腰かけてひと休みできます。',
+      '4 キーを押すと、広場にいながら「AI未来ナビ」を開けます。',
+      'W・A・S・D または矢印キーで移動、Shift キーで少し速く歩けます。',
+      '近くにいる参加者をクリックすると、プロフィールやフレンド申請ができます。',
+      'H キーでいつでも操作ガイドを確認できます。',
+    ];
+    let tipIndex = Math.floor(Math.random() * loadingTips.length);
+    const tipTextEl = document.getElementById('loading-tip-text');
+    if (tipTextEl) tipTextEl.textContent = loadingTips[tipIndex];
+    let tipTimer = setInterval(() => {
+      if (loading.hidden) { clearInterval(tipTimer); tipTimer = 0; return; }
+      tipIndex = (tipIndex + 1) % loadingTips.length;
+      if (tipTextEl) tipTextEl.textContent = loadingTips[tipIndex];
+    }, 4200);
     let hostReadyTimer;
     const notifyHost = () => window.parent.postMessage({type:'melife:ready'},window.location.origin);
     function showError(message) {
@@ -107,6 +128,7 @@
         window.unityInstance.SendMessage('MiraiLife', 'Initialize', JSON.stringify({mode,profileId:profile.id,nickname:profile.nickname,gender:profile.gender,appearance:profile.appearance?.version===3?null:profile.appearance,appearanceV3:profile.appearance?.version===3?profile.appearance.choice:null}));
       }
       clearInterval(hostReadyTimer);
+      clearInterval(tipTimer);
       loading.hidden = true;
       if (!experienceMode && !hostOccluded) {
         canvas.focus({preventScroll:true});
