@@ -14,22 +14,53 @@ export type AccountOverviewUser = {
  preferences:{interests:string[];strengths:string|null;goal:string|null}|null;
 };
 
+export type AccountActivity = {
+ timeOfDay: 'morning' | 'afternoon' | 'evening';
+ viewedMaterials: number | null;
+ completedMaterials: number | null;
+ friendCount: number | null;
+ plazaOnline: number | null;
+};
+
+const timeGreetingNote: Record<AccountActivity['timeOfDay'], string> = {
+ morning: '朝のひと息に、新しい学びを。',
+ afternoon: '午後の空き時間に、ちょっと寄り道。',
+ evening: '今日もおつかれさま。ゆっくり学ぼう。',
+};
+
 function Topics({items,tone}:{items:string[];tone:string}) {
  return items.length ? <span className={`account-topics account-topics-${tone}`}>{items.map((item,index)=><span key={`${item}-${index}`}>{item}</span>)}</span> : <span className="account-unset">未設定</span>;
 }
 
-export function AccountOverview({user,updated=false,avatarUpdated=false,incoming=null,resume=null}:{
+export function AccountOverview({user,updated=false,avatarUpdated=false,incoming=null,resume=null,activity=null}:{
  user:AccountOverviewUser;updated?:boolean;avatarUpdated?:boolean;incoming?:number|null;
  resume?:{materialId:string;title:string;sectionId:string;sectionTitle:string}|null;
+ activity?:AccountActivity|null;
 }) {
  const nickname = user.profile?.nickname || '利用者';
  const badge = ageBadge(user.profile?.age);
  const accountAvatar = accountAvatarForProfile(user.id,user.profile);
+ const completed = activity?.completedMaterials ?? 0;
+ const viewed = activity?.viewedMaterials ?? 0;
+ const friends = activity?.friendCount ?? null;
+ const plazaOnline = activity?.plazaOnline ?? null;
+ const hasAvatar = Boolean(accountAvatar.appearance);
  return <main className="account-page">
   <header className="account-header"><Logo priority/><span className="account-header-caption">世代をこえて、学び合う未来へ。</span><Link className="account-home-link" href="/" aria-label="トップページへ">← トップページへ</Link></header>
   <div className="account-page-body">
    <div className="account-page-heading">
-    <div><p className="account-eyebrow">マイページ</p><h1>こんにちは、{nickname}さん。</h1><p>あなたの「好き」の続きを、ここから。</p></div>
+    <div>
+     <div className="account-heading-meta">
+      <p className="account-eyebrow">マイページ</p>
+      {activity && <span className="account-time-note">{timeGreetingNote[activity.timeOfDay]}</span>}
+      {plazaOnline !== null && <span className={`account-plaza-pulse ${plazaOnline > 0 ? 'is-live' : ''}`}>
+       <span className="account-pulse-dot" aria-hidden="true"/>
+       {plazaOnline > 0 ? `いま広場に ${plazaOnline}人` : 'いま広場は静か（一番乗りできます）'}
+      </span>}
+     </div>
+     <h1>こんにちは、{nickname}さん。</h1>
+     <p>あなたの「好き」の続きを、ここから。</p>
+    </div>
     <nav className="account-page-actions" aria-label="ミライフの機能">
      <Link className="secondary-button" href="/ai-navi">未来ナビを開く</Link>
      <Link className="secondary-button" href="/materials">教材を探す</Link>
@@ -37,6 +68,25 @@ export function AccountOverview({user,updated=false,avatarUpdated=false,incoming
      <Link className="primary-button account-world-link" href="/plaza">広場に入る <span aria-hidden="true">↗</span></Link>
     </nav>
    </div>
+   {activity && <section className="account-stamp-bar" aria-label="あなたの学びの足あと">
+    <span className="account-stamp-label">足あとスタンプ</span>
+    <Link className={`account-stamp ${completed > 0 ? 'is-done' : viewed > 0 ? 'is-active' : ''}`} href="/materials">
+     <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M3.5 4.5A2 2 0 0 1 5.5 2.5H16v14H5.5a2 2 0 0 0-2 2V4.5Zm0 12a2 2 0 0 1 2-2H16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"/></svg>
+     <span>{completed > 0 ? `教材 完了 ${completed}件` : viewed > 0 ? `教材 閲覧 ${viewed}件` : '教材 まだ0件'}</span>
+    </Link>
+    <Link className={`account-stamp ${friends && friends > 0 ? 'is-pink' : ''}`} href={accountDestinationHref(incoming ? 'friend-requests' : 'friends')}>
+     <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><circle cx="7.5" cy="7" r="2.7" fill="none" stroke="currentColor" strokeWidth="1.7"/><path d="M3 16c.6-2.5 2.4-3.8 4.5-3.8S11.4 13.5 12 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"/><circle cx="14" cy="8.2" r="2" fill="none" stroke="currentColor" strokeWidth="1.6"/><path d="M13.3 12.6c1.6.2 3 1.3 3.7 3.4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg>
+     <span>フレンド {friends ?? 0}人</span>
+    </Link>
+    <Link className={`account-stamp ${hasAvatar ? 'is-gold' : ''}`} href="/avatar">
+     <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M10 2.5 12 7.2l5 .5-3.8 3.3 1.2 4.9L10 13.3 5.6 15.9l1.2-4.9L3 7.7l5-.5L10 2.5Z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"/></svg>
+     <span>マイアバター {hasAvatar ? '設定済み ✓' : '未設定'}</span>
+    </Link>
+    <Link className="account-stamp account-stamp-navi" href="/ai-navi">
+     <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" strokeWidth="1.6"/><path d="m12.8 7.2-1.7 4.2-4.2 1.7 1.7-4.2 4.2-1.7Z" fill="currentColor"/></svg>
+     <span>次のテーマをAIに聞く →</span>
+    </Link>
+   </section>}
    {resume&&<section className="account-info-card account-resume" aria-label="学習を再開">
     <h2><Link href={materialHref({id:resume.materialId,section:resume.sectionId})}>学習を再開</Link></h2>
     <p>{resume.title} · {resume.sectionTitle}</p>

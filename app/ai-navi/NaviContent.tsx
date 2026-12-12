@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import {useEffect, useRef, useState} from 'react';
 import {hasNaviEvidence, naviQuestionIds, naviQuestions, type NaviQuestion} from '../../shared/ai-navi-questions';
@@ -15,6 +16,11 @@ const basisLabels = {
   interest: '登録した関心から',
   popularity: 'ミライフ内の人気から',
 };
+const thinkingSteps = [
+  {label: '記録を確認', message: 'あなたの学習履歴と関心を読み込んでいます…'},
+  {label: 'テーマを探索', message: '公開教材とのつながりを探しています…'},
+  {label: '一歩を整理', message: '身近なもので試せる最初の一歩をまとめています…'},
+] as const;
 
 function Results({data, suggestions, loginHref, from, layout}: {
   data: NaviDataResponse;
@@ -40,14 +46,24 @@ function Results({data, suggestions, loginHref, from, layout}: {
   const TitleTag = layout === 'page' ? 'h2' : 'h3';
 
   return <div className="navi-suggestions">
-    {suggestions.map(item => <article key={item.theme} className="navi-suggestion-card">
+    <div className="navi-companion-banner" aria-hidden="true">
+      <Image src="/images/plaza-navi-pet.webp" alt="" width={44} height={52} unoptimized />
+      <p className="navi-companion-bubble">
+        {suggestions.length}件のテーマが見つかりました！気になる「最初の一歩」から気軽に試してみてね。
+      </p>
+    </div>
+    {suggestions.map((item, index) => <article key={item.theme} className="navi-suggestion-card" style={{animationDelay: `${Math.min(index, 4) * 75}ms`}}>
       <div className="navi-suggestion-head">
         <span className={`navi-basis navi-basis-${item.basis}`}>{basisLabels[item.basis]}</span>
+        <span className="navi-suggestion-index" aria-hidden="true">#{index + 1}</span>
       </div>
       <TitleTag className="navi-suggestion-title">{item.theme}</TitleTag>
       <p className="navi-suggestion-reason">{item.reason}</p>
       <div className="navi-first-step">
-        <strong>最初に試せること</strong>
+        <strong>
+          <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M10 2.5 11.7 7l4.8.4-3.7 3.1 1.1 4.7L10 12.7l-3.9 2.5 1.1-4.7-3.7-3.1 4.8-.4L10 2.5Z" fill="currentColor"/></svg>
+          <span>最初に試せること</span>
+        </strong>
         <p>{item.firstStep}</p>
       </div>
       <details className="navi-evidence">
@@ -76,10 +92,21 @@ export function NaviContent({loginDestination = 'ai-navi', initialData = null, l
   const [status, setStatus] = useState<'loading' | 'ready' | 'error' | 'guest'>(initialData ? 'ready' : 'loading');
   const [reload, setReload] = useState(0);
   const [pending, setPending] = useState(false);
+  const [thinkingStep, setThinkingStep] = useState(0);
   const [question, setQuestion] = useState<NaviQuestion>('discover');
   const [error, setError] = useState('');
   const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null);
   const generation = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (!pending) return;
+    const t1 = window.setTimeout(() => setThinkingStep(1), 1000);
+    const t2 = window.setTimeout(() => setThinkingStep(2), 2400);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
+  }, [pending]);
 
   useEffect(() => {
     let controller = new AbortController();
@@ -139,6 +166,7 @@ export function NaviContent({loginDestination = 'ai-navi', initialData = null, l
     const controller = new AbortController();
     generation.current = controller;
     setPending(true);
+    setThinkingStep(0);
     setError('');
     setSuggestions(null);
     try {
@@ -168,6 +196,7 @@ export function NaviContent({loginDestination = 'ai-navi', initialData = null, l
       if (generation.current === controller) {
         generation.current = null;
         setPending(false);
+        setThinkingStep(0);
       }
     }
   }
@@ -266,10 +295,23 @@ export function NaviContent({loginDestination = 'ai-navi', initialData = null, l
       {pending ? 'テーマを考えています…' : suggestions ? `${suggestions.length}件のテーマ提案が届きました。` : ''}
     </p>
     {pending && <div className="navi-card navi-loading-card">
-      <span className="navi-spinner" aria-hidden="true" />
-      <div>
-        <strong>テーマを考えています…</strong>
-        <p>あなたの記録と公開教材を見比べています。</p>
+      <div className="navi-loading-mascot" aria-hidden="true">
+        <Image src="/images/plaza-navi-pet.webp" alt="" width={60} height={70} unoptimized />
+      </div>
+      <div className="navi-loading-body">
+        <div className="navi-loading-head">
+          <span className="navi-spinner" aria-hidden="true" />
+          <strong>テーマを考えています…</strong>
+        </div>
+        <p className="navi-loading-step-text">{thinkingSteps[thinkingStep].message}</p>
+        <ol className="navi-thinking-steps" aria-hidden="true">
+          {thinkingSteps.map((step, index) => (
+            <li key={step.label} className={index < thinkingStep ? 'is-done' : index === thinkingStep ? 'is-current' : ''}>
+              <span>{index < thinkingStep ? '✓' : index + 1}</span>
+              {step.label}
+            </li>
+          ))}
+        </ol>
       </div>
     </div>}
     {!pending && suggestions && <Results data={data} suggestions={suggestions} loginHref={loginHref} from={from} layout={layout} />}

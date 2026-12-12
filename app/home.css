@@ -30,12 +30,15 @@
 .home-mobile-menu-panel a:hover { background: #eef8fb; color: var(--home-blue); }
 .home-header-actions { display: flex; align-items: center; gap: 20px; }
 .home-login-link { display: inline-flex; align-items: center; min-height: 44px; font-size: 13px; font-weight: 800; }
-.home-button { display: inline-flex; align-items: center; justify-content: space-between; gap: 32px; min-height: 54px; border: 1.5px solid #153b78; border-radius: 14px; padding: 14px 23px; font-size: 15px; font-weight: 800; transition: background .2s, box-shadow .2s; }
-.home-button > span { font-size: 21px; line-height: 1; }
+.home-button { display: inline-flex; align-items: center; justify-content: space-between; gap: 32px; min-height: 54px; border: 1.5px solid #153b78; border-radius: 14px; padding: 14px 23px; font-size: 15px; font-weight: 800; transition: background .16s ease-out, box-shadow .14s ease-out, transform .14s ease-out; }
+.home-button > span { font-size: 21px; line-height: 1; transition: transform .16s ease-out; }
+.home-button:hover > span { transform: translateX(2px); }
 .home-button-blue { background: var(--home-blue); color: white; box-shadow: 0 4px 0 #153b78; }
-.home-button-blue:hover { background: #0646b0; box-shadow: 0 4px 0 #153b78, 0 7px 16px #0755cf22; }
+.home-button-blue:hover { background: #0646b0; transform: translateY(-1px); box-shadow: 0 5px 0 #153b78, 0 8px 18px #0755cf22; }
+.home-button-blue:active { transform: translateY(3px); box-shadow: 0 1px 0 #153b78; }
 .home-button-white { color: var(--home-ink); background: white; box-shadow: 0 4px 0 #e4c757; }
-.home-button-white:hover { background: #fff9df; }
+.home-button-white:hover { background: #fff9df; transform: translateY(-1px); }
+.home-button-white:active { transform: translateY(3px); box-shadow: 0 1px 0 #e4c757; }
 .home-button-small { min-height: 43px; padding: 9px 17px; font-size: 12px; gap: 16px; border-radius: 11px; box-shadow: 0 3px 0 #153b78; }
 .home-button-small > span { font-size: 17px; }
 .home-sticker { display: inline-block; padding: 7px 15px; border-radius: 5px; background: #ffe04b; color: var(--home-ink); font-size: 13px; font-weight: 900; line-height: 1.7; transform: rotate(-3deg); box-shadow: 3px 3px 0 #e7c837; }
