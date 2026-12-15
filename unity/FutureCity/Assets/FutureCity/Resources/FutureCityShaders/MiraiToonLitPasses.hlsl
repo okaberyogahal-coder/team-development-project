@@ -170,6 +170,15 @@ half4 MTLitFrag(MTVaryings input, FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC) : 
         col = lerp(col, (float3)env, saturate(fres * _ReflStrength));
     }
 
+    // Keep pastel tiles and brass distinct when the browser uses an LDR target.
+    // Compress peaks by one shared factor so highlights retain their hue.
+    float peak = max(max(col.r, col.g), col.b);
+    float over = max(peak - .54, 0.0);
+    float shoulder = over * over / (.46 + over);
+    col *= 1.0 - shoulder / max(peak, .001);
+    // Preserve energy above the bloom threshold on emissive surfaces.
+    col += s.emission * .16;
+
     // 空気遠近
     if (_FogScale > 0.001)
     {

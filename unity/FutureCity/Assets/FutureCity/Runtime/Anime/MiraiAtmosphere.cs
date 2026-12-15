@@ -19,22 +19,22 @@ namespace FutureCity
         [Tooltip("太陽の高さ（度）")] [Range(5f, 85f)] public float sunElevation = 41f;
         [Tooltip("太陽の方位（度、0=北 90=東 180=南）")] [Range(0f, 360f)] public float sunAzimuth = 124f;
         public Color sunColor = new Color(1f, 0.955f, 0.885f);
-        [Range(0f, 4f)] public float sunIntensity = 1.75f;
+        [Range(0f, 4f)] public float sunIntensity = 1.32f;
 
         [Header("空の色")]
         public Color skyZenith = new Color(0.24f, 0.50f, 0.95f);
-        public Color skyMid = new Color(0.47f, 0.72f, 1.0f);
-        public Color skyHorizon = new Color(0.84f, 0.92f, 1.0f);
+        public Color skyMid = new Color(0.38f, 0.73f, 0.98f);
+        public Color skyHorizon = new Color(0.91f, 0.95f, 1.0f);
         public Color sunHaze = new Color(1.0f, 0.92f, 0.78f);
 
         [Header("環境光（影の側の明るさと色）")]
-        public Color ambientSky = new Color(0.80f, 0.86f, 1.0f);
+        public Color ambientSky = new Color(0.88f, 0.91f, 1.0f);
         public Color ambientEquator = new Color(0.80f, 0.82f, 0.86f);
         public Color ambientGround = new Color(0.66f, 0.63f, 0.55f);
         [Range(0f, 2f)] public float ambientIntensity = 0.8f;
 
         [Header("空気遠近（霧）")]
-        [Tooltip("霧の濃さ（1m あたり）")] public float fogDensity = 0.00055f;
+        [Tooltip("霧の濃さ（1m あたり）")] public float fogDensity = 0.00084f;
         [Tooltip("高いところほど霧が薄くなる割合")] public float fogHeightFalloff = 0.004f;
         public float fogBaseHeight = 0f;
         [Tooltip("この距離までは霧をかけない（広場をくっきり）")] public float fogStart = 30f;
@@ -82,7 +82,7 @@ namespace FutureCity
                 sun.color = sunColor;
                 sun.intensity = sunIntensity;
                 sun.shadows = LightShadows.Soft;
-                sun.shadowStrength = 1f;
+                sun.shadowStrength = .81f;
                 sun.shadowBias = 0.05f;
                 sun.shadowNormalBias = 0.4f;
                 RenderSettings.sun = sun;

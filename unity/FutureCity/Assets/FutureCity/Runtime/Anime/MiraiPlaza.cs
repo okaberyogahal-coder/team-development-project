@@ -285,9 +285,11 @@ namespace FutureCity
         {
             int slot = (int)MiraiCampus.FeatureSign(f);
             // 足もとの目印：白い細い輪＋色の輪
-            Annulus(s, p, 1.75f, 2.0f, 0.012f, (int)Mat.Plaster, 0f);
-            Annulus(s, p, 2.0f, 2.55f, 0.012f, slot, 0f);
-            Annulus(s, p, 2.55f, 2.7f, 0.012f, (int)Mat.Plaster, 0f);
+            // p はデッキ +5cm、仕上げの石畳は +7.5cm。輪を石畳の上に出す。
+            const float inlay = 0.035f;
+            Annulus(s, p, 1.75f, 2.0f, inlay, (int)Mat.Plaster, 0f);
+            Annulus(s, p, 2.0f, 2.55f, inlay, slot, 0f);
+            Annulus(s, p, 2.55f, 2.7f, inlay, (int)Mat.Plaster, 0f);
             AnimeProps.AddRemapped("GateArch", p, yaw, 1, "Accent", AccentName(f));
             // 案内端末（明示的に選んで開く）。画面は通路の中央を向く
             Vector3 k = p + lat * 6.4f;
@@ -306,6 +308,7 @@ namespace FutureCity
             var root = new GameObject("MiraiPlaza").transform;
             root.SetParent(parent, false);
             Vector3 L = c.W(0f, 0f, MiraiCampus.DeckTop + FloorLift);
+            GardenPromenade.Build(lib, c, root, L);
             Vector3 orbPos = L + Up * 5.4f;
             var orb = MiraiModels.Place(lib, "SculptureOrb", root, orbPos, 0f, 1f, 0, ShadowCastingMode.Off);
 #if !(UNITY_WEBGL && !UNITY_EDITOR)

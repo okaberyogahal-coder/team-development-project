@@ -112,6 +112,7 @@ namespace FutureCity
             c.BuildRoom(s, "hobby", "趣味の部屋", "手芸・園芸・音楽など趣味を楽しむ部屋", -1, -1, new Color(0.35f, 0.78f, 0.45f), Mat.SignGreen, RoomKind.Hobby);
 
             c.BuildGardens(s);
+            if (AnimeProps.Active) GardenPromenade.Avenues(c, s, fx);
             c.BuildWelcomeArch(s);
 
             c.Spawn = c.W(0f, -H + 9f, DeckTop + 0.3f);
@@ -540,10 +541,14 @@ namespace FutureCity
             s.AddRing(pd, 6f, 6.7f, 0.25f, 56, S(Mat.Plaster));
             s.AddExtrusion(pd, MeshBuilder.Circle(5.98f, 48), MeshBuilder.Circle(5.98f, 48), 0.04f, 0f, S(Mat.Soil), S(Mat.Soil), T, true, true);   // 池の底
             s.AddExtrusion(pd, MeshBuilder.Circle(6f, 48), MeshBuilder.Circle(6f, 48), 0.1f, 0f, S(Mat.Plaster), S(Mat.Water), T, true, true);
-            foreach (var lp in new[] { new Vector2(-2f, 1.5f), new Vector2(2.5f, -1f), new Vector2(0.5f, 3f), new Vector2(-3f, -2.5f) })
-                s.AddExtrusion(pd + new Vector3(lp.x, 0.1f, lp.y), MeshBuilder.Circle(0.6f, 10), MeshBuilder.Circle(0.6f, 10), 0.03f, 0f, S(Mat.Greenery), S(Mat.Greenery), T, true, true);
-            foreach (var lp in new[] { new Vector2(-2f, 1.5f), new Vector2(2.5f, -1f) })
-                PropFactory.Shrub(s, pd + new Vector3(lp.x, 0.13f, lp.y), 0.25f, Mat.FlowerPink);
+            if (anime) GardenPromenade.Lotuses(pd);
+            else
+            {
+                foreach (var lp in new[] { new Vector2(-2f, 1.5f), new Vector2(2.5f, -1f), new Vector2(0.5f, 3f), new Vector2(-3f, -2.5f) })
+                    s.AddExtrusion(pd + new Vector3(lp.x, 0.1f, lp.y), MeshBuilder.Circle(0.6f, 10), MeshBuilder.Circle(0.6f, 10), 0.03f, 0f, S(Mat.Greenery), S(Mat.Greenery), T, true, true);
+                foreach (var lp in new[] { new Vector2(-2f, 1.5f), new Vector2(2.5f, -1f) })
+                    PropFactory.Shrub(s, pd + new Vector3(lp.x, 0.13f, lp.y), 0.25f, Mat.FlowerPink);
+            }
             Bench(s, pd + new Vector3(0f, 0f, 9f), 180f);
             Bench(s, pd + new Vector3(-9f, 0f, 0f), 90f);
             Parasol(s, pd + new Vector3(-9f, 0f, 3.5f), Mat.SignOrange);

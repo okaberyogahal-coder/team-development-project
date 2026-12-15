@@ -183,10 +183,13 @@ namespace FutureCity
             var metal = Shiny(Lit("MT_Metal", MetalLight), 1.0f, 0.05f, 0.3f);
             var glass = Glass("MT_Glass", new Color(0.72f, 0.90f, 1f, 0.18f));
             var water = Water("MT_Water", new Color(0.52f, 0.92f, 0.92f), new Color(0.16f, 0.58f, 0.84f), 0.62f, 0.9f);
+            // 池の水深は 6cm。湖用の幅では水面全体が白い泡で覆われる。
+            water.SetFloat("_FoamWidth", 0.032f);
+            water.SetFloat("_WaveStrength", .18f);
             var lake = Water("MT_Lake", new Color(0.46f, 0.86f, 0.90f), new Color(0.14f, 0.48f, 0.80f), 0.9f, 6f);
             lake.SetFloat("_WaveScale", 0.7f);
             lake.SetFloat("_FoamWidth", 0.4f);
-            var orb = Emissive("MT_OrbGlow", new Color(1f, 0.86f, 0.42f), new Color(1f, 0.80f, 0.36f) * 2.6f);
+            var orb = Emissive("MT_OrbGlow", new Color(1f, .78f, .28f), new Color(1.2f, .42f, .064f));
             var warmLight = Emissive("MT_Emissive", new Color(1f, 0.93f, 0.78f), new Color(1f, 0.84f, 0.58f) * 2.2f);
             var coolLight = Emissive("MT_EmissiveCool", new Color(0.86f, 0.96f, 1f), new Color(0.55f, 0.85f, 1f) * 1.6f);
             var poolFloor = Lit("MT_PoolFloor", new Color(0.60f, 0.86f, 0.90f));
@@ -215,7 +218,7 @@ namespace FutureCity
             hedge.SetColor("_ShadeColor", ShadeGreen);
             hedge.SetFloat("_NoiseStrength", 0.16f);
             hedge.SetFloat("_NoiseScale", 0.9f);
-            var pavingM = Lit("MT_Paving", Color.white, paving, 1f);
+            var pavingM = Lit("MT_Paving", new Color(.855f, .875f, .905f), paving, 1f);
             pavingM.SetFloat("_NoiseStrength", 0.04f);
             pavingM.SetFloat("_RimIntensity", 0f);
             var grass = Grass("MT_Grass");

@@ -71,8 +71,14 @@ Shader "MiraiToon/Sky"
                 col += MT_SunDisk(dir, atm, _MT_SunColor.rgb);
                 if (dir.y > -0.02)
                 {
-                    float lon = atan2(dir.x, dir.z) / 6.2831853 + 0.5 + _CloudRotation;
-                    float lat = asin(saturate(dir.y)) / 1.5707963;
+                    // Drift and warp the hand-painted atlas in direction space, including the seam.
+                    float2 skyUV = dir.xz / max(.25, dir.y + .22);
+                    float2 wind = _MT_Wind.xy * _Time.y * .006;
+                    float billow = MT_ValueNoise2(skyUV * 6.0 + wind);
+                    float lace = MT_ValueNoise2(skyUV * 23.0 + wind * 3.0);
+                    float ripple = (billow - .5) * .015 + (lace - .5) * .006;
+                    float lon = atan2(dir.x, dir.z) / 6.2831853 + 0.5 + _CloudRotation + _Time.y * .00032 + ripple * .4;
+                    float lat = asin(saturate(dir.y)) / 1.5707963 + ripple;
                     float4 c = SAMPLE_TEXTURE2D_LOD(_CloudTex, sampler_CloudTex, float2(lon, lat), 0);
                     float3 T = normalize(cross(float3(0.0, 1.0, 0.0), dir) + float3(0.0001, 0.0, 0.0));
                     float3 B = cross(dir, T);
@@ -80,8 +86,10 @@ Shader "MiraiToon/Sky"
                     float nz = sqrt(max(0.0, 1.0 - dot(nxy, nxy)));
                     float3 n = normalize(T * nxy.x + B * nxy.y - dir * nz);
                     MTCloudShade cs = MT_CloudShade(n, dir, c.b, atm, _CloudLit.rgb, _CloudShade.rgb, _CloudRim.rgb, _MT_SunColor.rgb);
-                    float a = c.a * smoothstep(-0.02, 0.03, dir.y) * _CloudOpacity;
-                    col = lerp(col, cs.color, a);
+                    float a = c.a * smoothstep(.025, .27, dir.y) * _CloudOpacity;
+                    float wisps = smoothstep(.60, .91, billow * .7 + lace * .3);
+                    col = lerp(col, atm.skyHorizon, wisps * .16);
+                    col = lerp(col, cs.color * (.94 + .09 * billow), a * .83);
                 }
                 return half4(col, 1.0);
             }

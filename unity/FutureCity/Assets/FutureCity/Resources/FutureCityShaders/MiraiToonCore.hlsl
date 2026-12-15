@@ -171,7 +171,9 @@ MTShadeResult MT_ShadeMain(MTSurface s, float3 v, MTLight L, MTAtmos a)
     float3 albedoMix = lerp(shadeAlbedo, s.albedo, lit);
     float3 ambient = amb * s.occlusion;
     float directAO = lerp(1.0, s.occlusion, s.aoDirect);
-    float3 col = albedoMix * ambient + s.albedo * L.color * (lit * directAO);
+    // Keep the cel boundary, but let curved faces turn away from the sun.
+    float facing = lerp(0.48, 1.0, saturate(ndl));
+    float3 col = albedoMix * ambient + s.albedo * L.color * (lit * directAO * facing);
 
     // 様式化したハイライト（つやのある素材だけ）
     float3 h = normalize(L.dir + v);
