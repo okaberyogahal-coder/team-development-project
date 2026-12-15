@@ -1,14 +1,25 @@
 import { Icon } from "./Icon";
+import { HeroSkyMoodPill } from "./cinematic/HeroSkyMoodPill";
 import Image from "next/image";
 import Link from "next/link";
 
 export function HeroSection({authenticated}: {authenticated: boolean}) {
   return (
     <section id="about" className="home-hero" data-scroll-reveal>
+      <div className="home-hero-sky-stage" aria-hidden="true">
+        <div className="home-hero-orb" />
+        <div className="home-hero-rays" />
+        <div className="home-hero-cloud home-hero-cloud-a" />
+        <div className="home-hero-cloud home-hero-cloud-b" />
+        <div className="home-hero-horizon" />
+      </div>
       <div className="home-hero-confetti" aria-hidden="true"><span><Icon name="spark" /></span><span><Icon name="starburst-blue" /></span><span>●</span></div>
       <div className="home-container home-hero-grid">
         <div className="home-hero-copy">
-          <p className="home-sticker">毎日に、あたらしいワクワクを。</p>
+          <div className="home-hero-eyebrow-row">
+            <p className="home-sticker">毎日に、あたらしいワクワクを。</p>
+            <HeroSkyMoodPill />
+          </div>
           <h1>いくつになっても、<br /><span className="home-marker">「はじめて」は</span><br />おもしろい。</h1>
           <p className="home-hero-description">あなたの得意が、誰かのきっかけに。<br />誰かとの出会いが、次の一歩に。<br /><strong>世代をこえて学び合う、ミライフ。</strong></p>
           <div className="home-hero-actions">

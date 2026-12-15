@@ -23,7 +23,59 @@ namespace MiraifuFaceSeedWeb
         Vector3 targetCamPos;Quaternion targetCamRot=Quaternion.identity;
         MiraifuWebAvatarReceiver.WebChoice last;
         Texture2D pedestalTexture;Material pedestalMaterial;Material pedestalShadowMaterial;GameObject pedestalObject;
+        Light studioKeyLight;Light studioRimLight;
         static readonly Color StudioBg=new Color(0.937f,0.984f,0.988f,1f); // #EFFBFC ME LIFE canvas
+
+        struct StudioTheme
+        {
+            public Color bg,pedestal,shadow,ambSky,ambEq,ambGround,keyColor,rimColor;
+            public float keyIntensity,rimIntensity;
+        }
+        static readonly StudioTheme DayTheme=new StudioTheme{
+            bg=new Color(0.937f,0.984f,0.988f,1f),
+            pedestal=new Color(0.81f,0.92f,0.97f,1f),
+            shadow=new Color(0.71f,0.85f,0.92f,1f),
+            ambSky=new Color(0.84f,0.92f,0.98f),
+            ambEq=new Color(0.92f,0.94f,0.96f),
+            ambGround=new Color(0.79f,0.86f,0.91f),
+            keyColor=new Color(1.0f,0.975f,0.935f),keyIntensity=1.08f,
+            rimColor=new Color(0.84f,0.93f,1.0f),rimIntensity=0.45f,
+        };
+        static readonly StudioTheme MorningTheme=new StudioTheme{
+            bg=new Color(0.996f,0.953f,0.925f,1f),
+            pedestal=new Color(0.96f,0.88f,0.87f,1f),
+            shadow=new Color(0.87f,0.77f,0.78f,1f),
+            ambSky=new Color(0.90f,0.91f,0.98f),
+            ambEq=new Color(0.97f,0.90f,0.88f),
+            ambGround=new Color(0.84f,0.80f,0.78f),
+            keyColor=new Color(1.0f,0.92f,0.83f),keyIntensity=1.10f,
+            rimColor=new Color(1.0f,0.84f,0.88f),rimIntensity=0.52f,
+        };
+        static readonly StudioTheme SunsetTheme=new StudioTheme{
+            bg=new Color(0.992f,0.898f,0.824f,1f),
+            pedestal=new Color(0.93f,0.78f,0.70f,1f),
+            shadow=new Color(0.80f,0.62f,0.58f,1f),
+            ambSky=new Color(0.88f,0.74f,0.80f),
+            ambEq=new Color(0.98f,0.80f,0.72f),
+            ambGround=new Color(0.74f,0.62f,0.60f),
+            keyColor=new Color(1.0f,0.80f,0.62f),keyIntensity=1.18f,
+            rimColor=new Color(0.96f,0.64f,0.78f),rimIntensity=0.62f,
+        };
+        static readonly StudioTheme NightTheme=new StudioTheme{
+            bg=new Color(0.067f,0.141f,0.306f,1f),
+            pedestal=new Color(0.15f,0.28f,0.54f,1f),
+            shadow=new Color(0.08f,0.16f,0.36f,1f),
+            ambSky=new Color(0.56f,0.72f,0.96f),
+            ambEq=new Color(0.52f,0.64f,0.84f),
+            ambGround=new Color(0.38f,0.46f,0.64f),
+            keyColor=new Color(0.92f,0.96f,1.0f),keyIntensity=1.14f,
+            rimColor=new Color(0.48f,0.80f,1.0f),rimIntensity=0.82f,
+        };
+        StudioTheme curStudio=DayTheme,startStudio=DayTheme,targetStudio=DayTheme;
+        float studioLerpElapsed=1f;bool studioTransitioning;string currentSkyMode="day";
+        bool celebrating;float celebrateElapsed;const float CelebrateDuration=0.78f;
+        Quaternion celebrateStartRot=Quaternion.identity;
+        Vector3 anchorBaseLocalPos;bool anchorBaseCaptured;
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")] static extern void MiraifuFaceSeedCatalog(string json);
         [DllImport("__Internal")] static extern void MiraifuFaceSeedReady();
@@ -79,12 +131,14 @@ namespace MiraifuFaceSeedWeb
                 if(l.type!=LightType.Directional)continue;
                 if(dirIndex==0)
                 {
+                    studioKeyLight=l;
                     l.color=new Color(1.0f,0.975f,0.935f);
                     l.intensity=1.08f;
                     l.transform.rotation=Quaternion.Euler(32f,150f,0f);
                 }
                 else
                 {
+                    if(studioRimLight==null)studioRimLight=l;
                     l.color=new Color(0.84f,0.93f,1.0f);
                     l.intensity=0.45f;
                     l.transform.rotation=Quaternion.Euler(18f,-45f,0f);
@@ -201,6 +255,68 @@ namespace MiraifuFaceSeedWeb
             resettingRotation=true;
             MarkActive();
         }
+        static StudioTheme ResolveStudioTheme(string mode)
+        {
+            switch(mode)
+            {
+                case "morning": return MorningTheme;
+                case "sunset": return SunsetTheme;
+                case "night": return NightTheme;
+                default: return DayTheme;
+            }
+        }
+        static StudioTheme LerpStudioTheme(StudioTheme a,StudioTheme b,float t)
+        {
+            return new StudioTheme{
+                bg=Color.Lerp(a.bg,b.bg,t),
+                pedestal=Color.Lerp(a.pedestal,b.pedestal,t),
+                shadow=Color.Lerp(a.shadow,b.shadow,t),
+                ambSky=Color.Lerp(a.ambSky,b.ambSky,t),
+                ambEq=Color.Lerp(a.ambEq,b.ambEq,t),
+                ambGround=Color.Lerp(a.ambGround,b.ambGround,t),
+                keyColor=Color.Lerp(a.keyColor,b.keyColor,t),
+                keyIntensity=Mathf.Lerp(a.keyIntensity,b.keyIntensity,t),
+                rimColor=Color.Lerp(a.rimColor,b.rimColor,t),
+                rimIntensity=Mathf.Lerp(a.rimIntensity,b.rimIntensity,t),
+            };
+        }
+        void ApplyStudioTheme(StudioTheme t,float celebratePulse=0f)
+        {
+            curStudio=t;
+            if(viewCamera!=null)viewCamera.backgroundColor=t.bg;
+            RenderSettings.ambientSkyColor=t.ambSky;
+            RenderSettings.ambientEquatorColor=t.ambEq;
+            RenderSettings.ambientGroundColor=t.ambGround;
+            if(studioKeyLight!=null){studioKeyLight.color=t.keyColor;studioKeyLight.intensity=t.keyIntensity+celebratePulse*0.25f;}
+            if(studioRimLight!=null){studioRimLight.color=Color.Lerp(t.rimColor,new Color(1f,0.92f,0.52f),celebratePulse*0.65f);studioRimLight.intensity=t.rimIntensity+celebratePulse*0.55f;}
+            Color pedColor=Color.Lerp(t.pedestal,new Color(1f,0.92f,0.56f,1f),celebratePulse*0.55f);
+            if(pedestalMaterial!=null){pedestalMaterial.SetColor("_BaseColor",pedColor);pedestalMaterial.SetColor("_Color",pedColor);}
+            if(pedestalShadowMaterial!=null){pedestalShadowMaterial.SetColor("_BaseColor",t.shadow);pedestalShadowMaterial.SetColor("_Color",t.shadow);}
+        }
+        [UnityEngine.Scripting.Preserve]
+        public void SetSkyMode(string mode)
+        {
+            if(world)return;
+            if(mode!="morning"&&mode!="day"&&mode!="sunset"&&mode!="night")return;
+            if(mode==currentSkyMode&&!studioTransitioning)return;
+            currentSkyMode=mode;
+            startStudio=curStudio;
+            targetStudio=ResolveStudioTheme(mode);
+            studioLerpElapsed=0f;
+            studioTransitioning=true;
+            MarkActive();
+        }
+        [UnityEngine.Scripting.Preserve]
+        public void PlayCelebrate(string _)
+        {
+            if(world||lab==null||lab.anchor==null)return;
+            if(!anchorBaseCaptured){anchorBaseLocalPos=lab.anchor.localPosition;anchorBaseCaptured=true;}
+            celebrateStartRot=lab.anchor.localRotation;
+            celebrateElapsed=0f;
+            celebrating=true;
+            resettingRotation=false;
+            MarkActive();
+        }
         [UnityEngine.Scripting.Preserve]
         public void ApplyJson(string json)
         {
@@ -312,6 +428,33 @@ namespace MiraifuFaceSeedWeb
                     viewCamera.transform.SetPositionAndRotation(targetCamPos,targetCamRot);
                 }
             }
+            if(studioTransitioning)
+            {
+                studioLerpElapsed+=Time.unscaledDeltaTime;
+                float u=Mathf.Clamp01(studioLerpElapsed/0.55f);
+                float smooth=u*u*(3f-2f*u);
+                ApplyStudioTheme(LerpStudioTheme(startStudio,targetStudio,smooth),celebrating?Mathf.Sin(Mathf.Clamp01(celebrateElapsed/CelebrateDuration)*Mathf.PI):0f);
+                MarkActive();
+                if(u>=1f)studioTransitioning=false;
+            }
+            if(celebrating&&lab!=null&&lab.anchor!=null)
+            {
+                celebrateElapsed+=Time.unscaledDeltaTime;
+                float u=Mathf.Clamp01(celebrateElapsed/CelebrateDuration);
+                float spinEase=u<0.5f?2f*u*u:1f-Mathf.Pow(-2f*u+2f,2f)*0.5f;
+                float hop=Mathf.Sin(u*Mathf.PI);
+                lab.anchor.localRotation=Quaternion.Slerp(celebrateStartRot,Quaternion.identity,Mathf.Clamp01(u*2f))*Quaternion.Euler(0f,360f*spinEase,0f);
+                lab.anchor.localPosition=anchorBaseLocalPos+Vector3.up*(hop*0.085f);
+                if(!studioTransitioning)ApplyStudioTheme(curStudio,hop);
+                MarkActive();
+                if(u>=1f)
+                {
+                    celebrating=false;
+                    lab.anchor.localRotation=Quaternion.identity;
+                    lab.anchor.localPosition=anchorBaseLocalPos;
+                    ApplyStudioTheme(targetStudio,0f);
+                }
+            }
             if(resettingRotation&&lab!=null&&lab.anchor!=null)
             {
                 float k=1f-Mathf.Exp(-14f*Time.unscaledDeltaTime);
@@ -348,7 +491,7 @@ namespace MiraifuFaceSeedWeb
                 if(mouseDragging){float delta=p.x-pointer.x;pointer=p;RotateByDeltaX(delta);}
             }
 #if UNITY_WEBGL && !UNITY_EDITOR
-            if (!tabPaused && !mouseDragging && !touchDragging && !resettingRotation && Time.unscaledTime - lastActiveAt > 0.8f)
+            if (!tabPaused && !mouseDragging && !touchDragging && !resettingRotation && !studioTransitioning && !celebrating && Time.unscaledTime - lastActiveAt > 0.8f)
             {
                 // Keep 30 FPS idle breathing smooth on PC while halving GPU cost.
                 if (OnDemandRendering.renderFrameInterval != 2) OnDemandRendering.renderFrameInterval = 2;

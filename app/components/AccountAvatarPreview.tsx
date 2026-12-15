@@ -73,6 +73,8 @@ export function AccountAvatarPreview({ownerId,nickname,gender,accountAvatar}:{ow
      setProgress(Math.max(0, Math.min(100, Math.round(event.data.progress * 100))));
     } else if (event.data?.type === 'miraifu:avatar-ready') {
      sendV3();
+     const activeSky = document.documentElement.dataset.sky;
+     if (activeSky) frame.current?.contentWindow?.postMessage({type:'miraifu:sky',sky:activeSky},window.location.origin);
     } else if (event.data?.type === 'miraifu:avatar-state' && previewAccepted(event.data, 1, v3Appearance.choice)) {
      if (timer) clearTimeout(timer);
      readyKeyRef.current = currentFrameKey;
@@ -131,7 +133,11 @@ export function AccountAvatarPreview({ownerId,nickname,gender,accountAvatar}:{ow
    onLoad={()=>{
     const win = frame.current?.contentWindow;
     if (win) frameWindow.current = {win, quitType: v3Appearance ? 'miraifu:quit' : 'melife:quit'};
-    if (v3Appearance) win?.postMessage({type:'miraifu:avatar',revision:1,choice:v3Appearance.choice},window.location.origin);
+    if (v3Appearance) {
+     win?.postMessage({type:'miraifu:avatar',revision:1,choice:v3Appearance.choice},window.location.origin);
+     const activeSky = document.documentElement.dataset.sky;
+     if (activeSky) win?.postMessage({type:'miraifu:sky',sky:activeSky},window.location.origin);
+    }
    }}
    onError={()=>{readyKeyRef.current=null;setState('error');}}
   />}

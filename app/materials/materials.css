@@ -697,3 +697,411 @@
   .material-study-tutor { position: static; max-height: none; }
   .materials-header-caption { display: none; }
 }
+
+/* =====================================================================
+   ME LIFE Materials — Bookshelf Sheen, Study Theater & 4-Sky Atmosphere
+   ===================================================================== */
+.materials-shell,
+.materials-header,
+.materials-card,
+.materials-detail,
+.materials-panel,
+.material-study-tutor {
+  transition: background-color 520ms ease, border-color 460ms ease, color 380ms ease, box-shadow 460ms ease;
+}
+
+.materials-shell {
+  background-image:
+    radial-gradient(circle, rgba(68, 138, 195, 0.1) 1px, transparent 1.5px),
+    var(--sky-bg);
+  background-size: 18px 18px, 100% 100%;
+}
+
+/* Bookshelf cover specular sheen on hover */
+.materials-card-cover {
+  position: relative;
+  overflow: hidden;
+}
+.materials-card-cover::after {
+  content: '';
+  position: absolute;
+  inset: -40% auto -40% -70%;
+  width: 44%;
+  background: linear-gradient(105deg, transparent 15%, rgba(255, 255, 255, 0.5) 50%, transparent 85%);
+  transform: skewX(-20deg) translateX(0);
+  pointer-events: none;
+  transition: transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.materials-card:hover .materials-card-cover::after {
+  transform: skewX(-20deg) translateX(480%);
+}
+
+/* Study Theater spotlight & progress banner */
+.materials-video {
+  box-shadow: 0 18px 42px rgba(14, 34, 68, 0.24);
+}
+.material-study-feedback-correct {
+  animation: melife-stamp-pop 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.material-study-progress-banner {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 12px 16px;
+  border: 1.5px solid #b5d5e8;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #f3fbff 0%, #fffef8 100%);
+}
+.material-study-progress-banner.is-complete {
+  border-color: #79caa5;
+  background: linear-gradient(135deg, #e2faee 0%, #fff9da 100%);
+  animation: melife-stamp-pop 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.material-study-progress-copy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+}
+.material-study-progress-kicker {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e4f1ff;
+  color: #0e4b96;
+  font-family: var(--font-display), sans-serif;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+}
+.material-study-progress-banner.is-complete .material-study-progress-kicker {
+  background: #1f8a5b;
+  color: #fff;
+}
+.material-study-progress-track {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(21, 59, 120, 0.12);
+  overflow: hidden;
+}
+.material-study-progress-track > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0c6ae0 0%, #44b8ff 55%, #4ad99d 100%);
+  transition: width 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Morning */
+html[data-sky="morning"] .materials-header {
+  background: rgba(255, 252, 248, 0.88);
+  border-bottom-color: #ecd6d6;
+}
+html[data-sky="morning"] .materials-card,
+html[data-sky="morning"] .materials-detail,
+html[data-sky="morning"] .materials-panel,
+html[data-sky="morning"] .materials-management {
+  background: rgba(255, 253, 249, 0.94);
+  backdrop-filter: blur(10px);
+}
+
+/* Sunset */
+html[data-sky="sunset"] .materials-shell {
+  color: #342147;
+}
+html[data-sky="sunset"] .materials-header {
+  background: rgba(42, 25, 62, 0.82);
+  border-bottom-color: rgba(255, 190, 142, 0.38);
+  backdrop-filter: blur(12px);
+}
+html[data-sky="sunset"] .materials-header .home-brand-logo-image {
+  filter: drop-shadow(0 1px 2px rgba(28, 12, 38, 0.45)) brightness(1.05);
+}
+html[data-sky="sunset"] .materials-header-caption { color: #ffe7d4; }
+html[data-sky="sunset"] .materials-nav a:not(.materials-nav-cta) {
+  background: rgba(255, 246, 238, 0.14);
+  border-color: rgba(255, 198, 152, 0.48);
+  color: #fff6ec;
+}
+html[data-sky="sunset"] .materials-nav a:not(.materials-nav-cta):hover {
+  background: rgba(255, 204, 142, 0.28);
+  border-color: rgba(255, 218, 174, 0.72);
+}
+html[data-sky="sunset"] .materials-nav a[aria-current="page"] {
+  background: rgba(255, 224, 158, 0.28);
+  border-color: #ffcf86;
+  color: #fff8ee;
+}
+html[data-sky="sunset"] .materials-nav .materials-nav-cta,
+html[data-sky="sunset"] .materials-button:not(.materials-secondary),
+html[data-sky="sunset"] .materials-filters a[aria-current="page"] {
+  background: linear-gradient(135deg, #c9444c 0%, #e46c49 100%);
+  border-color: #3b1e48;
+  color: #ffffff;
+  box-shadow: 0 3px 0 #3b1e48;
+}
+html[data-sky="sunset"] .materials-filters a:not([aria-current="page"]) {
+  background: rgba(255, 250, 244, 0.9);
+  border-color: rgba(124, 68, 108, 0.45);
+  color: #4b244e;
+}
+html[data-sky="sunset"] .materials-filters a:not([aria-current="page"]):hover {
+  background: #fff4e4;
+  border-color: #c9444c;
+}
+html[data-sky="sunset"] .materials-page-head h1 {
+  color: #fffdf8;
+  text-shadow: 0 2px 14px rgba(42, 18, 56, 0.42);
+}
+html[data-sky="sunset"] .materials-page-head .materials-lead,
+html[data-sky="sunset"] .materials-footer {
+  color: #fff2e4;
+  text-shadow: 0 1px 8px rgba(42, 18, 56, 0.38);
+}
+html[data-sky="sunset"] .materials-footer span { color: #ffe588; }
+html[data-sky="sunset"] .materials-card,
+html[data-sky="sunset"] .materials-detail,
+html[data-sky="sunset"] .materials-panel,
+html[data-sky="sunset"] .materials-empty,
+html[data-sky="sunset"] .materials-management {
+  background: rgba(255, 250, 244, 0.94);
+  border-color: #5b3158;
+  box-shadow: 4px 4px 0 rgba(214, 128, 108, 0.42);
+  backdrop-filter: blur(10px);
+}
+html[data-sky="sunset"] .materials-card:hover {
+  border-color: #c9444c;
+  box-shadow: 6px 6px 0 rgba(196, 98, 92, 0.46);
+}
+html[data-sky="sunset"] .materials-detail h1 { color: #342147; text-shadow: none; }
+html[data-sky="sunset"] .materials-shell :focus-visible { outline-color: #f59e42; }
+
+/* Night */
+html[data-sky="night"] .materials-shell {
+  color: #f1f5fb;
+  background-image:
+    radial-gradient(circle, rgba(164, 196, 236, 0.06) 1px, transparent 1.5px),
+    var(--sky-bg);
+}
+html[data-sky="night"] .materials-header {
+  background: rgba(11, 19, 38, 0.88);
+  border-bottom-color: rgba(148, 178, 224, 0.2);
+  backdrop-filter: blur(12px);
+}
+html[data-sky="night"] .materials-header .home-brand-logo-image {
+  filter: drop-shadow(0 1px 2px rgba(2, 8, 22, 0.55)) brightness(1.06);
+}
+html[data-sky="night"] .materials-header-caption,
+html[data-sky="night"] .materials-lead,
+html[data-sky="night"] .materials-author,
+html[data-sky="night"] .materials-meta,
+html[data-sky="night"] .materials-footer,
+html[data-sky="night"] .material-study-status,
+html[data-sky="night"] .material-study-reference {
+  color: #9eb4d4;
+}
+html[data-sky="night"] .materials-footer span { color: #93c5fd; }
+html[data-sky="night"] .materials-main h1,
+html[data-sky="night"] .materials-card h2 a,
+html[data-sky="night"] .material-study-section h2,
+html[data-sky="night"] .materials-panel-head h2,
+html[data-sky="night"] .material-study-quiz legend {
+  color: #f1f5fb;
+}
+html[data-sky="night"] .materials-card:hover h2 a {
+  color: #93c5fd;
+}
+html[data-sky="night"] .materials-nav a:not(.materials-nav-cta),
+html[data-sky="night"] .materials-back-pill,
+html[data-sky="night"] .materials-filters a:not([aria-current="page"]),
+html[data-sky="night"] .materials-secondary,
+html[data-sky="night"] .materials-subtle-btn,
+html[data-sky="night"] .material-study button:not([aria-current]) {
+  background: rgba(24, 38, 68, 0.88);
+  border-color: rgba(148, 178, 224, 0.28);
+  color: #e8f0fc;
+  box-shadow: 0 1px 2px rgba(2, 8, 22, 0.4);
+}
+html[data-sky="night"] .materials-nav a[aria-current="page"] {
+  background: rgba(37, 99, 235, 0.24);
+  border-color: rgba(147, 197, 253, 0.48);
+  color: #ffffff;
+}
+html[data-sky="night"] .materials-nav a:not(.materials-nav-cta):hover,
+html[data-sky="night"] .materials-back-pill:hover,
+html[data-sky="night"] .materials-filters a:not([aria-current="page"]):hover,
+html[data-sky="night"] .materials-secondary:hover:not(:disabled),
+html[data-sky="night"] .materials-subtle-btn:hover:not(:disabled),
+html[data-sky="night"] .material-study button:not([aria-current]):hover:not(:disabled) {
+  background: rgba(34, 52, 90, 0.96);
+  border-color: rgba(168, 198, 240, 0.46);
+  color: #ffffff;
+}
+html[data-sky="night"] .materials-delete-btn {
+  background: rgba(88, 28, 38, 0.82);
+  border-color: rgba(232, 134, 144, 0.36);
+  color: #ffdce0;
+}
+html[data-sky="night"] .materials-delete-btn:hover:not(:disabled) {
+  background: rgba(114, 34, 46, 0.92);
+  border-color: #f49da6;
+}
+html[data-sky="night"] .materials-nav .materials-nav-cta,
+html[data-sky="night"] .materials-button:not(.materials-secondary),
+html[data-sky="night"] .materials-filters a[aria-current="page"],
+html[data-sky="night"] .material-study button[aria-current] {
+  background: #2563eb;
+  border-color: rgba(147, 197, 253, 0.36);
+  color: #ffffff;
+  box-shadow: 0 3px 0 #0c1d44, 0 8px 20px -6px rgba(2, 8, 24, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+html[data-sky="night"] .materials-nav .materials-nav-cta:hover,
+html[data-sky="night"] .materials-button:not(.materials-secondary):hover:not(:disabled) {
+  background: #1d56d8;
+}
+html[data-sky="night"] .materials-card,
+html[data-sky="night"] .materials-detail,
+html[data-sky="night"] .materials-panel,
+html[data-sky="night"] .materials-empty,
+html[data-sky="night"] .materials-management,
+html[data-sky="night"] .material-study-tutor {
+  background: rgba(16, 26, 48, 0.9);
+  border-color: rgba(148, 178, 224, 0.22);
+  box-shadow: 0 14px 34px -14px rgba(2, 8, 24, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(12px);
+}
+html[data-sky="night"] .materials-card:hover {
+  border-color: rgba(147, 197, 253, 0.44);
+  box-shadow: 0 18px 38px -14px rgba(2, 8, 24, 0.74), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+html[data-sky="night"] .materials-tone-hobby .materials-card-cover {
+  background: rgba(96, 36, 74, 0.88);
+  border-bottom-color: rgba(244, 162, 200, 0.36);
+  color: #ffe2f0;
+}
+html[data-sky="night"] .materials-tone-life .materials-card-cover {
+  background: rgba(88, 68, 26, 0.88);
+  border-bottom-color: rgba(246, 212, 114, 0.36);
+  color: #fff2c4;
+}
+html[data-sky="night"] .materials-tone-work .materials-card-cover {
+  background: rgba(24, 58, 122, 0.9);
+  border-bottom-color: rgba(134, 194, 255, 0.36);
+  color: #dceeff;
+}
+html[data-sky="night"] .materials-tone-digital .materials-card-cover {
+  background: rgba(20, 76, 66, 0.9);
+  border-bottom-color: rgba(114, 224, 180, 0.36);
+  color: #ccfae6;
+}
+html[data-sky="night"] .materials-cover-icon {
+  background: rgba(255, 255, 255, 0.16);
+}
+html[data-sky="night"] .materials-progress-stamp.is-completed {
+  background: rgba(12, 54, 42, 0.9);
+  border-color: rgba(114, 226, 178, 0.58);
+  color: #b4fce0;
+}
+html[data-sky="night"] .materials-progress-stamp.is-progress {
+  background: rgba(14, 42, 92, 0.9);
+  border-color: rgba(138, 200, 255, 0.58);
+  color: #c2e4ff;
+}
+html[data-sky="night"] .materials-excerpt,
+html[data-sky="night"] .materials-description,
+html[data-sky="night"] .material-study-section p,
+html[data-sky="night"] .materials-step-empty {
+  color: #cfe3f8;
+}
+html[data-sky="night"] .materials-card-foot,
+html[data-sky="night"] .materials-detail-head,
+html[data-sky="night"] .material-study-section {
+  border-color: rgba(134, 192, 255, 0.26);
+}
+html[data-sky="night"] .materials-card-more {
+  background: rgba(28, 60, 126, 0.82);
+  border-color: rgba(138, 196, 255, 0.44);
+  color: #98d4ff;
+}
+html[data-sky="night"] .materials-card:hover .materials-card-more {
+  background: #2563eb;
+  border-color: rgba(147, 197, 253, 0.42);
+  color: #ffffff;
+}
+html[data-sky="night"] .materials-author-pill {
+  background: rgba(24, 50, 104, 0.82);
+  color: #cde3fa;
+}
+html[data-sky="night"] .materials-callout {
+  background: rgba(74, 58, 22, 0.78);
+  border-color: rgba(246, 212, 110, 0.48);
+  color: #ffefbd;
+}
+html[data-sky="night"] .materials-alert {
+  background: rgba(96, 26, 38, 0.84);
+  border-color: rgba(244, 138, 148, 0.48);
+  color: #ffdce0;
+}
+html[data-sky="night"] .materials-alert a { color: #8ad0ff; }
+html[data-sky="night"] .materials-notice {
+  background: rgba(18, 76, 60, 0.86);
+  border-color: rgba(114, 224, 178, 0.5);
+  color: #cffae6;
+}
+html[data-sky="night"] .material-study-progress-banner {
+  background: linear-gradient(135deg, rgba(20, 44, 96, 0.88) 0%, rgba(16, 36, 78, 0.9) 100%);
+  border-color: rgba(138, 196, 255, 0.42);
+}
+html[data-sky="night"] .material-study-progress-banner.is-complete {
+  background: linear-gradient(135deg, rgba(20, 82, 66, 0.9) 0%, rgba(76, 64, 24, 0.86) 100%);
+  border-color: rgba(116, 228, 180, 0.54);
+}
+html[data-sky="night"] .material-study-progress-kicker {
+  background: rgba(56, 126, 232, 0.34);
+  color: #bce0ff;
+}
+html[data-sky="night"] .material-study-progress-track {
+  background: rgba(164, 212, 255, 0.16);
+}
+html[data-sky="night"] .material-study-quiz,
+html[data-sky="night"] .material-study-log > div,
+html[data-sky="night"] .materials-step-empty {
+  background: rgba(12, 26, 58, 0.86);
+  border-color: rgba(134, 192, 255, 0.32);
+}
+html[data-sky="night"] .material-study-feedback-correct {
+  background: rgba(20, 80, 64, 0.86);
+  border-color: rgba(114, 226, 178, 0.5);
+  color: #cffae6;
+}
+html[data-sky="night"] .material-study-feedback-review {
+  background: rgba(82, 64, 24, 0.86);
+  border-color: rgba(244, 210, 114, 0.5);
+  color: #ffefba;
+}
+html[data-sky="night"] .materials-shell .form-field label {
+  color: #d6e9ff;
+}
+html[data-sky="night"] .material-study-tutor textarea,
+html[data-sky="night"] .materials-fields input,
+html[data-sky="night"] .materials-fields textarea,
+html[data-sky="night"] .materials-fields select {
+  background: rgba(10, 22, 50, 0.88);
+  border-color: rgba(134, 192, 255, 0.38);
+  color: #f4f9ff;
+}
+html[data-sky="night"] .material-study-tutor textarea::placeholder,
+html[data-sky="night"] .materials-fields input::placeholder,
+html[data-sky="night"] .materials-fields textarea::placeholder {
+  color: #89b0da;
+}
+html[data-sky="night"] .materials-fields input[type="file"]::file-selector-button {
+  background: rgba(24, 52, 108, 0.92);
+  border-color: rgba(138, 196, 255, 0.44);
+  color: #eef6ff;
+}
+html[data-sky="night"] .materials-shell :focus-visible,
+html[data-sky="night"] .materials-card:has(h2 a:focus-visible) {
+  outline-color: #7ccbff;
+}

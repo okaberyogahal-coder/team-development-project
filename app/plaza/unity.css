@@ -791,3 +791,258 @@
   overflow-y: auto;
   padding: 14px 16px 18px;
 }
+
+/* 4-Sky polish for Plaza Toolbar, Floating HUD & Modals */
+.world-page .world-viewer-toolbar,
+.world-people-trigger,
+.world-navi-label,
+.world-navi-panel,
+.world-people-dialog {
+  transition: background-color 420ms ease, border-color 360ms ease, color 320ms ease, box-shadow 360ms ease;
+}
+
+/* Morning */
+html[data-sky="morning"] .world-page .world-viewer-toolbar {
+  background: rgba(255, 252, 248, 0.94);
+  border-bottom-color: #ecd6d6;
+}
+html[data-sky="morning"] .unity-frame {
+  background: #f5eef4;
+}
+
+/* Sunset */
+html[data-sky="sunset"] .unity-frame {
+  background: #2c1a40;
+}
+html[data-sky="sunset"] .world-page .world-viewer-toolbar {
+  background: rgba(42, 25, 62, 0.92);
+  border-bottom-color: rgba(255, 190, 142, 0.42);
+  color: #fff4ea;
+}
+html[data-sky="sunset"] .world-page .world-viewer-toolbar .home-brand-logo-image {
+  filter: drop-shadow(0 1px 2px rgba(28, 12, 38, 0.45)) brightness(1.05);
+}
+html[data-sky="sunset"] .world-session-name { color: #ffefe2; }
+html[data-sky="sunset"] .world-page .world-viewer-toolbar .world-header-control:not(.world-fullscreen-control) {
+  background: rgba(255, 246, 238, 0.14);
+  border-color: rgba(255, 198, 152, 0.48);
+  color: #fff6ec;
+}
+html[data-sky="sunset"] .world-page .world-viewer-toolbar .world-header-control:not(.world-fullscreen-control):hover {
+  background: rgba(255, 204, 142, 0.28);
+  border-color: rgba(255, 218, 174, 0.72);
+}
+html[data-sky="sunset"] .world-page .world-viewer-toolbar .world-fullscreen-control {
+  background: linear-gradient(135deg, #c9444c 0%, #e46c49 100%);
+  border-color: #3b1e48;
+}
+html[data-sky="sunset"] .world-page .world-viewer-toolbar .world-fullscreen-control:hover {
+  background: linear-gradient(135deg, #b83a42 0%, #d45d3c 100%);
+}
+html[data-sky="sunset"] .world-people-trigger {
+  background: rgba(46, 27, 66, 0.9);
+  border-color: rgba(255, 198, 152, 0.62);
+  color: #fff4e8;
+  box-shadow: 0 6px 18px rgba(34, 14, 48, 0.42);
+  backdrop-filter: blur(10px);
+}
+html[data-sky="sunset"] .world-people-trigger:hover {
+  background: rgba(68, 38, 92, 0.95);
+  border-color: #ffd399;
+}
+html[data-sky="sunset"] .world-people-count {
+  background: linear-gradient(135deg, #d84b52 0%, #ea784a 100%);
+}
+html[data-sky="sunset"] .world-navi-label {
+  background: rgba(46, 27, 66, 0.92);
+  border-color: rgba(255, 204, 154, 0.72);
+  color: #fff5ea;
+  box-shadow: 0 3px 10px rgba(32, 14, 46, 0.45);
+}
+html[data-sky="sunset"] .world-navi-trigger:is(:hover, :focus-visible) .world-navi-label {
+  background: linear-gradient(135deg, #c9444c 0%, #e46c49 100%);
+  border-color: #ffe0a8;
+  color: #ffffff;
+}
+html[data-sky="sunset"] .world-navi-panel,
+html[data-sky="sunset"] .world-people-dialog {
+  background: #fff9f2;
+  border-color: #5b3158;
+  color: #342147;
+  box-shadow: 0 18px 44px rgba(42, 18, 56, 0.42);
+}
+html[data-sky="sunset"] .world-navi-panel > header,
+html[data-sky="sunset"] .world-people-dialog > header {
+  background: rgba(48, 28, 68, 0.95);
+  border-bottom-color: rgba(255, 192, 144, 0.36);
+}
+html[data-sky="sunset"] .world-navi-panel > header h2,
+html[data-sky="sunset"] .world-people-dialog > header h2 {
+  color: #fff6ec;
+}
+html[data-sky="sunset"] .world-navi-panel > header button,
+html[data-sky="sunset"] .world-dialog-close {
+  background: rgba(255, 246, 238, 0.14);
+  border-color: rgba(255, 198, 152, 0.48);
+  color: #fff6ec;
+}
+html[data-sky="sunset"] .world-navi-panel > header button:hover,
+html[data-sky="sunset"] .world-dialog-close:hover {
+  background: rgba(255, 204, 142, 0.28);
+}
+
+/* Night */
+html[data-sky="night"] .unity-frame {
+  background: #0b1326;
+}
+html[data-sky="night"] .world-page .world-viewer-toolbar {
+  background: rgba(11, 19, 38, 0.94);
+  border-bottom-color: rgba(148, 178, 224, 0.22);
+  color: #e8f0fc;
+}
+html[data-sky="night"] .world-page .world-viewer-toolbar .home-brand-logo-image {
+  filter: drop-shadow(0 1px 2px rgba(2, 8, 22, 0.55)) brightness(1.06);
+}
+html[data-sky="night"] .world-session-name { color: #cbd9ee; }
+html[data-sky="night"] .world-page .world-viewer-toolbar .world-header-control:not(.world-fullscreen-control) {
+  background: rgba(24, 38, 68, 0.88);
+  border-color: rgba(148, 178, 224, 0.28);
+  color: #e8f0fc;
+}
+html[data-sky="night"] .world-page .world-viewer-toolbar .world-header-control:not(.world-fullscreen-control):hover {
+  background: rgba(34, 52, 90, 0.96);
+  border-color: rgba(168, 198, 240, 0.46);
+}
+html[data-sky="night"] .world-page .world-viewer-toolbar .world-fullscreen-control {
+  background: #2563eb;
+  border-color: rgba(147, 197, 253, 0.36);
+}
+html[data-sky="night"] .world-page .world-viewer-toolbar .world-fullscreen-control:hover {
+  background: #1d56d8;
+}
+html[data-sky="night"] .world-ws-toast-info {
+  background: rgba(16, 26, 48, 0.94);
+  border-color: rgba(148, 178, 224, 0.34);
+  color: #e8f0fc;
+}
+html[data-sky="night"] .world-people-trigger {
+  background: rgba(14, 23, 44, 0.9);
+  border-color: rgba(148, 178, 224, 0.32);
+  color: #e8f0fc;
+  box-shadow: 0 8px 22px rgba(2, 8, 24, 0.52);
+  backdrop-filter: blur(10px);
+}
+html[data-sky="night"] .world-people-trigger:hover {
+  background: rgba(24, 38, 68, 0.96);
+  border-color: rgba(168, 198, 240, 0.5);
+}
+html[data-sky="night"] .world-people-count {
+  background: #2563eb;
+}
+html[data-sky="night"] .world-navi-label {
+  background: rgba(14, 23, 44, 0.92);
+  border-color: rgba(148, 178, 224, 0.42);
+  color: #e8f0fc;
+  box-shadow: 0 4px 14px rgba(2, 8, 24, 0.55);
+}
+html[data-sky="night"] .world-navi-trigger:is(:hover, :focus-visible) .world-navi-label {
+  background: #2563eb;
+  border-color: rgba(147, 197, 253, 0.52);
+  color: #ffffff;
+}
+html[data-sky="night"] .world-navi-panel,
+html[data-sky="night"] .world-people-dialog {
+  background: #101b35;
+  border-color: rgba(148, 178, 224, 0.28);
+  color: #f1f5fb;
+  box-shadow: 0 22px 52px rgba(2, 8, 24, 0.72);
+}
+html[data-sky="night"] .world-navi-panel > header,
+html[data-sky="night"] .world-people-dialog > header {
+  background: #142240;
+  border-bottom-color: rgba(148, 178, 224, 0.2);
+}
+html[data-sky="night"] .world-navi-panel > header h2,
+html[data-sky="night"] .world-people-dialog > header h2,
+html[data-sky="night"] .world-people-profile h3,
+html[data-sky="night"] .world-people-profile dd {
+  color: #f2f7ff;
+}
+html[data-sky="night"] .world-navi-panel > header button,
+html[data-sky="night"] .world-dialog-close,
+html[data-sky="night"] .world-people-back {
+  background: rgba(20, 42, 88, 0.86);
+  border-color: rgba(138, 196, 255, 0.44);
+  color: #eef6ff;
+}
+html[data-sky="night"] .world-navi-panel > header button:hover,
+html[data-sky="night"] .world-dialog-close:hover,
+html[data-sky="night"] .world-people-back:hover {
+  background: rgba(34, 68, 138, 0.94);
+  border-color: #7ccbff;
+}
+html[data-sky="night"] .world-people-item,
+html[data-sky="night"] .world-people-profile {
+  background: rgba(16, 35, 76, 0.88);
+  border-color: rgba(134, 192, 255, 0.32);
+  color: #eef6ff;
+}
+html[data-sky="night"] .world-people-item:hover {
+  background: rgba(28, 58, 120, 0.94);
+  border-color: #7cc4ff;
+}
+html[data-sky="night"] .world-people-item-arrow,
+html[data-sky="night"] .world-people-profile dt {
+  color: #9ec0e6;
+}
+html[data-sky="night"] .world-people-avatar {
+  background: rgba(30, 68, 144, 0.9);
+  border-color: rgba(138, 198, 255, 0.5);
+  color: #98d4ff;
+}
+html[data-sky="night"] .world-people-dl-row,
+html[data-sky="night"] .world-people-empty {
+  background: rgba(10, 22, 50, 0.78);
+  border-color: rgba(134, 192, 255, 0.28);
+  color: #c2daf6;
+}
+html[data-sky="night"] .world-people-primary {
+  background: #2563eb;
+  border-color: rgba(147, 197, 253, 0.36);
+  box-shadow: 0 3px 0 #0c1d44;
+}
+html[data-sky="night"] .world-people-badge-outgoing {
+  background: rgba(26, 58, 122, 0.88);
+  border-color: rgba(138, 196, 255, 0.44);
+  color: #cce6ff;
+}
+html[data-sky="night"] .world-people-badge-friend {
+  background: rgba(18, 76, 60, 0.88);
+  border-color: rgba(114, 224, 178, 0.46);
+  color: #c8fae4;
+}
+html[data-sky="night"] .world-people-link-btn {
+  background: rgba(98, 32, 64, 0.84);
+  border-color: rgba(244, 152, 192, 0.52);
+  color: #ffe0ee;
+}
+html[data-sky="night"] .world-people-link-btn:hover {
+  background: rgba(122, 40, 80, 0.92);
+}
+html[data-sky="night"] .world-people-feedback-ok {
+  background: rgba(18, 76, 60, 0.86);
+  border-color: rgba(114, 224, 178, 0.5);
+  color: #cffae6;
+}
+html[data-sky="night"] .world-people-feedback-error {
+  background: rgba(96, 26, 38, 0.86);
+  border-color: rgba(244, 138, 148, 0.48);
+  color: #ffdce0;
+}
+html[data-sky="night"] .world-people-trigger:focus-visible,
+html[data-sky="night"] .world-people-dialog button:focus-visible,
+html[data-sky="night"] .world-people-dialog a:focus-visible,
+html[data-sky="night"] .world-navi-panel > header button:focus-visible,
+html[data-sky="night"] .world-page .world-viewer-toolbar .world-header-control:focus-visible {
+  outline-color: #7ccbff;
+}

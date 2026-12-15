@@ -285,17 +285,21 @@ namespace FutureCity
         {
             int slot = (int)MiraiCampus.FeatureSign(f);
             // 足もとの目印：白い細い輪＋色の輪
-            Annulus(s, p, 1.75f, 2.0f, 0.012f, (int)Mat.Plaster, 0f);
-            Annulus(s, p, 2.0f, 2.55f, 0.012f, slot, 0f);
-            Annulus(s, p, 2.55f, 2.7f, 0.012f, (int)Mat.Plaster, 0f);
-            AnimeProps.AddRemapped("GateArch", p, yaw, 1, "Accent", AccentName(f));
+            // p はデッキ +5cm、仕上げの石畳は +7.5cm。輪を石畳の上に出す。
+            const float inlay = 0.035f;
+            Annulus(s, p, 1.75f, 2.0f, inlay, (int)Mat.Plaster, 0f);
+            Annulus(s, p, 2.0f, 2.55f, inlay, slot, 0f);
+            Annulus(s, p, 2.55f, 2.7f, inlay, (int)Mat.Plaster, 0f);
+            // Only the inlay sits on paving. Both arch feet and the kiosk sit on turf.
+            Vector3 turf = c.W(p.x - c.Center.x, p.z - c.Center.z);
+            AnimeProps.AddRemapped("GateArch", turf, yaw, 1, "Accent", AccentName(f));
             // 案内端末（明示的に選んで開く）。画面は通路の中央を向く
-            Vector3 k = p + lat * 6.4f;
+            Vector3 k = turf + lat * 6.4f;
             Vector3 toCenter = -lat;
             float kyaw = Mathf.Atan2(toCenter.x, toCenter.z) * Mathf.Rad2Deg;
             AnimeProps.AddRemapped("InfoKiosk", k, kyaw, 2, "Accent", AccentName(f));
             for (int sg = -1; sg <= 1; sg += 2)
-                PropFactory.Shrub(s, p + lat * (sg * 5.4f) + (alongZ ? Vector3.forward : Vector3.right) * 1.2f, 1.05f, sg < 0 ? Mat.FlowerPink : Mat.FlowerYellow);
+                PropFactory.Shrub(s, turf + lat * (sg * 5.4f) + (alongZ ? Vector3.forward : Vector3.right) * 1.2f, 1.05f, sg < 0 ? Mat.FlowerPink : Mat.FlowerYellow);
         }
 
         // ================================================================== モデルの配置後（部品・動き）
@@ -306,6 +310,7 @@ namespace FutureCity
             var root = new GameObject("MiraiPlaza").transform;
             root.SetParent(parent, false);
             Vector3 L = c.W(0f, 0f, MiraiCampus.DeckTop + FloorLift);
+            GardenPromenade.Build(lib, c, root, L);
             Vector3 orbPos = L + Up * 5.4f;
             var orb = MiraiModels.Place(lib, "SculptureOrb", root, orbPos, 0f, 1f, 0, ShadowCastingMode.Off);
 #if !(UNITY_WEBGL && !UNITY_EDITOR)

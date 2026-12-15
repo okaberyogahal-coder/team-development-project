@@ -4,7 +4,8 @@
   display: flex;
   flex-direction: column;
   color: #153b78;
-  background: radial-gradient(circle, #448ac31a 1px, transparent 1.5px) 0 0 / 18px 18px, #effbfc;
+  background: radial-gradient(circle, #448ac31a 1px, transparent 1.5px) 0 0 / 18px 18px, var(--sky-bg, #effbfc);
+  transition: background-color 520ms ease, color 380ms ease;
 }
 .profile-edit-header {
   display: flex;
@@ -368,4 +369,107 @@
 @media (max-width: 720px) {
   .profile-edit-basic-grid, .profile-edit-private-grid { grid-template-columns: minmax(0, 1fr); }
   .profile-edit-caption { display: none; }
+}
+
+/* =====================================================================
+   ME LIFE Profile Edit — Complete 4-Sky Polish
+   ===================================================================== */
+.profile-edit-card,
+.profile-topic-group,
+.profile-edit-bar {
+  transition: background-color 480ms ease, border-color 440ms ease, box-shadow 440ms ease, color 360ms ease;
+}
+
+html[data-sky="morning"] .profile-edit-header {
+  background: rgba(255, 252, 248, 0.9);
+  border-bottom-color: #ecd6d6;
+}
+html[data-sky="morning"] .profile-edit-card,
+html[data-sky="morning"] .profile-edit-bar {
+  background: rgba(255, 253, 249, 0.95);
+  backdrop-filter: blur(10px);
+}
+
+html[data-sky="sunset"] .profile-edit-shell { color: #342147; }
+html[data-sky="sunset"] .profile-edit-card,
+html[data-sky="sunset"] .profile-edit-bar {
+  background: rgba(255, 250, 244, 0.95);
+  border-color: #5b3158;
+  box-shadow: 4px 4px 0 rgba(214, 128, 108, 0.42);
+  backdrop-filter: blur(10px);
+}
+html[data-sky="sunset"] .profile-edit-save {
+  background: linear-gradient(135deg, #c9444c 0%, #e46c49 100%);
+  border-color: #3b1e48;
+  box-shadow: 0 4px 0 #3b1e48;
+}
+html[data-sky="sunset"] .profile-edit-footer span { color: #ffe588; }
+
+html[data-sky="night"] .profile-edit-shell {
+  color: #f1f5fb;
+  background-image:
+    radial-gradient(circle, rgba(164, 196, 236, 0.06) 1px, transparent 1.5px),
+    var(--sky-bg);
+}
+html[data-sky="night"] .profile-edit-footer span { color: #93c5fd; }
+html[data-sky="night"] .profile-edit-card,
+html[data-sky="night"] .profile-edit-bar {
+  background: rgba(16, 26, 48, 0.92);
+  border-color: rgba(148, 178, 224, 0.22);
+  box-shadow: 0 16px 36px -14px rgba(2, 8, 24, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(14px);
+}
+html[data-sky="night"] .profile-edit-card-head h2,
+html[data-sky="night"] .profile-edit-shell .form-field label { color: #edf3fc; }
+html[data-sky="night"] .profile-edit-hint { color: #9eb4d4; }
+html[data-sky="night"] .profile-edit-shell .form-field input,
+html[data-sky="night"] .profile-edit-shell .form-field select,
+html[data-sky="night"] .profile-edit-shell .form-field textarea {
+  background: rgba(11, 19, 38, 0.9);
+  border-color: rgba(148, 178, 224, 0.26);
+  color: #f1f5fb;
+}
+html[data-sky="night"] .profile-edit-shell .form-field input:focus,
+html[data-sky="night"] .profile-edit-shell .form-field select:focus,
+html[data-sky="night"] .profile-edit-shell .form-field textarea:focus {
+  border-color: #60a5fa;
+  outline-color: rgba(96, 165, 250, 0.24);
+}
+html[data-sky="night"] .profile-topic-group {
+  background: rgba(13, 21, 42, 0.72);
+  border-color: rgba(148, 178, 224, 0.2);
+}
+html[data-sky="night"] .profile-topic-remove,
+html[data-sky="night"] .profile-topic-add,
+html[data-sky="night"] .profile-edit-cancel {
+  background: rgba(24, 38, 68, 0.88);
+  border-color: rgba(148, 178, 224, 0.28);
+  color: #e8f0fc;
+}
+html[data-sky="night"] .profile-topic-add:hover:not(:disabled),
+html[data-sky="night"] .profile-edit-cancel:hover {
+  background: rgba(34, 52, 90, 0.96);
+}
+html[data-sky="night"] .profile-edit-private-tag {
+  background: rgba(64, 52, 24, 0.74);
+  border-color: rgba(234, 198, 104, 0.34);
+  color: #f6e2a6;
+}
+html[data-sky="night"] .profile-edit-callout {
+  background: rgba(64, 52, 24, 0.8);
+  border-color: rgba(234, 198, 104, 0.36);
+  color: #f8e8b4;
+}
+html[data-sky="night"] .profile-edit-callout-info {
+  background: rgba(24, 48, 92, 0.84);
+  border-color: rgba(148, 178, 224, 0.32);
+  color: #d6e8fc;
+}
+html[data-sky="night"] .profile-edit-save {
+  background: #2563eb;
+  border-color: rgba(147, 197, 253, 0.36);
+  box-shadow: 0 3px 0 #0c1d44, 0 8px 20px -6px rgba(2, 8, 24, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+html[data-sky="night"] .profile-edit-save:hover:not(:disabled) {
+  background: #1d56d8;
 }

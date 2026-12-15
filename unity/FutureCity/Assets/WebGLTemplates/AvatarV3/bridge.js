@@ -3,6 +3,23 @@
   var embedded = window.parent !== window;
   var ready = false, latest = null, catalog = null, lastSent = '', revision = 0;
   var pendingCameraFocus = null;
+  var pendingSky = null;
+  try {
+    var parentSky = embedded ? window.parent.document.documentElement.dataset.sky : null;
+    var initSky = parentSky || localStorage.getItem('melife_sky_mode');
+    if (initSky === 'morning' || initSky === 'day' || initSky === 'sunset' || initSky === 'night') {
+      pendingSky = initSky;
+      document.documentElement.dataset.sky = initSky;
+    }
+  } catch (_) {}
+
+  function applySky(sky) {
+    if (sky !== 'morning' && sky !== 'day' && sky !== 'sunset' && sky !== 'night') return;
+    pendingSky = sky;
+    document.documentElement.dataset.sky = sky;
+    if (!ready || !window.unityInstance) return;
+    try { window.unityInstance.SendMessage('MiraifuFaceSeedWeb', 'SetSkyMode', sky); } catch (_) {}
+  }
 
   function applyCameraFocus(zone) {
     if (!ready || !window.unityInstance) { pendingCameraFocus = zone; return; }
@@ -46,6 +63,7 @@
     ready = true;
     send();
     if (pendingCameraFocus) applyCameraFocus(pendingCameraFocus);
+    if (pendingSky) applySky(pendingSky);
     if (embedded) window.parent.postMessage({ type: 'miraifu:avatar-ready' }, window.location.origin);
   };
 
@@ -66,6 +84,7 @@
     if (ready) {
       send();
       if (pendingCameraFocus) applyCameraFocus(pendingCameraFocus);
+      if (pendingSky) applySky(pendingSky);
       if (embedded) window.parent.postMessage({ type: 'miraifu:avatar-ready' }, window.location.origin);
     }
   };
@@ -86,6 +105,12 @@
     }
     if (event.data && event.data.type === 'miraifu:reset-view' && ready && window.unityInstance) {
       try { window.unityInstance.SendMessage('MiraifuFaceSeedWeb', 'ResetRotation', ''); } catch (_) {}
+    }
+    if (event.data && (event.data.type === 'miraifu:sky' || event.data.type === 'melife:sky')) {
+      applySky(event.data.sky);
+    }
+    if (event.data && event.data.type === 'miraifu:celebrate' && ready && window.unityInstance) {
+      try { window.unityInstance.SendMessage('MiraifuFaceSeedWeb', 'PlayCelebrate', ''); } catch (_) {}
     }
   });
 

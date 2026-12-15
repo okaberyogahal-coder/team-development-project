@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { HomeTopLink } from "./HomeTopLink";
 import { homeNavItems } from "./home-nav";
 
 export function MobileMenu({ authenticated = false }: { authenticated?: boolean }) {
@@ -57,9 +58,9 @@ export function MobileMenu({ authenticated = false }: { authenticated?: boolean 
               {item.label}
             </a>
           ) : (
-            <Link href={item.href} key={item.href} onClick={() => setIsOpen(false)}>
+            <HomeTopLink href={item.href} key={item.href} onClick={() => setIsOpen(false)}>
               {item.label}
-            </Link>
+            </HomeTopLink>
           )
         ))}
         <Link href={authenticated ? "/account" : "/login"} onClick={() => setIsOpen(false)}>{authenticated ? "マイページ" : "ログイン"}</Link>

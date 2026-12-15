@@ -64,7 +64,8 @@ def write(path, m: MeshData):
 
 
 def read(path) -> MeshData:
-    data = open(path, "rb").read()
+    with open(path, "rb") as stream:
+        data = stream.read()
     assert data[:4] == b"MMSH", path
     ver, flags, vc, ic, sc = struct.unpack_from("<5I", data, 4)
     o = 4 + 20 + 24

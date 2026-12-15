@@ -27,7 +27,13 @@ namespace FutureCity
         /// </summary>
         public static bool AnimeMode;
 
-        public static void Begin() => chunks = new Dictionary<long, MeshBuilder>();
+        internal static readonly List<(Vector3 center, float radius)> RootShadows = new List<(Vector3, float)>();
+
+        public static void Begin()
+        {
+            RootShadows.Clear();
+            chunks = new Dictionary<long, MeshBuilder>();
+        }
         public static void Begin(bool anime) { AnimeMode = anime; Begin(); }
 
         /// <summary>位置 p の葉を入れるメッシュ。Begin() していなければ null</summary>
@@ -59,6 +65,7 @@ namespace FutureCity
                 Object.Destroy(go.GetComponent<SurfaceSlots>());
                 n++;
             }
+            RootShadows.Clear();
             chunks = null;
             Debug.Log("[FutureCity] 葉・花のカード：" + (verts / 4) + " 枚 / " + n + " かたまり");
             return root;
@@ -202,6 +209,7 @@ namespace FutureCity
         /// <summary>少しすぼまり、わずかに傾いた幹。UV は一周で 0〜1（樹皮の継ぎ目が出ない）</summary>
         public static void Trunk(MeshBuilder b, Vector3 p, float r0, float r1, float h, System.Random r, int segs = 12)
         {
+            if (AnimeMode && Active) RootShadows.Add((p, r0 * 3.4f));
             Vector3 lean = new Vector3(Range(r, -1f, 1f), 0f, Range(r, -1f, 1f)) * 0.06f * h;
             const int rings = 4;
             var ring = new Vector3[rings + 1, segs + 1];
@@ -319,9 +327,25 @@ namespace FutureCity
         {
             var r = Rand(p, 4);
             var radii = new Vector3(0.85f, 0.62f, 0.85f) * s;
-            Vector3 cc = p + Up * (0.6f * s);
+            Vector3 cc = p + Up * ((AnimeMode ? .45f : .6f) * s);
             if (AnimeMode)
             {
+                if (Active) RootShadows.Add((p, .83f * s));
+                // A low, windless skirt joins the three raised leaf clumps to the soil.
+                // Fixed angles preserve the seeded canopy and flower layout.
+                fol.VertexUV2 = Vector2.zero;
+                fol.VertexColor = C32(.70f, .82f, .67f, .68f);
+                QuadUV(SmallLeaf, out var lo, out var hi);
+                for (int i = 0; i < 8; i++)
+                {
+                    var rot = Quaternion.Euler(0f, 45f * i, 0f);
+                    var radial = rot * Vector3.forward;
+                    Vector3 center = p + (radial * .31f + Up * .19f) * s;
+                    Vector3 normal = (radial + Up).normalized;
+                    fol.AddCard(center, rot * Vector3.right * (.39f * s), (Up * .31f - radial * .10f) * s,
+                        lo, hi, S(Mat.FoliageAtlas), normal, normal, normal, normal);
+                }
+                fol.VertexColor = new Color32(255, 255, 255, 255);
                 float hue = Range(r, -1f, 1f);
                 ClumpCanopy(fol, cc, radii * 1.08f, 3, Mathf.Max(18, (int)(46 * s * s)), 0.78f * s, LeafA, SmallLeaf, r,
                             (int)Mat.FoliageAtlas, new Color(0.9f + hue * 0.05f, 0.95f, 0.9f - hue * 0.05f), 0.3f, 0.45f);
@@ -361,6 +385,7 @@ namespace FutureCity
             {
                 var local = new Vector3(Range(r, -0.5f, 0.5f) * sizeX * 0.9f, 0f, Range(r, -0.5f, 0.5f) * sizeZ * 0.9f);
                 Vector3 pos = center + rot * local;
+                if (AnimeMode) pos -= Up * (.07f * height);
                 int fl = palette[r.Next(palette.Length)];
                 float h = height * Range(r, 0.75f, 1.2f);
                 float w = h * Range(r, 0.9f, 1.25f);

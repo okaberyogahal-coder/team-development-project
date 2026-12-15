@@ -43,7 +43,7 @@
 .account-page .account-page-actions .secondary-button:hover { background: #fff3ae; }
 .account-page .account-page-actions .secondary-button:active { transform: translateY(2px); box-shadow: 0 1px 0 #d9eaf2; }
 .account-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 7fr); gap: 22px; flex: 1; min-height: 0; align-items: stretch; }
-.account-avatar-card { display: flex; flex-direction: column; position: relative; min-width: 0; min-height: 0; padding: 18px 18px 12px; border: 2px solid #214e8a; border-radius: 24px; background: #fffef9; box-shadow: 5px 5px 0 #bbdfe8; text-align: center; transition: box-shadow .18s ease-out; }
+.account-avatar-card { display: flex; flex-direction: column; position: relative; min-width: 0; min-height: 0; max-height: 580px; padding: 18px 18px 12px; border: 2px solid #214e8a; border-radius: 24px; background: #fffef9; box-shadow: 5px 5px 0 #bbdfe8; text-align: center; transition: box-shadow .18s ease-out; }
 .account-avatar-card:hover { box-shadow: 6px 6px 0 #a8d4e0; }
 .account-avatar-card::before { content: ''; position: absolute; top: -8px; right: 25px; width: 62px; height: 16px; background: #ffe785df; border-left: 2px dashed #f5c955; border-right: 2px dashed #f5c955; transform: rotate(5deg); transition: transform .2s ease-out; }
 .account-avatar-card:hover::before { transform: rotate(2.5deg) translateY(-1px); }
@@ -74,7 +74,7 @@
 .account-avatar-identity p { grid-column: 1 / -1; margin: 0; color: #667a8e; font-size: 10px; }
 .account-avatar-edit { flex: none; width: 100%; }
 .account-avatar-note { flex: none; margin: 8px 0 0; color: #667a8e; font-size: 10px; }
-.account-profile { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; }
+.account-profile { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
 .account-profile-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex: none; min-height: 38px; }
 .account-profile-heading .account-eyebrow { display: none; }
 .account-profile-heading h2 { margin: 3px 0 0; font-size: 18px; font-weight: 900; }
@@ -83,7 +83,7 @@
 .account-profile-actions > div { position: relative; }
 .account-page .account-profile-actions > div .secondary-button { min-height: 32px; padding: 6px 10px; border-color: #b7cde0; border-radius: 8px; background: white; color: #426184; box-shadow: none; font-size: 11px; }
 .account-profile-actions .form-alert { position: absolute; z-index: 3; top: calc(100% + 8px); right: 0; width: 320px; margin: 0; padding: 10px 12px; border: 1px solid #e5b4ad; font-size: 12px; box-shadow: 0 4px 12px #153b7820; }
-.account-info-card { min-width: 0; flex: none; padding: 12px 18px; border: 1.5px solid #214e8a; border-radius: 16px; background: #fffef9; box-shadow: 3px 3px 0 #c6e2eb; transition: transform .16s ease-out, box-shadow .16s ease-out; }
+.account-info-card { min-width: 0; flex: none; padding: 14px 20px; border: 1.5px solid #214e8a; border-radius: 16px; background: #fffef9; box-shadow: 3px 3px 0 #c6e2eb; transition: transform .16s ease-out, box-shadow .16s ease-out; }
 .account-info-card:hover { transform: translateY(-1px); box-shadow: 4px 4px 0 #b5d8e4; }
 .account-card-heading { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 .account-card-number { display: grid; place-items: center; width: 24px; height: 24px; flex: none; border: 1px solid #dabd43; border-radius: 7px; background: #fff2a6; color: #153b78; font-size: 10px; font-weight: 900; }
@@ -96,13 +96,17 @@
 .account-basic-details { display: grid; grid-template-columns: minmax(0,2fr) minmax(0,.65fr) minmax(0,.8fr); gap: 16px; }
 .account-basic-details > div { min-width: 0; }
 .account-email-row dd { max-height: 42px; overflow-y: auto; }
-.account-info-card:has(.account-learning-details) { display: flex; flex-direction: column; flex: 1; min-height: 166px; }
-.account-learning-details { display: grid; align-content: space-between; gap: 8px; flex: 1; min-height: 0; overflow-y: auto; }
-.account-learning-details > div { display: grid; grid-template-columns: 120px minmax(0,1fr); align-items: start; gap: 10px; }
-.account-learning-details dt { padding-top: 5px; }
+.account-info-card:has(.account-learning-details) { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; overflow: hidden; }
+.account-learning-details { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 16px; flex: 1 1 auto; min-height: 0; padding: 2px 6px 4px 0; overflow-y: auto; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: rgba(110, 152, 190, 0.48) transparent; }
+.account-learning-details > div { display: flex; flex-direction: column; min-width: 0; gap: 8px; }
+.account-learning-details > div + div { border-left: 1px dashed #c5d9e6; padding-left: 16px; }
+.account-learning-details dt { display: flex; align-items: center; gap: 6px; padding-top: 0; }
+.account-learning-details dt::before { content: ''; width: 6px; height: 6px; border-radius: 50%; flex: none; background: #3b82f6; }
+.account-learning-details > div:nth-child(2) dt::before { background: #269f6e; }
+.account-learning-details > div:nth-child(3) dt::before { background: #d65a8a; }
 .account-learning-details dd { margin-top: 0 !important; }
-.account-topics { display: flex; flex-wrap: wrap; gap: 6px; white-space: pre-wrap; }
-.account-topics > span { max-width: 100%; padding: 3px 10px; border: 1px solid #a4c9e9; border-radius: 8px; font-size: 12px; font-weight: 700; }
+.account-topics { display: flex; flex-wrap: wrap; gap: 7px 6px; white-space: pre-wrap; }
+.account-topics > span { max-width: 100%; padding: 4px 10px; border: 1px solid #a4c9e9; border-radius: 8px; font-size: 12px; font-weight: 700; line-height: 1.45; overflow-wrap: anywhere; }
 .account-topics-blue > span { background: #e8f3ff; color: #124b93; }
 .account-topics-green > span { border-color: #96ccb8; background: #def6e9; color: #267957; }
 .account-topics-pink > span { border-color: #eaa4bd; background: #ffdfeb; color: #98506c; }
@@ -140,14 +144,16 @@
  .account-profile-heading .account-eyebrow { display: none; }
  .account-page .secondary-button { min-height: 32px; padding: 6px 12px; }
  .account-info-card { padding: 7px 12px; border-radius: 13px; }
- .account-info-card:has(.account-learning-details) { min-height: 110px; }
+ .account-info-card:has(.account-learning-details) { min-height: 0; }
  .account-card-heading { margin-bottom: 6px; }
  .account-card-number { width: 20px; height: 20px; }
  .account-card-heading h3 { font-size: 13px; }
  .account-page .account-details dd { font-size: 12px; line-height: 1.5; margin-top: 3px; }
- .account-learning-details { gap: 5px; }
- .account-learning-details > div { grid-template-columns: 110px minmax(0,1fr); gap: 6px; }
- .account-topics > span { padding: 2px 8px; font-size: 11px; }
+ .account-learning-details { gap: 12px; padding: 0 4px 2px 0; }
+ .account-learning-details > div { gap: 5px; }
+ .account-learning-details > div + div { padding-left: 12px; }
+ .account-topics { gap: 5px; }
+ .account-topics > span { padding: 2px 8px; font-size: 11px; line-height: 1.4; }
  .account-private-details { gap: 12px; }
  .account-private-details > div + div { padding-left: 12px; }
  .account-private-details dd { max-height: 36px; }
@@ -169,9 +175,321 @@
  .account-page-actions { flex-wrap: wrap; }
  .account-grid { grid-template-columns: minmax(0, 1fr); flex: 0 0 auto; gap: 16px; }
  .account-avatar-stage { min-height: 240px; }
- .account-basic-details, .account-private-details, .account-learning-details > div { grid-template-columns: minmax(0, 1fr); gap: 8px; }
- .account-private-details > div + div { border-left: 0; padding-left: 0; border-top: 1px dashed #c1d1df; padding-top: 10px; }
+ .account-basic-details, .account-private-details, .account-learning-details { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+ .account-private-details > div + div, .account-learning-details > div + div { border-left: 0; padding-left: 0; border-top: 1px dashed #c1d1df; padding-top: 10px; }
  .account-email-row dd, .account-private-details dd { max-height: none; overflow: visible; }
- .account-info-card:has(.account-learning-details) { min-height: 0; }
- .account-learning-details { overflow: visible; }
+ .account-info-card:has(.account-learning-details) { min-height: 0; overflow: visible; }
+ .account-learning-details { overflow: visible; padding-right: 0; }
+}
+
+/* =====================================================================
+   ME LIFE Account Page — 4-Sky Atmosphere & Luminous Avatar Halo
+   ===================================================================== */
+.account-page,
+.account-header,
+.account-stamp-bar,
+.account-avatar-card,
+.account-info-card {
+  transition: background-color 520ms ease, border-color 460ms ease, color 380ms ease, box-shadow 460ms ease;
+}
+
+.account-page {
+  background-image:
+    radial-gradient(circle, rgba(68, 138, 195, 0.1) 1px, transparent 1.5px),
+    var(--sky-bg);
+  background-size: 18px 18px, 100% 100%;
+}
+
+.account-page::before,
+.account-page::after {
+  opacity: 0.45;
+  filter: blur(22px);
+  transition: background-color 520ms ease, opacity 520ms ease;
+}
+
+/* Luminous Sky Halo behind Avatar Preview */
+.account-avatar-stage::before {
+  content: '';
+  position: absolute;
+  inset: 8% 10%;
+  border-radius: 50%;
+  background: var(--sky-orb);
+  opacity: 0.65;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.account-avatar-stage > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Morning */
+html[data-sky="morning"] .account-header {
+  background: rgba(255, 252, 248, 0.88);
+  border-bottom-color: #ecd6d6;
+}
+html[data-sky="morning"] .account-page::before { background: #ffd8b8; }
+html[data-sky="morning"] .account-page::after { background: #ffd6e6; }
+html[data-sky="morning"] .account-avatar-card,
+html[data-sky="morning"] .account-info-card {
+  background: rgba(255, 253, 249, 0.92);
+  backdrop-filter: blur(10px);
+}
+html[data-sky="morning"] .account-avatar-stage {
+  background: radial-gradient(rgba(220, 178, 188, 0.22) 1px, transparent 1px) 0 0 / 18px 18px, linear-gradient(170deg, #eef8ff 0%, #fff1e6 100%);
+}
+
+/* Sunset */
+html[data-sky="sunset"] .account-page {
+  color: #342147;
+}
+html[data-sky="sunset"] .account-page::before { background: #ffab6e; opacity: 0.36; }
+html[data-sky="sunset"] .account-page::after { background: #e87e9a; opacity: 0.34; }
+html[data-sky="sunset"] .account-header {
+  background: rgba(42, 25, 62, 0.82);
+  border-bottom-color: rgba(255, 190, 142, 0.38);
+  backdrop-filter: blur(12px);
+}
+html[data-sky="sunset"] .account-header .home-brand-logo-image {
+  filter: drop-shadow(0 1px 2px rgba(28, 12, 38, 0.45)) brightness(1.05);
+}
+html[data-sky="sunset"] .account-header-caption { color: #ffe7d4; }
+html[data-sky="sunset"] .account-home-link {
+  background: rgba(255, 246, 238, 0.14);
+  border-color: rgba(255, 198, 152, 0.5);
+  color: #fff6ec;
+}
+html[data-sky="sunset"] .account-home-link:hover { background: rgba(255, 206, 144, 0.28); }
+html[data-sky="sunset"] .account-page-heading h1,
+html[data-sky="sunset"] .account-profile-heading h2 {
+  color: #fffdf8;
+  text-shadow: 0 2px 14px rgba(42, 18, 56, 0.42);
+}
+html[data-sky="sunset"] .account-time-note {
+  color: #fff0e2;
+  text-shadow: 0 1px 8px rgba(42, 18, 56, 0.38);
+}
+html[data-sky="sunset"] .account-stamp-bar {
+  background: rgba(255, 248, 240, 0.86);
+  border-color: rgba(235, 174, 138, 0.8);
+  backdrop-filter: blur(10px);
+}
+html[data-sky="sunset"] .account-avatar-card,
+html[data-sky="sunset"] .account-info-card {
+  background: rgba(255, 250, 244, 0.92);
+  border-color: #5b3158;
+  box-shadow: 4px 4px 0 rgba(214, 128, 108, 0.42);
+  backdrop-filter: blur(10px);
+}
+html[data-sky="sunset"] .account-avatar-stage {
+  border-color: #ecc4ac;
+  background: radial-gradient(rgba(224, 156, 124, 0.2) 1px, transparent 1px) 0 0 / 18px 18px, linear-gradient(170deg, #ffe7cc 0%, #fff4e8 100%);
+}
+html[data-sky="sunset"] .account-page .primary-button {
+  background: linear-gradient(135deg, #c9444c 0%, #e46c49 100%);
+  border-color: #3b1e48;
+  box-shadow: 0 4px 0 #3b1e48;
+}
+html[data-sky="sunset"] .account-private-details > div + div,
+html[data-sky="sunset"] .account-learning-details > div + div {
+  border-color: #e4c2b2;
+}
+html[data-sky="sunset"] .account-footer {
+  color: #fff1e2;
+  text-shadow: 0 1px 8px rgba(42, 18, 56, 0.38);
+}
+
+/* Night */
+html[data-sky="night"] .account-page {
+  color: #f1f5fb;
+  background-image:
+    radial-gradient(circle, rgba(164, 196, 236, 0.06) 1px, transparent 1.5px),
+    var(--sky-bg);
+}
+html[data-sky="night"] .account-page::before { background: #1e3a6e; opacity: 0.22; }
+html[data-sky="night"] .account-page::after { background: #362558; opacity: 0.2; }
+html[data-sky="night"] .account-header {
+  background: rgba(11, 19, 38, 0.88);
+  border-bottom-color: rgba(148, 178, 224, 0.2);
+  backdrop-filter: blur(12px);
+}
+html[data-sky="night"] .account-header .home-brand-logo-image {
+  filter: drop-shadow(0 1px 2px rgba(2, 8, 22, 0.55)) brightness(1.06);
+}
+html[data-sky="night"] .account-header-caption { color: #9eb4d4; }
+html[data-sky="night"] .account-home-link {
+  background: rgba(24, 38, 68, 0.84);
+  border-color: rgba(148, 178, 224, 0.28);
+  color: #e8f0fc;
+}
+html[data-sky="night"] .account-home-link:hover { background: rgba(34, 52, 90, 0.94); }
+html[data-sky="night"] .account-time-note,
+html[data-sky="night"] .account-footer { color: #9eb4d4; }
+html[data-sky="night"] .account-plaza-pulse {
+  background: rgba(17, 27, 50, 0.86);
+  border-color: rgba(148, 178, 224, 0.24);
+  color: #cbd9ee;
+}
+html[data-sky="night"] .account-plaza-pulse.is-live {
+  background: rgba(18, 64, 52, 0.84);
+  border-color: rgba(96, 206, 160, 0.42);
+  color: #c2f5de;
+}
+html[data-sky="night"] .account-stamp-bar {
+  background: rgba(16, 26, 48, 0.82);
+  border-color: rgba(148, 178, 224, 0.22);
+  backdrop-filter: blur(10px);
+}
+html[data-sky="night"] .account-stamp-label { color: #9eb4d4; }
+html[data-sky="night"] .account-stamp {
+  background: rgba(24, 38, 68, 0.86);
+  border-color: rgba(148, 178, 224, 0.26);
+  color: #e4edf9;
+}
+html[data-sky="night"] .account-stamp:hover {
+  background: rgba(34, 52, 90, 0.94);
+  border-color: rgba(147, 197, 253, 0.46);
+  box-shadow: 0 4px 12px -4px rgba(2, 8, 24, 0.5);
+}
+html[data-sky="night"] .account-stamp.is-done {
+  background: rgba(18, 64, 52, 0.84);
+  border-color: rgba(96, 206, 160, 0.42);
+  color: #c2f5de;
+}
+html[data-sky="night"] .account-stamp.is-active {
+  background: rgba(24, 52, 102, 0.86);
+  border-color: rgba(122, 178, 242, 0.42);
+  color: #d6e8fc;
+}
+html[data-sky="night"] .account-stamp.is-pink {
+  background: rgba(66, 30, 54, 0.84);
+  border-color: rgba(232, 148, 184, 0.38);
+  color: #f9dceb;
+}
+html[data-sky="night"] .account-stamp.is-gold {
+  background: rgba(64, 52, 24, 0.84);
+  border-color: rgba(234, 198, 104, 0.4);
+  color: #f8ebc0;
+}
+html[data-sky="night"] .account-stamp-navi {
+  background: rgba(30, 62, 128, 0.86);
+  border-color: rgba(147, 197, 253, 0.42);
+  color: #f4e6b2;
+}
+html[data-sky="night"] .account-avatar-card,
+html[data-sky="night"] .account-info-card {
+  background: rgba(16, 26, 48, 0.9);
+  border-color: rgba(148, 178, 224, 0.22);
+  box-shadow: 0 14px 34px -14px rgba(2, 8, 24, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(12px);
+}
+html[data-sky="night"] .account-avatar-card:hover,
+html[data-sky="night"] .account-info-card:hover {
+  border-color: rgba(168, 198, 240, 0.34);
+  box-shadow: 0 18px 38px -14px rgba(2, 8, 24, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+html[data-sky="night"] .account-avatar-stage::before {
+  opacity: 0.34;
+}
+html[data-sky="night"] .account-avatar-stage {
+  border-color: rgba(148, 178, 224, 0.22);
+  background:
+    radial-gradient(rgba(164, 196, 236, 0.1) 1px, transparent 1px) 0 0 / 18px 18px,
+    linear-gradient(170deg, #101b36 0%, #192a50 100%);
+}
+html[data-sky="night"] .account-avatar-placeholder {
+  background: transparent;
+  color: #e6effa;
+}
+html[data-sky="night"] .account-avatar-placeholder p,
+html[data-sky="night"] .account-avatar-identity p,
+html[data-sky="night"] .account-avatar-note,
+html[data-sky="night"] .account-private-note,
+html[data-sky="night"] .account-unset {
+  color: #94accb;
+}
+html[data-sky="night"] .account-avatar-placeholder a,
+html[data-sky="night"] .account-avatar-placeholder button,
+html[data-sky="night"] .account-resume h2 a {
+  color: #93c5fd;
+}
+html[data-sky="night"] .account-avatar-drag-hint,
+html[data-sky="night"] .account-avatar-loading-pill,
+html[data-sky="night"] .account-avatar-load-3d {
+  background: rgba(16, 26, 48, 0.92);
+  border-color: rgba(148, 178, 224, 0.32);
+  color: #e8f0fc;
+  box-shadow: 0 4px 12px rgba(2, 8, 24, 0.45);
+}
+html[data-sky="night"] .account-page .account-details dt { color: #94accb; }
+html[data-sky="night"] .account-page .account-details dd { color: #edf3fc; }
+html[data-sky="night"] .account-resume p { color: #b5c6e0; }
+html[data-sky="night"] .account-topics-blue > span {
+  background: rgba(30, 56, 108, 0.78);
+  border-color: rgba(128, 178, 240, 0.34);
+  color: #d6e8fc;
+}
+html[data-sky="night"] .account-topics-green > span {
+  background: rgba(18, 64, 52, 0.78);
+  border-color: rgba(96, 206, 160, 0.34);
+  color: #c2f5de;
+}
+html[data-sky="night"] .account-topics-pink > span {
+  background: rgba(66, 30, 54, 0.78);
+  border-color: rgba(232, 148, 184, 0.34);
+  color: #f9dceb;
+}
+html[data-sky="night"] .account-private-label {
+  background: rgba(64, 52, 24, 0.74);
+  border-color: rgba(234, 198, 104, 0.34);
+  color: #f6e2a6;
+}
+html[data-sky="night"] .account-private-details > div + div,
+html[data-sky="night"] .account-learning-details > div + div {
+  border-color: rgba(148, 178, 224, 0.2);
+}
+html[data-sky="night"] .account-notice {
+  background: rgba(18, 66, 54, 0.88);
+  border-color: rgba(96, 206, 160, 0.42);
+  color: #c8f7e2;
+}
+html[data-sky="night"] .account-notice-warning {
+  background: rgba(64, 52, 24, 0.88);
+  border-color: rgba(234, 198, 104, 0.42);
+  color: #f8e8b4;
+}
+html[data-sky="night"] .account-page .primary-button {
+  background: #2563eb;
+  border-color: rgba(147, 197, 253, 0.36);
+  box-shadow: 0 3px 0 #0c1d44, 0 8px 20px -6px rgba(2, 8, 24, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+html[data-sky="night"] .account-page .primary-button:hover:not(:disabled) {
+  background: #1d56d8;
+}
+html[data-sky="night"] .account-page .account-page-actions .secondary-button,
+html[data-sky="night"] .account-page .account-profile-edit,
+html[data-sky="night"] .account-page .account-profile-actions > div .secondary-button {
+  background: rgba(24, 38, 68, 0.88);
+  border-color: rgba(148, 178, 224, 0.28);
+  color: #e8f0fc;
+  box-shadow: 0 2px 0 rgba(4, 10, 26, 0.6);
+}
+html[data-sky="night"] .account-page .account-page-actions .secondary-button:hover,
+html[data-sky="night"] .account-page .account-profile-edit:hover {
+  background: rgba(34, 52, 90, 0.96);
+  border-color: rgba(168, 198, 240, 0.42);
+}
+html[data-sky="night"] .account-page .account-avatar-edit {
+  background: #f5d35c;
+  color: #162442;
+  border-color: #dfb93c;
+  box-shadow: 0 3px 0 rgba(8, 16, 36, 0.65);
+}
+html[data-sky="night"] .account-page .account-avatar-edit:hover {
+  background: #f0ca48;
+}
+.account-page-heading h1,
+.account-profile-heading h2 {
+  text-wrap: balance;
 }

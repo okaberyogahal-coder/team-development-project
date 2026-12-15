@@ -272,3 +272,222 @@
 .profile-topic-row{display:flex;gap:8px;align-items:center;margin-bottom:8px}
 .profile-topic-row input,.profile-topic-row textarea{flex:1;min-width:0}
 .profile-topic-remove{flex:none;border:1px solid #adcfe4;border-radius:8px;padding:8px;background:#fff;color:#153b78;font:inherit;font-size:12px;cursor:pointer}
+
+/* =====================================================================
+   ME LIFE Auth Pages (/login, /signup) — 4-Sky Atmosphere
+   ===================================================================== */
+.auth-page,
+.auth-panel {
+  transition: background-color 520ms ease, border-color 460ms ease, color 380ms ease, box-shadow 460ms ease;
+}
+
+.auth-page {
+  background-image:
+    radial-gradient(circle, rgba(68, 138, 195, 0.1) 1px, transparent 1.5px),
+    var(--sky-bg);
+  background-size: 18px 18px, 100% 100%;
+}
+
+.auth-page::before,
+.auth-page::after {
+  opacity: 0.42;
+  filter: blur(24px);
+}
+
+html[data-sky="morning"] .auth-page::before { background: #ffd8b8; }
+html[data-sky="morning"] .auth-page::after { background: #ffd6e6; }
+html[data-sky="morning"] .auth-panel {
+  background: rgba(255, 253, 249, 0.94);
+  backdrop-filter: blur(12px);
+}
+
+html[data-sky="sunset"] .auth-page {
+  --auth-ink: #342147;
+  --auth-blue: #c8444b;
+}
+html[data-sky="sunset"] .auth-page::before { background: #ffab6e; opacity: 0.34; }
+html[data-sky="sunset"] .auth-page::after { background: #e87e9a; opacity: 0.32; }
+html[data-sky="sunset"] .auth-header .home-brand-logo-image {
+  filter: drop-shadow(0 1px 2px rgba(28, 12, 38, 0.45)) brightness(1.05);
+}
+html[data-sky="sunset"] .auth-header > p,
+html[data-sky="sunset"] .auth-intro h2,
+html[data-sky="sunset"] .auth-intro-description,
+html[data-sky="sunset"] .auth-intro-footnote,
+html[data-sky="sunset"] .auth-page-footer {
+  color: #fff6ec;
+  text-shadow: 0 2px 14px rgba(42, 18, 56, 0.42);
+}
+html[data-sky="sunset"] .auth-page-footer span { color: #ffe588; }
+html[data-sky="sunset"] .auth-intro h2 > span::after {
+  background: rgba(235, 92, 92, 0.72);
+}
+html[data-sky="sunset"] .auth-home-link {
+  background: rgba(45, 26, 66, 0.65);
+  border-color: rgba(255, 198, 152, 0.55);
+  color: #fff6ec;
+  backdrop-filter: blur(8px);
+}
+html[data-sky="sunset"] .auth-panel {
+  background: rgba(255, 250, 244, 0.94);
+  border-color: #5b3158;
+  box-shadow: 7px 7px 0 rgba(214, 128, 108, 0.45);
+  backdrop-filter: blur(12px);
+}
+html[data-sky="sunset"] .auth-page .primary-button {
+  background: linear-gradient(135deg, #c9444c 0%, #e46c49 100%);
+  border-color: #3b1e48;
+  box-shadow: 0 4px 0 #3b1e48;
+}
+
+html[data-sky="night"] .auth-page {
+  --auth-ink: #f1f5fb;
+  --auth-blue: #2563eb;
+  background-image:
+    radial-gradient(circle, rgba(164, 196, 236, 0.06) 1px, transparent 1.5px),
+    var(--sky-bg);
+}
+html[data-sky="night"] .auth-page::before { background: #1e3a6e; opacity: 0.22; }
+html[data-sky="night"] .auth-page::after { background: #362558; opacity: 0.2; }
+html[data-sky="night"] .auth-header .home-brand-logo-image {
+  filter: drop-shadow(0 1px 2px rgba(2, 8, 22, 0.55)) brightness(1.06);
+}
+html[data-sky="night"] .auth-header > p,
+html[data-sky="night"] .auth-intro-description,
+html[data-sky="night"] .auth-intro-footnote,
+html[data-sky="night"] .auth-page-footer {
+  color: #b4c6e0;
+}
+html[data-sky="night"] .auth-page-footer span { color: #93c5fd; }
+html[data-sky="night"] .auth-step { color: #94accb; }
+html[data-sky="night"] .auth-step > span {
+  background: rgba(24, 38, 68, 0.9);
+  border-color: rgba(148, 178, 224, 0.28);
+  color: #e4edf9;
+}
+html[data-sky="night"] .auth-step.current { color: #ffffff; }
+html[data-sky="night"] .auth-step.current > span {
+  background: #2563eb;
+  border-color: rgba(147, 197, 253, 0.42);
+  color: #ffffff;
+}
+html[data-sky="night"] .auth-step-count { color: #9eb4d4; }
+html[data-sky="night"] .auth-page .form-field button { color: #93c5fd; }
+html[data-sky="night"] .auth-page .form-field button:hover { color: #dbeafe; }
+html[data-sky="night"] .auth-page .form-field input::placeholder,
+html[data-sky="night"] .auth-page .form-field textarea::placeholder {
+  color: #7c93b5;
+}
+html[data-sky="night"] .auth-or-divider::before,
+html[data-sky="night"] .auth-or-divider::after {
+  background: rgba(148, 178, 224, 0.2);
+}
+html[data-sky="night"] .auth-step:not(:last-child)::after {
+  background: rgba(148, 178, 224, 0.22);
+}
+html[data-sky="night"] .auth-required {
+  background: rgba(244, 114, 152, 0.18);
+  color: #fbcfe0;
+}
+html[data-sky="night"] .auth-disclosure > p {
+  background: rgba(22, 36, 66, 0.82);
+  color: #c6d6ec;
+}
+html[data-sky="night"] .auth-sticker,
+html[data-sky="night"] .auth-artwork-sticker,
+html[data-sky="night"] .auth-login-hello {
+  color: #16284c;
+}
+html[data-sky="night"] .auth-intro h2 > span::after {
+  background: rgba(218, 96, 156, 0.52);
+}
+html[data-sky="night"] .auth-home-link {
+  background: rgba(22, 36, 66, 0.84);
+  border-color: rgba(148, 178, 224, 0.28);
+  color: #e8f0fc;
+}
+html[data-sky="night"] .auth-home-link:hover {
+  background: rgba(34, 52, 90, 0.94);
+  border-color: rgba(168, 198, 240, 0.42);
+}
+html[data-sky="night"] .auth-artwork > img {
+  border-color: rgba(208, 224, 248, 0.42);
+  box-shadow: 0 20px 44px -14px rgba(2, 8, 24, 0.72);
+  filter: brightness(0.94) contrast(1.04);
+}
+html[data-sky="night"] .auth-value-tags > span {
+  background: rgba(17, 27, 50, 0.86);
+  border-color: rgba(148, 178, 224, 0.24);
+  color: #e4edf9;
+}
+html[data-sky="night"] .auth-panel {
+  position: relative;
+  z-index: 10;
+  background: rgba(16, 26, 48, 0.92);
+  border-color: rgba(148, 178, 224, 0.22);
+  box-shadow: 0 24px 56px -18px rgba(2, 8, 24, 0.74), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(14px);
+}
+html[data-sky="night"] .auth-title-kicker,
+html[data-sky="night"] .auth-form-description,
+html[data-sky="night"] .auth-field-hint,
+html[data-sky="night"] .auth-switch-link,
+html[data-sky="night"] .auth-or-divider,
+html[data-sky="night"] .auth-disclosure {
+  color: #9eb4d4;
+}
+html[data-sky="night"] .auth-page .form-field label,
+html[data-sky="night"] .auth-page .check-label {
+  color: #e2ecf9;
+}
+html[data-sky="night"] .auth-page .form-field input,
+html[data-sky="night"] .auth-page .form-field textarea,
+html[data-sky="night"] .auth-page .form-field select {
+  background: rgba(11, 19, 38, 0.9);
+  border-color: rgba(148, 178, 224, 0.26);
+  color: #f1f5fb;
+}
+html[data-sky="night"] .auth-page .form-field input:focus,
+html[data-sky="night"] .auth-page .form-field textarea:focus,
+html[data-sky="night"] .auth-page .form-field select:focus {
+  background: rgba(14, 24, 48, 0.98);
+  border-color: #60a5fa;
+  outline-color: rgba(96, 165, 250, 0.24);
+}
+html[data-sky="night"] .auth-consents {
+  background: rgba(20, 32, 58, 0.72);
+  border-color: rgba(148, 178, 224, 0.2);
+}
+html[data-sky="night"] .auth-demo-note {
+  background: rgba(54, 46, 26, 0.56);
+  border-color: rgba(224, 192, 108, 0.28);
+  color: #f2e2b6;
+}
+html[data-sky="night"] .auth-demo-note > strong { color: #f6dc84; }
+html[data-sky="night"] .auth-switch-link a,
+html[data-sky="night"] .auth-text-link,
+html[data-sky="night"] .auth-disclosure > summary {
+  color: #93c5fd;
+}
+html[data-sky="night"] .auth-back-button {
+  background: rgba(24, 38, 68, 0.88);
+  border-color: rgba(148, 178, 224, 0.28);
+  color: #e8f0fc;
+}
+html[data-sky="night"] .auth-page .primary-button {
+  background: #2563eb;
+  border-color: rgba(147, 197, 253, 0.36);
+  box-shadow: 0 3px 0 #0c1d44, 0 8px 20px -6px rgba(2, 8, 24, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+html[data-sky="night"] .auth-page .primary-button:hover:not(:disabled) {
+  background: #1d56d8;
+}
+html[data-sky="night"] .auth-page .secondary-button {
+  background: #f5d35c;
+  color: #162442;
+  border-color: #dfb93c;
+  box-shadow: 0 3px 0 rgba(8, 16, 36, 0.65);
+}
+html[data-sky="night"] .auth-page .secondary-button:hover:not(:disabled) {
+  background: #f0ca48;
+}

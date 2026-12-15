@@ -81,6 +81,12 @@
     }
     #loading-retry:hover { background: #0645a7; }
     #loading-retry[hidden] { display: none !important; }
+    html[data-sky="morning"] body, html[data-sky="morning"] #loading { background: #fff4ec; }
+    html[data-sky="sunset"] body, html[data-sky="sunset"] #loading { background: #ffe6d2; }
+    html[data-sky="night"] body, html[data-sky="night"] #loading { background: #11244e; color: #eef6ff; }
+    html[data-sky="night"] .loading-card { background: rgba(15, 31, 68, 0.92); border-color: rgba(138, 198, 255, 0.42); box-shadow: 3px 3px 0 rgba(26, 68, 146, 0.56); }
+    html[data-sky="night"] #loading-text { color: #f2f7ff; }
+    html[data-sky="night"] #loading-text span { color: #b6d2f2; }
     @keyframes spin { to { transform: rotate(360deg); } }
     @media (prefers-reduced-motion: reduce) { .spinner { animation: none; border-color: #0755cf; } }
   </style>

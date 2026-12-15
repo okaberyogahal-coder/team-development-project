@@ -83,6 +83,14 @@ namespace FutureCity
         }
 
         [Preserve]
+        public void SetSkyMode(string mode)
+        {
+            if (string.IsNullOrEmpty(mode)) return;
+            if (MiraiAtmosphere.Current != null) MiraiAtmosphere.Current.SetTimeOfDay(mode, false);
+            else MiraiAtmosphere.QueueInitialMode(mode);
+        }
+
+        [Preserve]
         public void ApplySession(string json)
         {
             if (world == null || string.IsNullOrEmpty(json) || json.Length > 16384) return;

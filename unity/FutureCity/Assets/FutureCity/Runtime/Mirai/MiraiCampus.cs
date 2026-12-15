@@ -112,9 +112,10 @@ namespace FutureCity
             c.BuildRoom(s, "hobby", "趣味の部屋", "手芸・園芸・音楽など趣味を楽しむ部屋", -1, -1, new Color(0.35f, 0.78f, 0.45f), Mat.SignGreen, RoomKind.Hobby);
 
             c.BuildGardens(s);
+            if (AnimeProps.Active) GardenPromenade.Avenues(c, s, fx);
             c.BuildWelcomeArch(s);
 
-            c.Spawn = c.W(0f, -H + 9f, DeckTop + 0.3f);
+            c.Spawn = c.W(0f, -H + 9f, DeckTop + 0.075f);
             c.SpawnYaw = 0f;
             return c;
         }
@@ -251,7 +252,7 @@ namespace FutureCity
             // 入口の看板
             s.AddBox(floor + new Vector3(0f, wallH + 0.5f, doorZ - sz * 0.9f), new Vector3(6.5f, 1.3f, 0.25f), 0f, S(sign), S(sign), T, true);
             // 入口の玄関マット
-            s.AddBox(rc + new Vector3(0f, 0.08f, doorZ - sz * 1.4f), new Vector3(doorW, 0.02f, 2f), 0f, S(sign), S(sign), T);
+            s.AddBox(rc + new Vector3(0f, 0f, doorZ - sz * 1.4f), new Vector3(doorW, 0.1f, 2f), 0f, S(sign), S(sign), T);
 
             // ロビーから扉への小道
             Vector3 from = W(sx * 12.7f, sz * 12.7f);
@@ -540,10 +541,14 @@ namespace FutureCity
             s.AddRing(pd, 6f, 6.7f, 0.25f, 56, S(Mat.Plaster));
             s.AddExtrusion(pd, MeshBuilder.Circle(5.98f, 48), MeshBuilder.Circle(5.98f, 48), 0.04f, 0f, S(Mat.Soil), S(Mat.Soil), T, true, true);   // 池の底
             s.AddExtrusion(pd, MeshBuilder.Circle(6f, 48), MeshBuilder.Circle(6f, 48), 0.1f, 0f, S(Mat.Plaster), S(Mat.Water), T, true, true);
-            foreach (var lp in new[] { new Vector2(-2f, 1.5f), new Vector2(2.5f, -1f), new Vector2(0.5f, 3f), new Vector2(-3f, -2.5f) })
-                s.AddExtrusion(pd + new Vector3(lp.x, 0.1f, lp.y), MeshBuilder.Circle(0.6f, 10), MeshBuilder.Circle(0.6f, 10), 0.03f, 0f, S(Mat.Greenery), S(Mat.Greenery), T, true, true);
-            foreach (var lp in new[] { new Vector2(-2f, 1.5f), new Vector2(2.5f, -1f) })
-                PropFactory.Shrub(s, pd + new Vector3(lp.x, 0.13f, lp.y), 0.25f, Mat.FlowerPink);
+            if (anime) GardenPromenade.Lotuses(pd);
+            else
+            {
+                foreach (var lp in new[] { new Vector2(-2f, 1.5f), new Vector2(2.5f, -1f), new Vector2(0.5f, 3f), new Vector2(-3f, -2.5f) })
+                    s.AddExtrusion(pd + new Vector3(lp.x, 0.1f, lp.y), MeshBuilder.Circle(0.6f, 10), MeshBuilder.Circle(0.6f, 10), 0.03f, 0f, S(Mat.Greenery), S(Mat.Greenery), T, true, true);
+                foreach (var lp in new[] { new Vector2(-2f, 1.5f), new Vector2(2.5f, -1f) })
+                    PropFactory.Shrub(s, pd + new Vector3(lp.x, 0.13f, lp.y), 0.25f, Mat.FlowerPink);
+            }
             Bench(s, pd + new Vector3(0f, 0f, 9f), 180f);
             Bench(s, pd + new Vector3(-9f, 0f, 0f), 90f);
             Parasol(s, pd + new Vector3(-9f, 0f, 3.5f), Mat.SignOrange);
@@ -605,7 +610,7 @@ namespace FutureCity
             Vector3 a = W(0f, -Half + 3f);
             if (AnimeProps.Active)
             {
-                AnimeProps.Add("WelcomeArch", a + Vector3.up * 0.05f, 0f, 1f, 1);
+                AnimeProps.Add("WelcomeArch", a, 0f, 1f, 1);
                 for (int sg = -1; sg <= 1; sg += 2)
                     PropFactory.Shrub(s, a + Vector3.right * (sg * 6.6f), 1.25f, sg < 0 ? Mat.FlowerYellow : Mat.FlowerPink);
                 return;

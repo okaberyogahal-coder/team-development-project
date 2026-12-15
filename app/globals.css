@@ -100,10 +100,17 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px soli
 .topic-chip.selected { background: #e0f2ff; border-color: #0754c9; color: #073e94; font-weight: 700; }
 .avatar-choice { display: flex; align-items: center; justify-content: center; min-height: 58px; border-radius: 16px; border: 2px solid #e2e8f0; background: #f8fafc; font-size: 30px; }
 .avatar-choice.selected { border-color: #0754c9; background: #e0f2ff; }
-.route-loading { display: grid; place-items: center; min-height: 100dvh; padding: 24px; color: #153b78; background: radial-gradient(circle, #448ac31a 1px, transparent 1.5px) 0 0 / 18px 18px, #effbfc; }
+.route-loading { display: grid; place-items: center; min-height: 100dvh; padding: 24px; color: #153b78; background: radial-gradient(circle, #448ac31a 1px, transparent 1.5px) 0 0 / 18px 18px, var(--sky-bg, #effbfc); }
 .route-loading-card { display: inline-flex; flex-direction: column; align-items: center; gap: 14px; min-width: min(280px, 100%); padding: 26px 32px; border: 1.5px solid #214e8a; border-radius: 20px; background: #fffef9; box-shadow: 3px 3px 0 #c6e2eb; text-align: center; }
 .route-loading-spinner { width: 32px; height: 32px; border: 3px solid #d5e8f6; border-top-color: #0755cf; border-radius: 50%; animation: route-loading-spin 0.8s linear infinite; }
 .route-loading-label { margin: 0; font-size: 14px; font-weight: 800; color: #153b78; }
+html[data-sky="sunset"] .route-loading-card { background: rgba(255, 250, 244, 0.94); border-color: #5b3158; box-shadow: 4px 4px 0 rgba(214, 128, 108, 0.42); backdrop-filter: blur(10px); }
+html[data-sky="sunset"] .route-loading-spinner { border-color: rgba(228, 108, 73, 0.25); border-top-color: #c9444c; }
+html[data-sky="sunset"] .route-loading-label { color: #3c224b; }
+html[data-sky="night"] .route-loading { color: #f1f5fb; background: radial-gradient(circle, rgba(164, 196, 236, 0.06) 1px, transparent 1.5px) 0 0 / 18px 18px, var(--sky-bg, #0b1326); }
+html[data-sky="night"] .route-loading-card { background: rgba(17, 27, 50, 0.92); border-color: rgba(148, 178, 224, 0.24); box-shadow: 0 18px 42px -14px rgba(2, 8, 24, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.06); backdrop-filter: blur(12px); }
+html[data-sky="night"] .route-loading-spinner { border-color: rgba(148, 178, 224, 0.22); border-top-color: #60a5fa; }
+html[data-sky="night"] .route-loading-label { color: #e8f0fc; }
 @keyframes route-loading-spin { to { transform: rotate(360deg); } }
 @keyframes melife-stamp-pop {
   0% { opacity: 0; transform: scale(0.92) rotate(-1.5deg); }
