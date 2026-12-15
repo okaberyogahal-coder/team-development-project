@@ -115,7 +115,7 @@ namespace FutureCity
             if (AnimeProps.Active) GardenPromenade.Avenues(c, s, fx);
             c.BuildWelcomeArch(s);
 
-            c.Spawn = c.W(0f, -H + 9f, DeckTop + 0.3f);
+            c.Spawn = c.W(0f, -H + 9f, DeckTop + 0.075f);
             c.SpawnYaw = 0f;
             return c;
         }
@@ -252,7 +252,7 @@ namespace FutureCity
             // 入口の看板
             s.AddBox(floor + new Vector3(0f, wallH + 0.5f, doorZ - sz * 0.9f), new Vector3(6.5f, 1.3f, 0.25f), 0f, S(sign), S(sign), T, true);
             // 入口の玄関マット
-            s.AddBox(rc + new Vector3(0f, 0.08f, doorZ - sz * 1.4f), new Vector3(doorW, 0.02f, 2f), 0f, S(sign), S(sign), T);
+            s.AddBox(rc + new Vector3(0f, 0f, doorZ - sz * 1.4f), new Vector3(doorW, 0.1f, 2f), 0f, S(sign), S(sign), T);
 
             // ロビーから扉への小道
             Vector3 from = W(sx * 12.7f, sz * 12.7f);
@@ -610,7 +610,7 @@ namespace FutureCity
             Vector3 a = W(0f, -Half + 3f);
             if (AnimeProps.Active)
             {
-                AnimeProps.Add("WelcomeArch", a + Vector3.up * 0.05f, 0f, 1f, 1);
+                AnimeProps.Add("WelcomeArch", a, 0f, 1f, 1);
                 for (int sg = -1; sg <= 1; sg += 2)
                     PropFactory.Shrub(s, a + Vector3.right * (sg * 6.6f), 1.25f, sg < 0 ? Mat.FlowerYellow : Mat.FlowerPink);
                 return;

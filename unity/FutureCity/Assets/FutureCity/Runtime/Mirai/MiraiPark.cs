@@ -283,7 +283,7 @@ namespace FutureCity
             // まわりの植木鉢
             for (int k = 0; k < 6; k++)
             {
-                Vector3 pp = o + new Vector3(-hx - 0.4f + k * (hx * 2f + 0.8f) / 5f, 0.06f, -hz - 0.9f);
+                Vector3 pp = o + new Vector3(-hx - 0.4f + k * (hx * 2f + 0.8f) / 5f, 0f, -hz - 0.9f);
                 deco.AddExtrusion(pp, MeshBuilder.Circle(0.32f, 14), MeshBuilder.Circle(0.4f, 14), 0.5f, 0f, S(Mat.Wood), S(Foliage.Active ? Mat.Soil : Mat.Bark), T, true, true);
                 PropFactory.Shrub(deco, pp + Up * 0.45f, 0.6f, k % 2 == 0 ? Mat.FlowerPink : Mat.FlowerWhite);
             }

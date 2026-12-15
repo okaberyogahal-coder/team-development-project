@@ -290,14 +290,16 @@ namespace FutureCity
             Annulus(s, p, 1.75f, 2.0f, inlay, (int)Mat.Plaster, 0f);
             Annulus(s, p, 2.0f, 2.55f, inlay, slot, 0f);
             Annulus(s, p, 2.55f, 2.7f, inlay, (int)Mat.Plaster, 0f);
-            AnimeProps.AddRemapped("GateArch", p, yaw, 1, "Accent", AccentName(f));
+            // Only the inlay sits on paving. Both arch feet and the kiosk sit on turf.
+            Vector3 turf = c.W(p.x - c.Center.x, p.z - c.Center.z);
+            AnimeProps.AddRemapped("GateArch", turf, yaw, 1, "Accent", AccentName(f));
             // 案内端末（明示的に選んで開く）。画面は通路の中央を向く
-            Vector3 k = p + lat * 6.4f;
+            Vector3 k = turf + lat * 6.4f;
             Vector3 toCenter = -lat;
             float kyaw = Mathf.Atan2(toCenter.x, toCenter.z) * Mathf.Rad2Deg;
             AnimeProps.AddRemapped("InfoKiosk", k, kyaw, 2, "Accent", AccentName(f));
             for (int sg = -1; sg <= 1; sg += 2)
-                PropFactory.Shrub(s, p + lat * (sg * 5.4f) + (alongZ ? Vector3.forward : Vector3.right) * 1.2f, 1.05f, sg < 0 ? Mat.FlowerPink : Mat.FlowerYellow);
+                PropFactory.Shrub(s, turf + lat * (sg * 5.4f) + (alongZ ? Vector3.forward : Vector3.right) * 1.2f, 1.05f, sg < 0 ? Mat.FlowerPink : Mat.FlowerYellow);
         }
 
         // ================================================================== モデルの配置後（部品・動き）

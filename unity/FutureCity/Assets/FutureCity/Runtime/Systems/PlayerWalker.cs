@@ -19,6 +19,7 @@ namespace FutureCity
         public Transform body;
         public float BodyYaw => bodyYaw;
         public float WalkingSpeed => planarVel.magnitude;
+        internal bool HasFootContact => isActiveAndEnabled && !isSitting && !isJumping && cc.isGrounded && bodyVisible;
 
         [Header("移動")]
         public float walkSpeed = 3.2f;
@@ -105,10 +106,12 @@ namespace FutureCity
             cc = GetComponent<CharacterController>();
             cc.height = 1.8f;
             cc.radius = 0.35f;
-            cc.center = new Vector3(0f, 0.9f, 0f);
             cc.stepOffset = 0.5f;
             cc.slopeLimit = 50f;
             cc.skinWidth = 0.05f;
+            // The controller rests one skin width above a flat collider. Keep
+            // the shared pose origin at the soles, including remote avatars.
+            cc.center = Vector3.up * (cc.height * 0.5f + cc.skinWidth);
             camDist = smoothDistance = cameraDistance;
         }
 
@@ -195,7 +198,7 @@ namespace FutureCity
             if (cc == null) cc = GetComponent<CharacterController>();
             cc.enabled = false;
             Vector3 standPosition = sitStandPos.HasValue
-                ? sitStandPos.Value + Vector3.up * 0.05f
+                ? sitStandPos.Value
                 : FindSeatExit();
             MoveBetweenSeatPositions(standPosition);
             cc.enabled = true;
@@ -550,7 +553,7 @@ namespace FutureCity
                     else
                     {
                         float lean = Mathf.Clamp(planarVel.magnitude * 1.2f, 0f, 8f);
-                        body.localPosition = Vector3.up * (Mathf.Abs(Mathf.Sin(stride)) * 0.05f * strideAmount);
+                        body.localPosition = Vector3.zero;
                         body.rotation = Quaternion.Euler(lean, bodyYaw, Mathf.Sin(stride) * 2f * strideAmount);
                     }
                 }

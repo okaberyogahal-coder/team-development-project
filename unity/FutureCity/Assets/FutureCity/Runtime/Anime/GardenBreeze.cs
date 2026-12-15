@@ -7,7 +7,9 @@ namespace FutureCity
     public sealed class GardenBreeze : MonoBehaviour
     {
         Material spray, petals, shade;
-        Mesh petalMesh, shadeMesh;
+        Mesh petalMesh, shadeMesh, footMesh;
+        PlayerWalker walker;
+        MeshRenderer feet;
 
         public static void Create(MaterialLibrary lib, Transform root, Vector3 floor, MiraiCampus campus)
         {
@@ -85,6 +87,12 @@ namespace FutureCity
                     Oval(p, rot * Vector3.right * 1.35f, rot * Vector3.forward * 4.32f);
                 }
             }
+            // WebGL omits leaf shadow casters. Batch the ground contacts with existing shade.
+            foreach (var plant in Foliage.RootShadows)
+            {
+                if (Mathf.Abs(plant.center.y - c.W(0f, 0f).y) > .001f) continue;
+                Oval(plant.center + Vector3.up * .006f, Vector3.right * plant.radius, Vector3.forward * plant.radius);
+            }
             // Radial falloff uses a separate UV range for the wide basin.
             b.AddCard(floor + Vector3.up * .022f, Vector3.right * 7.24f, Vector3.forward * 7.24f,
                 new Vector2(2f, 0f), new Vector2(3f, 1f), 0, Vector3.up, Vector3.up, Vector3.up, Vector3.up);
@@ -100,8 +108,35 @@ namespace FutureCity
             mr.receiveShadows = false;
         }
 
+        void Start()
+        {
+            walker = GetComponentInParent<FutureCityBootstrap>()?.GetComponentInChildren<PlayerWalker>();
+            if (walker == null || shade == null) return;
+            var b = new MeshBuilder { computeTangents = false };
+            b.AddCard(Vector3.up * .004f, Vector3.right * .36f, Vector3.forward * .28f,
+                Vector2.zero, Vector2.one, 0, Vector3.up, Vector3.up, Vector3.up, Vector3.up);
+            footMesh = b.ToMesh("Foot contact", out _);
+            var go = new GameObject("Foot contact");
+            go.transform.SetParent(transform, false);
+            go.AddComponent<MeshFilter>().sharedMesh = footMesh;
+            feet = go.AddComponent<MeshRenderer>();
+            feet.sharedMaterial = shade;
+            feet.shadowCastingMode = ShadowCastingMode.Off;
+            feet.receiveShadows = false;
+            feet.enabled = false;
+        }
+
+        void LateUpdate()
+        {
+            if (feet == null) return;
+            feet.enabled = walker != null && walker.HasFootContact;
+            if (feet.enabled)
+                feet.transform.SetPositionAndRotation(walker.transform.position, Quaternion.Euler(0f, walker.BodyYaw, 0f));
+        }
+
         void OnDestroy()
         {
+            if (footMesh != null) Destroy(footMesh);
             if (spray != null) Destroy(spray);
             if (petals != null) Destroy(petals);
             if (petalMesh != null) Destroy(petalMesh);
