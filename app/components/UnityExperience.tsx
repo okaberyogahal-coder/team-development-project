@@ -41,6 +41,8 @@ export function UnityExperience({mode}:{mode:'avatar'|'world';accountProfile?:{i
     if(ready&&storageFailed)return;
     ready=true;last='';
     if(!storageFailed)setError('');
+    const activeSky=document.documentElement.dataset.sky;
+    if(activeSky)win?.postMessage({type:'melife:sky',sky:activeSky},location.origin);
     if(sessionResolved)initialize();
     else if(fallbackTimer===undefined){
      fallbackTimer=window.setTimeout(()=>{sessionResolved=true;initialize();},5000);
@@ -68,7 +70,11 @@ export function UnityExperience({mode}:{mode:'avatar'|'world';accountProfile?:{i
    window.removeEventListener('message',receive);
    const win=frameWindow.current;
    frameWindow.current=null;
-   try{win?.postMessage({type:'melife:quit'},location.origin);}catch{/* frame already detached */}
+   // Strict Mode reattaches the same iframe immediately. Only quit a discarded player.
+   queueMicrotask(()=>{
+    if(!win||frameWindow.current===win)return;
+    try{win.postMessage({type:'melife:quit'},location.origin);}catch{/* frame already detached */}
+   });
   };
  },[mode,attempt]);
  const reloadWorld=()=>{
@@ -80,6 +86,6 @@ export function UnityExperience({mode}:{mode:'avatar'|'world';accountProfile?:{i
  };
  return <>
   {error&&<div role="alert" className="unity-error"><span>{error}</span><button type="button" onClick={reloadWorld}>再読み込み</button></div>}
-  <iframe key={`${mode}-${attempt}`} ref={frame} className="unity-frame" title={mode==='avatar'?'3Dアバター作成':'ミライフ Unityワールド'} src={`/unity/FutureCity/index.html${mode==='avatar'?'?experience=avatar':''}`} allow="fullscreen; autoplay" allowFullScreen onLoad={()=>{frameWindow.current=frame.current?.contentWindow??null;}} />
+  <iframe key={`${mode}-${attempt}`} ref={frame} className="unity-frame" title={mode==='avatar'?'3Dアバター作成':'ミライフ Unityワールド'} src={`/unity/FutureCity/index.html${mode==='avatar'?'?experience=avatar':''}`} allow="fullscreen; autoplay" allowFullScreen onLoad={()=>{const win=frame.current?.contentWindow??null;frameWindow.current=win;const activeSky=document.documentElement.dataset.sky;if(win&&activeSky)win.postMessage({type:'melife:sky',sky:activeSky},location.origin);}} />
  </>;
 }

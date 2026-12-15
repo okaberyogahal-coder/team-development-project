@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>ミライフ アバタープレビュー</title>
-  <link rel="preload" href="Build/AvatarV3Unified20261104.framework.js?v=c36f002ac253" as="script">
-  <link rel="preload" href="Build/AvatarV3Unified20261104.wasm?v=c36f002ac253" as="fetch" crossorigin>
-  <link rel="preload" href="Build/AvatarV3Unified20261104.data?v=c36f002ac253" as="fetch" crossorigin>
+  <link rel="preload" href="Build/AvatarV3Unified20261104.framework.js?v=1d4de6e23235" as="script">
+  <link rel="preload" href="Build/AvatarV3Unified20261104.wasm?v=1d4de6e23235" as="fetch" crossorigin>
+  <link rel="preload" href="Build/AvatarV3Unified20261104.data?v=1d4de6e23235" as="fetch" crossorigin>
   <style>
     * { box-sizing: border-box; }
     html, body {
@@ -81,6 +81,12 @@
     }
     #loading-retry:hover { background: #0645a7; }
     #loading-retry[hidden] { display: none !important; }
+    html[data-sky="morning"] body, html[data-sky="morning"] #loading { background: #fff4ec; }
+    html[data-sky="sunset"] body, html[data-sky="sunset"] #loading { background: #ffe6d2; }
+    html[data-sky="night"] body, html[data-sky="night"] #loading { background: #11244e; color: #eef6ff; }
+    html[data-sky="night"] .loading-card { background: rgba(15, 31, 68, 0.92); border-color: rgba(138, 198, 255, 0.42); box-shadow: 3px 3px 0 rgba(26, 68, 146, 0.56); }
+    html[data-sky="night"] #loading-text { color: #f2f7ff; }
+    html[data-sky="night"] #loading-text span { color: #b6d2f2; }
     @keyframes spin { to { transform: rotate(360deg); } }
     @media (prefers-reduced-motion: reduce) { .spinner { animation: none; border-color: #0755cf; } }
   </style>
@@ -95,7 +101,7 @@
       <button id="loading-retry" type="button" hidden>再読み込み</button>
     </div>
   </div>
-  <script src="bridge.js?v=1266da7ce2c2"></script>
+  <script src="bridge.js?v=0528afcf20d3"></script>
   <script src="Build/AvatarV3Unified20261104.loader.js"></script>
   <script>
     (function () {
@@ -163,9 +169,9 @@
 
       document.body.dataset.unityState = 'loading';
       createUnityInstance(canvas, {
-        dataUrl: 'Build/AvatarV3Unified20261104.data?v=c36f002ac253',
-        frameworkUrl: 'Build/AvatarV3Unified20261104.framework.js?v=c36f002ac253',
-        codeUrl: 'Build/AvatarV3Unified20261104.wasm?v=c36f002ac253',
+        dataUrl: 'Build/AvatarV3Unified20261104.data?v=1d4de6e23235',
+        frameworkUrl: 'Build/AvatarV3Unified20261104.framework.js?v=1d4de6e23235',
+        codeUrl: 'Build/AvatarV3Unified20261104.wasm?v=1d4de6e23235',
         companyName: 'melife',
         productName: 'ミライフ アバター',
         productVersion: '3',

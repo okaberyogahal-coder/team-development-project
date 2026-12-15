@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import { accountFlowHref } from '../../shared/account-navigation';
 import type { ConversationView, InstructorProvider, PublicLesson, PublicQuestion, QuizResult } from '../../shared/ai-instructor';
 import type { MaterialSource } from '../../shared/materials';
+import { CelebrationBurst } from '../components/cinematic/CelebrationBurst';
+import { melifeSound } from '../components/cinematic/MelifeSound';
 
 type Progress = {sectionId: string | null; results: Record<string, QuizResult>};
 type StudyQuestion = PublicQuestion & {sectionId: string};
@@ -35,6 +37,7 @@ export function MaterialStudy({lesson, questions, initialProgress, progressLoade
   const [questionError, setQuestionError] = useState<StudyError>();
   const [progressError, setProgressError] = useState<StudyError>();
   const [positionSaved, setPositionSaved] = useState(false);
+  const [celebrateTick, setCelebrateTick] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const panelTrigger = useRef<HTMLButtonElement | null>(null);
   const asking = useRef(false);
@@ -140,6 +143,7 @@ export function MaterialStudy({lesson, questions, initialProgress, progressLoade
       });
       setConversation(data.conversation);
       if (mode === 'question') setQuestion('');
+      melifeSound.playStamp();
     } catch (error) {
       const problem = error as StudyError;
       if (problem.status === 410 || ((problem.status === 404 || problem.status === 409) && conversation)) {
@@ -170,7 +174,10 @@ export function MaterialStudy({lesson, questions, initialProgress, progressLoade
     writes.current = tracking;
     try {
       const {result} = await pending;
-      if (result) setResults(previous => ({...previous, [item.id]: result}));
+      if (result) {
+        setResults(previous => ({...previous, [item.id]: result}));
+        if (result.correct) setCelebrateTick(tick => tick + 1);
+      }
       if (writes.current === tracking) {
         persistedSection.current = item.sectionId;
         setPositionSaved(true);
@@ -185,9 +192,22 @@ export function MaterialStudy({lesson, questions, initialProgress, progressLoade
 
   const questionLength = [...question.trim()].length;
   const askDisabled = !consent || questionBusy || conversation?.remaining === 0;
+  const correctCount = questions.filter(item => results[item.id]?.correct).length;
+  const allCleared = questions.length > 0 && correctCount === questions.length;
+  const progressRatio = questions.length > 0 ? Math.round((correctCount / questions.length) * 100) : 0;
   return <div className={panelOpen ? 'material-study material-study-open' : 'material-study'}>
+    <CelebrationBurst trigger={celebrateTick} />
     <div className="material-study-reading">
       {children}
+      {questions.length > 0 && <div className={`material-study-progress-banner${allCleared ? ' is-complete' : ''}`}>
+        <div className="material-study-progress-copy">
+          <span className="material-study-progress-kicker">{allCleared ? '完了' : '学習チェック'}</span>
+          <strong>{allCleared ? 'すべての確認問題をクリアしました' : `確認チェック ${correctCount} / ${questions.length}`}</strong>
+        </div>
+        <div className="material-study-progress-track" aria-hidden="true">
+          <span style={{width: `${progressRatio}%`}} />
+        </div>
+      </div>}
       <nav className="material-study-sections" aria-label="教材の目次">
         {lesson.sections.map(section => <button key={section.id} type="button" aria-current={section.id === sectionId ? 'location' : undefined}
           onClick={() => selectSection(section.id, true)}>{section.title}</button>)}

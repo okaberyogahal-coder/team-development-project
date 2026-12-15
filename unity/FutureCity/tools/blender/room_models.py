@@ -651,11 +651,15 @@ def raised_bed():
     mtb.reset()
     objs = []
     W, D, H = 9.0, 1.6, 0.6
-    body = rbox("box", W, D, H, 0.08, "Wood", center=(0, 0, 0))
+    body = rbox("box", W, D, H - 0.04, 0.045, "Wood", center=(0, 0, 0))
     objs.append(smooth_angle(body, 35))
-    cap = rbox("cap", W + 0.08, D + 0.08, 0.06, 0.03, "Stone", center=(0, 0, H - 0.02))
-    objs.append(cap)
-    soil = rbox("soil", W - 0.24, D - 0.24, 0.05, 0.02, "Soil", center=(0, 0, H - 0.01))
+    # Open stone rim. The planting surface stays at the shrubs' root height,
+    # 4 cm above the wood and 5 cm below the lip, with no coplanar lid.
+    path = rrect_path(W / 2 - 0.04, D / 2 - 0.04, 0.13, corner_deg=15, z=H)
+    profile = mtb.rounded_rect_profile(0.16, 0.12, 0.018, n=2)
+    cap = mtb.sweep("cap", path, [(x, z - 0.01) for x, z in profile], "Stone", closed_path=True)
+    objs.append(smooth_angle(cap, 40))
+    soil = rbox("soil", W - 0.18, D - 0.18, 0.07, 0.012, "Soil", center=(0, 0, H - 0.07))
     objs.append(soil)
     finish("RaisedBed", objs, ao=True, ao_dist=0.6)
 

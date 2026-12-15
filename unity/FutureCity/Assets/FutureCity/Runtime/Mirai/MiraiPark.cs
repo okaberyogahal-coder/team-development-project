@@ -63,6 +63,19 @@ namespace FutureCity
         static void Paving(MeshBuilder s, MiraiCampus c)
         {
             float H = c.Half;
+            // 広場の円形舗装の中を十字に貫かない。端を外周の縁石の下へ収める。
+            if (AnimeProps.Active)
+            {
+                const float inner = MiraiPlaza.FloorR + 0.12f;
+                float length = H - inner;
+                for (int i = 0; i < 4; i++)
+                {
+                    var dir = Quaternion.Euler(0f, i * 90f, 0f) * Vector3.forward;
+                    s.AddBox(c.W(0f, 0f, MiraiCampus.DeckTop + 0.04f) + dir * (inner + length * 0.5f),
+                        new Vector3(5.6f, 0.035f, length), i * 90f, S(Mat.Plaster), S(Mat.PastelPaving), new Vector2(8f, 8f));
+                }
+                return;
+            }
             // 大通り（十字）にパステルの石畳を重ねる。交差部は高さを少しずらしてちらつきを防ぐ
             s.AddBox(c.W(0f, 0f, MiraiCampus.DeckTop + 0.04f), new Vector3(5.6f, 0.035f, H * 2f - 2f), 0f, S(Mat.Plaster), S(Mat.PastelPaving), new Vector2(8f, 8f));
             s.AddBox(c.W(0f, 0f, MiraiCampus.DeckTop + 0.045f), new Vector3(H * 2f - 2f, 0.035f, 5.6f), 0f, S(Mat.Plaster), S(Mat.PastelPaving), new Vector2(8f, 8f));
@@ -270,7 +283,7 @@ namespace FutureCity
             // まわりの植木鉢
             for (int k = 0; k < 6; k++)
             {
-                Vector3 pp = o + new Vector3(-hx - 0.4f + k * (hx * 2f + 0.8f) / 5f, 0.06f, -hz - 0.9f);
+                Vector3 pp = o + new Vector3(-hx - 0.4f + k * (hx * 2f + 0.8f) / 5f, 0f, -hz - 0.9f);
                 deco.AddExtrusion(pp, MeshBuilder.Circle(0.32f, 14), MeshBuilder.Circle(0.4f, 14), 0.5f, 0f, S(Mat.Wood), S(Foliage.Active ? Mat.Soil : Mat.Bark), T, true, true);
                 PropFactory.Shrub(deco, pp + Up * 0.45f, 0.6f, k % 2 == 0 ? Mat.FlowerPink : Mat.FlowerWhite);
             }

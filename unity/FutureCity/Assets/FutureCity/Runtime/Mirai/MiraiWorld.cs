@@ -101,6 +101,7 @@ namespace FutureCity
         readonly List<Rect> uiRectsLast = new List<Rect>();
         bool clearFocus;
         float focusRegainedAt = -10f;
+        bool playedEntryFlyIn;
 
         public void OnHostPaused()
         {
@@ -137,8 +138,9 @@ namespace FutureCity
             {
                 float scale = p.age < 12 ? 0.72f : p.age < 16 ? 0.9f : p.age >= 90 ? 0.94f : 1f;
                 var go = MiraiAvatar.Build(lib, root.transform, "Demo_" + p.name, scale, p.color, Mat.FlowerWhite, true, p.age);
-                Vector3 spot = campus.W(p.spot.x, p.spot.y, MiraiCampus.DeckTop + MiraiPlaza.FloorLift);
-                if (Physics.Raycast(new Vector3(spot.x, 12f, spot.z), Vector3.down, out var groundHit, 20f, ~(1 << PlayerWalker.PeopleLayer), QueryTriggerInteraction.Ignore))
+                // Probe only the floor band, below benches, roofs and the overhead walk.
+                Vector3 spot = campus.W(p.spot.x, p.spot.y);
+                if (Physics.Raycast(spot + Vector3.up * .2f, Vector3.down, out var groundHit, .25f, ~(1 << PlayerWalker.PeopleLayer), QueryTriggerInteraction.Ignore))
                     spot.y = groundHit.point.y;
                 go.transform.position = spot;
                 var ct = go.AddComponent<Citizen>();
@@ -459,6 +461,11 @@ namespace FutureCity
         {
             ApplyAvatarColor();
             SetPanel(Panel.None);
+            if (!playedEntryFlyIn && player != null && !creatingWebAvatar && !previewingWebAvatar)
+            {
+                playedEntryFlyIn = true;
+                player.BeginEntryFlyIn(2.2f);
+            }
             Toast("ミライフ広場へようこそ。ドラッグで見回し、W A S D で移動、1〜6 キーでメニューを開けます。");
         }
 

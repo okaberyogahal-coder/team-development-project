@@ -1,10 +1,11 @@
 /* アバター編集画面のスタイル */
 .avatar-page {
   min-height: 100dvh;
-  background: radial-gradient(circle, #448ac31a 1px, transparent 1.5px) 0 0 / 18px 18px, #effbfc;
+  background: radial-gradient(circle, #448ac31a 1px, transparent 1.5px) 0 0 / 18px 18px, var(--sky-bg, #effbfc);
   color: #153b78;
   display: flex;
   flex-direction: column;
+  transition: background-color 520ms ease, color 380ms ease;
 }
 
 .avatar-header {
@@ -666,4 +667,272 @@
  .avatar-v3-page .avatar-category-content > .avatar-color-settings { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
  .avatar-v3-page .avatar-color-settings .avatar-palette-grid { gap: 3px; }
  .avatar-v3-page .avatar-color-settings .avatar-color-dot { width: 20px; height: 20px; }
+}
+
+/* Save celebration spotlight on /avatar */
+.avatar-preview-body {
+  position: relative;
+}
+
+.avatar-preview-body.is-celebrating {
+  box-shadow: inset 0 0 0 2px rgba(230, 190, 58, 0.75);
+  border-radius: 14px;
+}
+
+.avatar-save-celebrate-pill {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border: 1.5px solid #d4b038;
+  border-radius: 999px;
+  background: #fffbeb;
+  color: #16376e;
+  font-family: var(--font-display), var(--font-body), sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 8px 22px -6px rgba(15, 29, 58, 0.28);
+  animation: melife-stamp-pop 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.avatar-go-btn.is-saved {
+  background: #178757 !important;
+  border-color: #116641 !important;
+  box-shadow: 0 3px 0 #0e5235 !important;
+  opacity: 1 !important;
+}
+
+/* =====================================================================
+   ME LIFE Avatar Studio — Complete 4-Sky Polish
+   ===================================================================== */
+.avatar-preview-section,
+.avatar-editor-section,
+.avatar-v3-nav-banner {
+  transition: background-color 480ms ease, border-color 440ms ease, box-shadow 440ms ease, color 360ms ease;
+}
+
+/* Morning */
+html[data-sky="morning"] .avatar-header {
+  background: rgba(255, 252, 248, 0.9);
+  border-bottom-color: #ecd6d6;
+}
+html[data-sky="morning"] .avatar-v3-nav-banner {
+  background: rgba(255, 249, 244, 0.88);
+  border-bottom-color: #ecd6d6;
+}
+html[data-sky="morning"] .avatar-preview-section,
+html[data-sky="morning"] .avatar-editor-section {
+  background: rgba(255, 253, 249, 0.94);
+  backdrop-filter: blur(10px);
+}
+html[data-sky="morning"] .avatar-preview-body {
+  background: linear-gradient(180deg, #fff1e6 0%, #fff8f2 100%);
+}
+
+/* Sunset */
+html[data-sky="sunset"] .avatar-page { color: #342147; }
+html[data-sky="sunset"] .avatar-header-actions > span { color: #ffefe2; }
+html[data-sky="sunset"] .avatar-v3-nav-banner {
+  background: rgba(58, 34, 76, 0.78);
+  border-bottom-color: rgba(255, 190, 142, 0.36);
+  color: #fff4ea;
+  backdrop-filter: blur(10px);
+}
+html[data-sky="sunset"] .avatar-v3-pill {
+  background: rgba(255, 246, 238, 0.14);
+  border-color: rgba(255, 198, 152, 0.48);
+  color: #fff6ec;
+}
+html[data-sky="sunset"] .avatar-v3-pill.active {
+  background: linear-gradient(135deg, #c9444c 0%, #e46c49 100%);
+  border-color: #ffcf86;
+}
+html[data-sky="sunset"] .avatar-steps {
+  color: #ffeedc;
+  text-shadow: 0 1px 8px rgba(42, 18, 56, 0.36);
+}
+html[data-sky="sunset"] .avatar-steps [aria-current="step"] {
+  background: rgba(255, 248, 240, 0.92);
+  color: #342147;
+  text-shadow: none;
+}
+html[data-sky="sunset"] .avatar-preview-section,
+html[data-sky="sunset"] .avatar-editor-section {
+  background: rgba(255, 250, 244, 0.95);
+  border-color: #5b3158;
+  box-shadow: 4px 4px 0 rgba(214, 128, 108, 0.44);
+  backdrop-filter: blur(12px);
+}
+html[data-sky="sunset"] .avatar-preview-header,
+html[data-sky="sunset"] .avatar-rotate-guide {
+  background: #fff5ea;
+  border-color: #ecd0be;
+  color: #5b3a54;
+}
+html[data-sky="sunset"] .avatar-preview-body {
+  background: linear-gradient(180deg, #ffe6d2 0%, #fff2e6 100%);
+}
+html[data-sky="sunset"] .avatar-cam-btn.active,
+html[data-sky="sunset"] .avatar-tab-btn.active,
+html[data-sky="sunset"] .avatar-go-btn {
+  background: linear-gradient(135deg, #c9444c 0%, #e46c49 100%);
+  border-color: #3b1e48;
+}
+html[data-sky="sunset"] .avatar-go-btn {
+  box-shadow: 0 4px 0 #3b1e48;
+}
+html[data-sky="sunset"] .avatar-option-card.selected,
+html[data-sky="sunset"] .avatar-base-card.selected {
+  border-color: #d6554b;
+  background: #fff1e8;
+  box-shadow: 0 0 0 1px #d6554b;
+}
+html[data-sky="sunset"] .avatar-option-check,
+html[data-sky="sunset"] .avatar-thumbnail-selected {
+  background: #d6554b;
+}
+
+/* Night */
+html[data-sky="night"] .avatar-page {
+  color: #f1f5fb;
+  background-image:
+    radial-gradient(circle, rgba(164, 196, 236, 0.06) 1px, transparent 1.5px),
+    var(--sky-bg);
+}
+html[data-sky="night"] .avatar-header-actions > span { color: #b5c6e0; }
+html[data-sky="night"] .avatar-v3-nav-banner {
+  background: rgba(13, 21, 42, 0.88);
+  border-bottom-color: rgba(148, 178, 224, 0.2);
+  color: #d6e4f7;
+  backdrop-filter: blur(10px);
+}
+html[data-sky="night"] .avatar-v3-pill {
+  background: rgba(24, 38, 68, 0.86);
+  border-color: rgba(148, 178, 224, 0.28);
+  color: #e8f0fc;
+}
+html[data-sky="night"] .avatar-v3-pill:hover { background: rgba(34, 52, 90, 0.94); }
+html[data-sky="night"] .avatar-v3-pill.active {
+  background: #2563eb;
+  border-color: rgba(147, 197, 253, 0.4);
+}
+html[data-sky="night"] .avatar-steps { color: #94accb; }
+html[data-sky="night"] .avatar-steps [aria-current="step"] {
+  background: rgba(30, 56, 108, 0.86);
+  color: #f1f5fb;
+  border: 1px solid rgba(148, 178, 224, 0.32);
+}
+html[data-sky="night"] .avatar-preview-section,
+html[data-sky="night"] .avatar-editor-section {
+  background: rgba(16, 26, 48, 0.92);
+  border-color: rgba(148, 178, 224, 0.22);
+  box-shadow: 0 18px 40px -14px rgba(2, 8, 24, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(14px);
+}
+html[data-sky="night"] .avatar-preview-header {
+  background: rgba(12, 20, 38, 0.88);
+  border-bottom-color: rgba(148, 178, 224, 0.18);
+}
+html[data-sky="night"] .avatar-preview-body {
+  background: linear-gradient(180deg, #101b36 0%, #17274a 100%);
+}
+html[data-sky="night"] .avatar-rotate-guide {
+  background: rgba(12, 20, 38, 0.88);
+  color: #9eb4d4;
+  border-top: 1px solid rgba(148, 178, 224, 0.16);
+}
+html[data-sky="night"] .avatar-cam-btn,
+html[data-sky="night"] .avatar-preset-btn {
+  background: rgba(24, 38, 68, 0.88);
+  border-color: rgba(148, 178, 224, 0.28);
+  color: #e8f0fc;
+}
+html[data-sky="night"] .avatar-cam-btn:hover,
+html[data-sky="night"] .avatar-preset-btn:hover {
+  background: rgba(34, 52, 90, 0.94);
+  border-color: rgba(168, 198, 240, 0.44);
+}
+html[data-sky="night"] .avatar-cam-btn.active {
+  background: #2563eb;
+  border-color: rgba(147, 197, 253, 0.4);
+  color: #ffffff;
+}
+html[data-sky="night"] .avatar-editor-title h2,
+html[data-sky="night"] .avatar-preview-fallback h3 { color: #f1f5fb; }
+html[data-sky="night"] .avatar-editor-title p,
+html[data-sky="night"] .avatar-inline-hint,
+html[data-sky="night"] .avatar-color-title,
+html[data-sky="night"] .avatar-preview-fallback p,
+html[data-sky="night"] .avatar-card-status { color: #9eb4d4; }
+html[data-sky="night"] .avatar-step-label { color: #93c5fd; }
+html[data-sky="night"] .avatar-tabs { border-bottom-color: rgba(148, 178, 224, 0.18); }
+html[data-sky="night"] .avatar-tab-btn { color: #a8bddb; }
+html[data-sky="night"] .avatar-tab-btn:hover {
+  background: rgba(34, 52, 90, 0.65);
+  color: #ffffff;
+}
+html[data-sky="night"] .avatar-tab-btn.active {
+  background: #2563eb;
+  color: #ffffff;
+  box-shadow: 0 1px 4px rgba(2, 8, 24, 0.45);
+}
+html[data-sky="night"] .avatar-option-card,
+html[data-sky="night"] .avatar-base-card {
+  background: rgba(21, 34, 62, 0.88);
+  border-color: rgba(148, 178, 224, 0.22);
+  color: #e8f0fc;
+}
+html[data-sky="night"] .avatar-option-card:hover,
+html[data-sky="night"] .avatar-base-card:not(:disabled):hover {
+  background: rgba(30, 48, 84, 0.94);
+  border-color: rgba(147, 197, 253, 0.48);
+}
+html[data-sky="night"] .avatar-option-card.selected,
+html[data-sky="night"] .avatar-base-card.selected {
+  background: rgba(30, 58, 114, 0.92);
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 1px #60a5fa;
+}
+html[data-sky="night"] .avatar-option-label { color: #edf3fc; }
+html[data-sky="night"] .avatar-part-image,
+html[data-sky="night"] .avatar-thumbnail {
+  background: rgba(214, 228, 248, 0.1);
+}
+html[data-sky="night"] .avatar-color-dot {
+  border-color: rgba(208, 224, 248, 0.72);
+  box-shadow: 0 0 0 1px rgba(148, 178, 224, 0.34);
+}
+html[data-sky="night"] .avatar-color-dot.selected {
+  box-shadow: 0 0 0 2.5px #60a5fa;
+}
+html[data-sky="night"] .avatar-model-notice,
+html[data-sky="night"] .avatar-message {
+  background: rgba(24, 38, 68, 0.86);
+  color: #d6e4f7;
+}
+html[data-sky="night"] .avatar-action-bar { border-top-color: rgba(148, 178, 224, 0.18); }
+html[data-sky="night"] .avatar-go-btn {
+  background: #2563eb;
+  border-color: rgba(147, 197, 253, 0.36);
+  box-shadow: 0 3px 0 #0c1d44, 0 8px 20px -6px rgba(2, 8, 24, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+html[data-sky="night"] .avatar-go-btn:hover:not(:disabled) {
+  background: #1d56d8;
+}
+html[data-sky="night"] .avatar-go-btn:disabled {
+  background: rgba(28, 42, 72, 0.72);
+  border-color: rgba(148, 178, 224, 0.2);
+  color: #7c93b5;
+  box-shadow: none;
+}
+html[data-sky="night"] .avatar-option-pages button {
+  background: rgba(24, 38, 68, 0.88);
+  border-color: rgba(148, 178, 224, 0.28);
+  color: #e8f0fc;
 }

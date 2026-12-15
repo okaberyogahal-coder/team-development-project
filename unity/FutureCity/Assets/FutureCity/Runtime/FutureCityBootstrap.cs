@@ -154,7 +154,8 @@ namespace FutureCity
                 Atmosphere = gameObject.AddComponent<MiraiAtmosphere>();
                 Atmosphere.sun = sun;
                 Atmosphere.ApplyLightingSettings(Library.Skybox);
-                photoSky = true;   // 昼夜の自動変化は使わない（明るい昼に固定）
+                Atmosphere.AttachPlazaLights(City.Campus, Library);
+                photoSky = true;   // 昼夜の自動変化は使わない（Webの4空スイッチャーと同期）
             }
             // ---- 背景の写真（太陽・環境光・かすみを写真に合わせる）
             else if (photo)

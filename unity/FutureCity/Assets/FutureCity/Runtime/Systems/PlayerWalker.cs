@@ -19,6 +19,7 @@ namespace FutureCity
         public Transform body;
         public float BodyYaw => bodyYaw;
         public float WalkingSpeed => planarVel.magnitude;
+        internal bool HasFootContact => isActiveAndEnabled && !isSitting && !isJumping && cc.isGrounded && bodyVisible;
 
         [Header("移動")]
         public float walkSpeed = 3.2f;
@@ -88,6 +89,23 @@ namespace FutureCity
         float shoulder;
         float baseFov = -1f;
 
+        // 広場入場シネマティック・フライインカメラ
+        bool flyInActive;
+        float flyInElapsed;
+        float flyInDuration = 2.2f;
+
+        public void BeginEntryFlyIn(float duration = 2.2f)
+        {
+            flyInDuration = Mathf.Max(0.4f, duration);
+            flyInElapsed = 0f;
+            flyInActive = true;
+        }
+
+        public void CancelEntryFlyIn()
+        {
+            flyInActive = false;
+        }
+
         // クリック移動
         Vector3? autoTarget;
         float autoStuck;
@@ -105,10 +123,12 @@ namespace FutureCity
             cc = GetComponent<CharacterController>();
             cc.height = 1.8f;
             cc.radius = 0.35f;
-            cc.center = new Vector3(0f, 0.9f, 0f);
             cc.stepOffset = 0.5f;
             cc.slopeLimit = 50f;
             cc.skinWidth = 0.05f;
+            // The controller rests one skin width above a flat collider. Keep
+            // the shared pose origin at the soles, including remote avatars.
+            cc.center = Vector3.up * (cc.height * 0.5f + cc.skinWidth);
             camDist = smoothDistance = cameraDistance;
         }
 
@@ -195,7 +215,7 @@ namespace FutureCity
             if (cc == null) cc = GetComponent<CharacterController>();
             cc.enabled = false;
             Vector3 standPosition = sitStandPos.HasValue
-                ? sitStandPos.Value + Vector3.up * 0.05f
+                ? sitStandPos.Value
                 : FindSeatExit();
             MoveBetweenSeatPositions(standPosition);
             cc.enabled = true;
@@ -355,19 +375,22 @@ namespace FutureCity
             else if (pressing && held)
             {
                 if (!dragging && (InputBridge.MousePosition - pressPos).sqrMagnitude > 36f) dragging = true; // 6px 以上動いたらドラッグ
-                if (dragging || InputBridge.RightMouse) Look(md);
+                if (dragging || InputBridge.RightMouse) { CancelEntryFlyIn(); Look(md); }
             }
             if (pressing && !held)
             {
                 LastPressWasDrag = !FreeLook && dragging;
                 pressing = dragging = false;
             }
-            if (InputBridge.Held(FKey.Q)) yaw -= keyTurnSpeed * dt;
-            if (InputBridge.Held(FKey.E) && !MiraiWorld.PromptVisible && !CombatSystem.Active) yaw += keyTurnSpeed * dt;   // 戦闘モードの E はパンチ
+            if (InputBridge.Held(FKey.Q)) { CancelEntryFlyIn(); yaw -= keyTurnSpeed * dt; }
+            if (InputBridge.Held(FKey.E) && !MiraiWorld.PromptVisible && !CombatSystem.Active) { CancelEntryFlyIn(); yaw += keyTurnSpeed * dt; }   // 戦闘モードの E はパンチ
             float sc = InputBridge.Scroll;
             if (sc != 0f && !MiraiWorld.PointerOverUI)
+            {
+                CancelEntryFlyIn();
                 cameraDistance = Mathf.Clamp(cameraDistance - sc * 0.7f, minDistance, maxDistance);
-            if (InputBridge.Down(FKey.R)) ResetView();
+            }
+            if (InputBridge.Down(FKey.R)) { CancelEntryFlyIn(); ResetView(); }
 
             if (isSitting)
             {
@@ -390,7 +413,7 @@ namespace FutureCity
                 if (InputBridge.Held(FKey.D) || InputBridge.Held(FKey.Right)) input += right;
                 if (InputBridge.Held(FKey.A) || InputBridge.Held(FKey.Left)) input -= right;
 
-                if (input.sqrMagnitude > 0.01f) StopAuto();
+                if (input.sqrMagnitude > 0.01f) { CancelEntryFlyIn(); StopAuto(); }
                 else if (autoTarget.HasValue)
                 {
                     Vector3 to = autoTarget.Value - transform.position;
@@ -550,7 +573,7 @@ namespace FutureCity
                     else
                     {
                         float lean = Mathf.Clamp(planarVel.magnitude * 1.2f, 0f, 8f);
-                        body.localPosition = Vector3.up * (Mathf.Abs(Mathf.Sin(stride)) * 0.05f * strideAmount);
+                        body.localPosition = Vector3.zero;
                         body.rotation = Quaternion.Euler(lean, bodyYaw, Mathf.Sin(stride) * 2f * strideAmount);
                     }
                 }
@@ -601,6 +624,25 @@ namespace FutureCity
             float rate = allowed < camDist ? 22f : 4f;
             camDist = Mathf.Lerp(camDist, allowed, 1f - Mathf.Exp(-rate * dt));
             if (camDist > allowed) camDist = allowed;   // 壁を突き抜けない
+
+            if (flyInActive && !MiraiWorld.UIOpen && !combat)
+            {
+                flyInElapsed += dt;
+                float u = Mathf.Clamp01(flyInElapsed / Mathf.Max(0.01f, flyInDuration));
+                float ease = 1f - Mathf.Pow(1f - u, 3f);
+                float fYaw = Mathf.LerpAngle(camYaw + 22f, camYaw, ease);
+                float fPitch = Mathf.Lerp(29f, camPitch, ease);
+                float fDist = Mathf.Lerp(12.2f, camDist, ease);
+                Vector3 fPivot = pivot + Vector3.up * Mathf.Lerp(2.8f, 0f, ease);
+                Quaternion fRot = Quaternion.Euler(fPitch, fYaw, 0f);
+                Vector3 fDir = fRot * Vector3.back;
+                if (Physics.SphereCast(fPivot, 0.2f, fDir, out RaycastHit fHit, fDist, mask, QueryTriggerInteraction.Ignore))
+                    fDist = Mathf.Max(0.8f, fHit.distance - 0.15f);
+                cam.transform.SetPositionAndRotation(fPivot + fDir * fDist, fRot);
+                SetBodyVisible(fDist > 0.9f);
+                if (u >= 1f) flyInActive = false;
+                return;
+            }
 
             cam.transform.SetPositionAndRotation(pivot + dir * camDist, rot);
             SetBodyVisible(camDist > 0.9f);

@@ -8,6 +8,8 @@ import type {NaviDataResponse, Suggestion} from '../../server/ai-navi/types';
 import {accountFlowHref, profileEditHref} from '../../shared/account-navigation';
 import {MaterialEntry} from './MaterialEntry';
 import type {MaterialSource} from '../../shared/materials';
+import {ThoughtConstellation} from '../components/cinematic/ThoughtConstellation';
+import {melifeSound} from '../components/cinematic/MelifeSound';
 import './navi.css';
 
 const dateFormat = new Intl.DateTimeFormat('ja-JP', {timeZone: 'Asia/Tokyo', dateStyle: 'medium'});
@@ -22,12 +24,14 @@ const thinkingSteps = [
   {label: '一歩を整理', message: '身近なもので試せる最初の一歩をまとめています…'},
 ] as const;
 
-function Results({data, suggestions, loginHref, from, layout}: {
+function Results({data, suggestions, loginHref, from, layout, activeIndex, onFocusIndex}: {
   data: NaviDataResponse;
   suggestions: Suggestion[];
   loginHref: string;
   from: MaterialSource;
   layout: 'page' | 'panel';
+  activeIndex: number | null;
+  onFocusIndex: (index: number | null) => void;
 }) {
   if (!suggestions.length) return <div className="navi-stage-empty">
     <p>今回は提案できるテーマが見つかりませんでした。</p>
@@ -52,7 +56,14 @@ function Results({data, suggestions, loginHref, from, layout}: {
         {suggestions.length}件のテーマが見つかりました！気になる「最初の一歩」から気軽に試してみてね。
       </p>
     </div>
-    {suggestions.map((item, index) => <article key={item.theme} className="navi-suggestion-card" style={{animationDelay: `${Math.min(index, 4) * 75}ms`}}>
+    {suggestions.map((item, index) => <article
+      key={item.theme}
+      id={`navi-suggestion-${index}`}
+      className={`navi-suggestion-card${activeIndex === index ? ' is-constellation-focus' : ''}`}
+      style={{animationDelay: `${Math.min(index, 4) * 75}ms`}}
+      onMouseEnter={() => onFocusIndex(index)}
+      onMouseLeave={() => onFocusIndex(null)}
+    >
       <div className="navi-suggestion-head">
         <span className={`navi-basis navi-basis-${item.basis}`}>{basisLabels[item.basis]}</span>
         <span className="navi-suggestion-index" aria-hidden="true">#{index + 1}</span>
@@ -96,6 +107,7 @@ export function NaviContent({loginDestination = 'ai-navi', initialData = null, l
   const [question, setQuestion] = useState<NaviQuestion>('discover');
   const [error, setError] = useState('');
   const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null);
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const generation = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -190,6 +202,10 @@ export function NaviContent({loginDestination = 'ai-navi', initialData = null, l
         return;
       }
       setSuggestions(result.suggestions);
+      setActiveIndex(null);
+      if (Array.isArray(result.suggestions) && result.suggestions.length > 0) {
+        melifeSound.playStamp();
+      }
     } catch {
       if (!controller.signal.aborted) setError('提案を取得できませんでした。もう一度お試しください。');
     } finally {
@@ -290,10 +306,27 @@ export function NaviContent({loginDestination = 'ai-navi', initialData = null, l
     </details>
   </div>;
 
+  const handleSelectConstellation = (index: number) => {
+    setActiveIndex(index);
+    melifeSound.playTap();
+    document.getElementById(`navi-suggestion-${index}`)?.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+  };
+
   const stage = <div className="navi-stage">
     <p className="sr-only" role="status" aria-live="polite">
       {pending ? 'テーマを考えています…' : suggestions ? `${suggestions.length}件のテーマ提案が届きました。` : ''}
     </p>
+    <ThoughtConstellation
+      historyCount={data.history.length}
+      interestCount={data.interests.length}
+      materialCount={data.materials.length}
+      pending={pending}
+      thinkingStep={thinkingStep}
+      suggestions={suggestions}
+      activeIndex={activeIndex}
+      onSelectSuggestion={handleSelectConstellation}
+      compact={layout === 'panel'}
+    />
     {pending && <div className="navi-card navi-loading-card">
       <div className="navi-loading-mascot" aria-hidden="true">
         <Image src="/images/plaza-navi-pet.webp" alt="" width={60} height={70} unoptimized />
@@ -314,7 +347,7 @@ export function NaviContent({loginDestination = 'ai-navi', initialData = null, l
         </ol>
       </div>
     </div>}
-    {!pending && suggestions && <Results data={data} suggestions={suggestions} loginHref={loginHref} from={from} layout={layout} />}
+    {!pending && suggestions && <Results data={data} suggestions={suggestions} loginHref={loginHref} from={from} layout={layout} activeIndex={activeIndex} onFocusIndex={setActiveIndex} />}
     {!pending && !suggestions && layout === 'page' && <section className="navi-card navi-placeholder-card" aria-label="提案の見方">
       <div className="navi-section-heading">
         <span className="navi-section-number navi-number-pink" aria-hidden="true">02</span>

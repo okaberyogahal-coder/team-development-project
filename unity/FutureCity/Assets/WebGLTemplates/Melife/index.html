@@ -36,6 +36,13 @@
     #loading-retry{margin-top:12px;padding:9px 20px;border:1.5px solid #143e85;border-radius:11px;background:#0755cf;color:#fff;font:inherit;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 3px 0 #123f8b}
     #loading-retry:hover{background:#0645a7}
     .avatar-experience body{background:#effbfc;color:#153b78}
+    html[data-sky="sunset"] body,html[data-sky="sunset"] #loading{background:linear-gradient(172deg,#2b3878 0%,#7d4785 28%,#d9696b 60%,#f6a460 88%,#ffe29f 100%);color:#fff6ec}
+    html[data-sky="sunset"] .loading-card{background:rgba(255,250,244,0.95);border-color:#5b3158;box-shadow:4px 4px 0 rgba(214,128,108,0.45)}
+    html[data-sky="night"] body,html[data-sky="night"] #loading{background:linear-gradient(176deg,#071128 0%,#0f214a 44%,#193166 78%,#274480 100%);color:#f2f7ff}
+    html[data-sky="night"] .loading-card{background:rgba(15,31,68,0.92);border-color:rgba(138,198,255,0.42);box-shadow:4px 5px 0 rgba(26,68,146,0.58);color:#f2f7ff}
+    html[data-sky="night"] h1,html[data-sky="night"] #status{color:#f4f9ff}
+    html[data-sky="night"] p{color:#bcd5f2}
+    html[data-sky="night"] .loading-tip{background:rgba(74,58,22,0.72);border-color:rgba(246,212,110,0.48);color:#ffefc0}
   </style>
 </head>
 <body>
@@ -63,6 +70,22 @@
     loadingRetry.addEventListener('click', () => window.location.reload());
     let hostOccluded = false;
     let quitting = false;
+    let pendingSky = null;
+    try {
+      const parentSky = window.parent !== window ? window.parent.document.documentElement.dataset.sky : null;
+      const savedSky = parentSky || localStorage.getItem('melife_sky_mode');
+      if (savedSky === 'morning' || savedSky === 'day' || savedSky === 'sunset' || savedSky === 'night') {
+        pendingSky = savedSky;
+        document.documentElement.dataset.sky = savedSky;
+      }
+    } catch {}
+    function applySky(sky) {
+      if (sky !== 'morning' && sky !== 'day' && sky !== 'sunset' && sky !== 'night') return;
+      pendingSky = sky;
+      document.documentElement.dataset.sky = sky;
+      if (!window.unityInstance || quitting) return;
+      try { window.unityInstance.SendMessage('MelifeSessionBridge', 'SetSkyMode', sky); } catch {}
+    }
     function syncPaused() {
       if (!window.unityInstance || quitting) return;
       try { window.unityInstance.SendMessage('MelifeSessionBridge', 'SetPaused', document.hidden || hostOccluded ? '1' : '0'); } catch {}
@@ -121,6 +144,7 @@
       if (window.parent === window || event.source !== window.parent || event.origin !== window.location.origin) return;
       if (event.data?.type === 'melife:occluded') { hostOccluded = Boolean(event.data.occluded); syncPaused(); return; }
       if (event.data?.type === 'melife:focus-canvas') { canvas.focus({preventScroll:true}); syncKeyboardFocus(); return; }
+      if (event.data?.type === 'melife:sky') { applySky(event.data.sky); return; }
       if (event.data?.type === 'melife:quit') { quitInstance(); return; }
       if (event.data?.type !== 'melife:initialize' || !window.unityInstance) return;
       const {mode, profile} = event.data;
@@ -184,6 +208,7 @@
         if (quitting) { try { instance.Quit().catch(() => {}); } catch {} return; }
         window.unityInstance = instance;
         window.melifeUnityReady(instance);
+        if (pendingSky) applySky(pendingSky);
         syncKeyboardFocus();
         syncPaused();
         loading.hidden = window.parent === window;

@@ -3,7 +3,8 @@
   flex-direction: column;
   min-height: 100dvh;
   color: #153b78;
-  background: radial-gradient(circle, #448ac31a 1px, transparent 1.5px) 0 0 / 18px 18px, #effbfc;
+  background: radial-gradient(circle, #448ac31a 1px, transparent 1.5px) 0 0 / 18px 18px, var(--sky-bg, #effbfc);
+  transition: background-color 520ms ease, color 380ms ease;
 }
 
 .friends-header {
@@ -455,4 +456,102 @@
   .friends-world-link { min-height: 40px; }
   .friends-search-card, .friends-list-card { padding: 16px; }
   .friends-lists { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+}
+
+/* =====================================================================
+   ME LIFE Friends — Complete 4-Sky Polish
+   ===================================================================== */
+.friends-search-card,
+.friends-list-card,
+.friends-person {
+  transition: background-color 480ms ease, border-color 440ms ease, box-shadow 440ms ease, color 360ms ease;
+}
+
+html[data-sky="morning"] .friends-header {
+  background: rgba(255, 252, 248, 0.9);
+  border-bottom-color: #ecd6d6;
+}
+html[data-sky="morning"] .friends-search-card,
+html[data-sky="morning"] .friends-list-card {
+  background: rgba(255, 253, 249, 0.94);
+  backdrop-filter: blur(10px);
+}
+
+html[data-sky="sunset"] .friends-page { color: #342147; }
+html[data-sky="sunset"] .friends-search-card,
+html[data-sky="sunset"] .friends-list-card {
+  background: rgba(255, 250, 244, 0.94);
+  border-color: #5b3158;
+  box-shadow: 4px 4px 0 rgba(214, 128, 108, 0.42);
+  backdrop-filter: blur(10px);
+}
+html[data-sky="sunset"] .friends-world-link,
+html[data-sky="sunset"] .friends-search-controls button,
+html[data-sky="sunset"] .friends-person-actions .friends-accept,
+html[data-sky="sunset"] .friends-person > button:not(.friends-text-button) {
+  background: linear-gradient(135deg, #c9444c 0%, #e46c49 100%);
+  border-color: #3b1e48;
+}
+html[data-sky="sunset"] .friends-world-link { box-shadow: 0 4px 0 #3b1e48; }
+html[data-sky="sunset"] .friends-footer {
+  color: #fff2e4;
+  text-shadow: 0 1px 8px rgba(42, 18, 56, 0.38);
+}
+html[data-sky="sunset"] .friends-footer span { color: #ffe588; }
+
+html[data-sky="night"] .friends-page {
+  color: #f1f5fb;
+  background-image:
+    radial-gradient(circle, rgba(164, 196, 236, 0.06) 1px, transparent 1.5px),
+    var(--sky-bg);
+}
+html[data-sky="night"] .friends-search-card,
+html[data-sky="night"] .friends-list-card {
+  background: rgba(16, 26, 48, 0.9);
+  border-color: rgba(148, 178, 224, 0.22);
+  box-shadow: 0 14px 34px -14px rgba(2, 8, 24, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(12px);
+}
+html[data-sky="night"] .friends-section-heading p,
+html[data-sky="night"] .friends-footer { color: #9eb4d4; }
+html[data-sky="night"] .friends-footer span { color: #93c5fd; }
+html[data-sky="night"] .friends-search-form label,
+html[data-sky="night"] .friends-results h3,
+html[data-sky="night"] .friends-person > strong { color: #edf3fc; }
+html[data-sky="night"] .friends-search-controls input {
+  background: rgba(11, 19, 38, 0.9);
+  border-color: rgba(148, 178, 224, 0.26);
+  color: #f1f5fb;
+}
+html[data-sky="night"] .friends-search-controls input::placeholder { color: #7c93b5; }
+html[data-sky="night"] .friends-results { border-top-color: rgba(148, 178, 224, 0.18); }
+html[data-sky="night"] .friends-person {
+  background: rgba(21, 34, 62, 0.86);
+  border-color: rgba(148, 178, 224, 0.22);
+}
+html[data-sky="night"] .friends-person:hover { border-color: rgba(147, 197, 253, 0.44); }
+html[data-sky="night"] .friends-empty {
+  background: rgba(13, 21, 42, 0.72);
+  border-color: rgba(148, 178, 224, 0.2);
+  color: #9eb4d4;
+}
+html[data-sky="night"] .friends-state {
+  background: rgba(24, 38, 68, 0.86);
+  border-color: rgba(148, 178, 224, 0.28);
+  color: #d6e4f7;
+}
+html[data-sky="night"] .friends-text-button { color: #93c5fd; }
+html[data-sky="night"] .friends-text-button:hover {
+  background: rgba(164, 48, 62, 0.26);
+  color: #ffb8c0;
+}
+html[data-sky="night"] .friends-world-link,
+html[data-sky="night"] .friends-search-controls button,
+html[data-sky="night"] .friends-person-actions .friends-accept,
+html[data-sky="night"] .friends-person > button:not(.friends-text-button) {
+  background: #2563eb;
+  border-color: rgba(147, 197, 253, 0.36);
+}
+html[data-sky="night"] .friends-world-link {
+  box-shadow: 0 3px 0 #0c1d44, 0 8px 20px -6px rgba(2, 8, 24, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }

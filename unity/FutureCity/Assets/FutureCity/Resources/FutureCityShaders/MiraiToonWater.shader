@@ -85,10 +85,18 @@ Shader "MiraiToon/Water"
             {
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
-                float2 ssuv = GetNormalizedScreenSpaceUV(input.positionCS);
-                float raw = SampleSceneDepth(ssuv);
-                float sceneEye = LinearEyeDepth(raw, _ZBufferParams);
-                float waterDepth = max(sceneEye - input.eyeDepth, 0.0);
+                #if defined(SHADER_API_GLES3)
+                    // The WebGL quality profile omits the camera depth texture. Sampling
+                    // its fallback gives zero depth and draws white foam across every pool.
+                    // Use the material's depth scale and gentle world-space variation.
+                    float tint = MT_ValueNoise2(input.positionWS.xz * .55);
+                    float waterDepth = _DepthRange * lerp(.45, .76, tint);
+                #else
+                    float2 ssuv = GetNormalizedScreenSpaceUV(input.positionCS);
+                    float raw = SampleSceneDepth(ssuv);
+                    float sceneEye = LinearEyeDepth(raw, _ZBufferParams);
+                    float waterDepth = max(sceneEye - input.eyeDepth, 0.0);
+                #endif
                 float3 v = GetWorldSpaceNormalizeViewDir(input.positionWS);
                 MTAtmos atm = MT_GetAtmos();
                 MTLight L = MT_GetMainLight(input.positionWS);

@@ -23,6 +23,7 @@ import {readV3Draft,writeV3Draft} from '../../shared/avatar-v3-storage';
 import {AvatarSaveError,saveAvatar,type AccountAvatar} from '../../shared/account-avatar-save';
 import {previewAccepted} from '../../shared/avatar-v3-preview';
 import { readAvatarCatalog } from '../../shared/avatar-catalog';
+import { CelebrationBurst } from '../components/cinematic/CelebrationBurst';
 
 function HatIcon({ value }: { value: number }) {
   return (
@@ -215,6 +216,8 @@ export function AvatarCustomizer({
   },[ownerId]);
   const [ack, setAck] = useState<{revision:number; fingerprint:string} | null>(null);
   const [saving, setSaving] = useState(false);
+  const [celebratingSave, setCelebratingSave] = useState(false);
+  const [celebrateTick, setCelebrateTick] = useState(0);
   const savingRef=useRef(false);
   const [accountVersion,setAccountVersion]=useState(accountAvatar?.version??0);
   const confirmed = !sessionChanged && ack?.revision === revision && ack.fingerprint === v3Fingerprint(choice);
@@ -276,7 +279,7 @@ export function AvatarCustomizer({
       const win=iframeRef.current?.contentWindow??iframeWindowRef.current;
       if(event.origin!==window.location.origin||event.source!==win)return;
       if(win)iframeWindowRef.current=win;
-      if(event.data?.type==='miraifu:avatar-ready'){setPreviewError(false);send();}
+      if(event.data?.type==='miraifu:avatar-ready'){setPreviewError(false);send();const activeSky=document.documentElement.dataset.sky;if(activeSky)iframeRef.current?.contentWindow?.postMessage({type:'miraifu:sky',sky:activeSky},window.location.origin);}
       if(event.data?.type==='miraifu:error'){
         setAck(null);
         setPreviewError(true);
@@ -323,6 +326,8 @@ export function AvatarCustomizer({
   };
   const handleSave = async () => {
     if(!confirmed||savingRef.current)return;
+    const targetHref = saveToAccount ? '/account?avatarUpdated=1' : '/plaza';
+    router.prefetch(targetHref);
     const submitted={...current.current,epoch:frameEpoch.current,generation:lifecycle.current.generation};savingRef.current=true;setSaving(true);
     try{
       const response=await fetch('/api/unity/session',{cache:'no-store'});
@@ -336,7 +341,13 @@ export function AvatarCustomizer({
       setAccountVersion(saved.version);
       setVersionConflict(false);
       if(submitted.generation!==lifecycle.current.generation||lifecycle.current.identityChanged)throw new Error('外見は保存されました。ログイン状態を確認してから、もう一度開いてください。');
-      router.push(saveToAccount ? '/account?avatarUpdated=1' : '/plaza');
+      setCelebratingSave(true);
+      setCelebrateTick(tick => tick + 1);
+      applyCameraFocus('full');
+      iframeRef.current?.contentWindow?.postMessage({type:'miraifu:celebrate'},window.location.origin);
+      await new Promise(resolve => window.setTimeout(resolve, 1450));
+      if (!lifecycle.current.active) return;
+      router.push(targetHref);
       router.refresh();
     }catch(error){
       if(lifecycle.current.active){
@@ -423,6 +434,7 @@ export function AvatarCustomizer({
 
   return (
     <>
+      <CelebrationBurst trigger={celebrateTick} />
       {showModelFilter && (
         <div className="avatar-v3-nav-banner">
           <span className="avatar-v3-nav-desc">表示するモデル：{currentModeLabel}</span>
@@ -481,7 +493,15 @@ export function AvatarCustomizer({
           </div>
         </div>
 
-        <div className="avatar-preview-body">
+        <div className={`avatar-preview-body${celebratingSave ? ' is-celebrating' : ''}`}>
+          {celebratingSave && (
+            <div className="avatar-save-celebrate-pill" role="status" aria-live="polite">
+              <svg viewBox="0 0 20 20" width="15" height="15" fill="none" aria-hidden="true">
+                <path d="M4.5 10.5l3.5 3.5 7.5-8" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <span>アバターを保存しました</span>
+            </div>
+          )}
           {hasPreviewBuild ? (
             <iframe
               key={previewAttempt}
@@ -495,6 +515,8 @@ export function AvatarCustomizer({
                 win?.postMessage({type:'miraifu:catalog-request'},window.location.origin);
                 if (hydrated) win?.postMessage({type:'miraifu:avatar',...current.current},window.location.origin);
                 win?.postMessage({type:'miraifu:camera-focus',zone:cameraFocus},window.location.origin);
+                const activeSky = document.documentElement.dataset.sky;
+                if (activeSky) win?.postMessage({type:'miraifu:sky',sky:activeSky},window.location.origin);
               }}
               className="avatar-preview-iframe"
               title="3Dアバタープレビュー"
@@ -964,13 +986,13 @@ export function AvatarCustomizer({
           <div className="avatar-action-bar">
             <button
               type="button"
-              className="avatar-go-btn"
+              className={`avatar-go-btn${celebratingSave ? ' is-saved' : ''}`}
               disabled={!hydrated || !confirmed || saving || unsupportedModel || unsupportedParts}
               title={!confirmed && hydrated ? '3Dプレビューの反映を待っています…' : undefined}
               onClick={handleSave}
             >
-              <span>{saving?'保存しています…':saveLabel}</span>
-              <span aria-hidden="true">→</span>
+              <span>{celebratingSave ? '保存しました' : saving ? '保存しています…' : saveLabel}</span>
+              <span aria-hidden="true">{celebratingSave ? '✓' : '→'}</span>
             </button>
           </div>
         </>}
