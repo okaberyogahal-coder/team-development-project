@@ -68,7 +68,11 @@ export function UnityExperience({mode}:{mode:'avatar'|'world';accountProfile?:{i
    window.removeEventListener('message',receive);
    const win=frameWindow.current;
    frameWindow.current=null;
-   try{win?.postMessage({type:'melife:quit'},location.origin);}catch{/* frame already detached */}
+   // Strict Mode reattaches the same iframe immediately. Only quit a discarded player.
+   queueMicrotask(()=>{
+    if(!win||frameWindow.current===win)return;
+    try{win.postMessage({type:'melife:quit'},location.origin);}catch{/* frame already detached */}
+   });
   };
  },[mode,attempt]);
  const reloadWorld=()=>{

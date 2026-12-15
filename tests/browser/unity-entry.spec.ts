@@ -1,5 +1,31 @@
 import { test, expect } from '@playwright/test';
 
+test('広場の初期化中に同じフレームへ終了通知を送らない', async ({page}) => {
+  await page.route('**/unity/FutureCity/index.html*', route => route.fulfill({
+    contentType: 'text/html',
+    body: `<!doctype html><body><script>
+      addEventListener('message', event => {
+        if (event.source !== parent || event.origin !== location.origin) return;
+        const type = event.data?.type;
+        if (type === 'melife:quit') document.body.dataset.quit = 'true';
+        if (type === 'melife:initialize') document.body.dataset.started = 'true';
+      });
+      const announce = () => {
+        parent.postMessage({type:'melife:session-header',state:'guest'}, location.origin);
+        parent.postMessage({type:'melife:ready'}, location.origin);
+      };
+      const timer = setInterval(() => {
+        if (document.body.dataset.started) clearInterval(timer);
+        else announce();
+      }, 100);
+    </script></body>`,
+  }));
+  await page.goto('/plaza');
+  const body = page.frameLocator('iframe.unity-frame').locator('body');
+  await expect(body).toHaveAttribute('data-started', 'true');
+  await expect(body).not.toHaveAttribute('data-quit', 'true');
+});
+
 test('TOPからUnityワールドを開き、TOPへ戻れる', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('link', { name: '広場を体験', exact: true }).first().click();
