@@ -13,8 +13,8 @@ namespace MiraifuFaceSeedWeb
     {
         [Serializable] public class CatalogModel {public string id;public MiraifuWebAvatarReceiver.WebChoice defaults;}
         [Serializable] public class Slot {public string key;public int count;}
-        [Serializable] public class Catalog {public CatalogModel[] models;public Slot[] slots;public bool skinColorSupported=true;public string profile="face-seed-20261103";}
-        [Serializable] public class State {public bool accepted,pairMatched,world;public string error,sourceJsonSha,bodyMesh,faceMesh;public float yaw;public Vector3 position;public MiraifuWebAvatarReceiver.WebChoice choice;}
+        [Serializable] public class Catalog {public CatalogModel[] models;public Slot[] slots;public bool skinColorSupported=true;public bool heightSupported=true;public string profile="face-seed-20261103";}
+        [Serializable] public class State {public bool accepted,pairMatched,world;public string error,sourceJsonSha,bodyMesh,faceMesh;public float yaw,heightScale;public Vector3 position;public MiraifuWebAvatarReceiver.WebChoice choice;}
         public bool world;public MiraifuRuntimeAvatarLab lab;public MiraifuWebAvatarReceiver receiver;public Camera viewCamera;public Catalog catalog;
         bool dragging;Vector2 pointer;int width,height;MiraifuWebAvatarReceiver.WebChoice last;
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -32,12 +32,42 @@ namespace MiraifuFaceSeedWeb
         }
         public void ApplyJson(string json)
         {
-            bool accepted=receiver.TryApplyWebJson(json,out var error);if(accepted){last=JsonUtility.FromJson<MiraifuWebAvatarReceiver.WebChoice>(json);Frame();}Publish(accepted,error);
+            MiraifuWebAvatarReceiver.WebChoice requested;
+            try { requested = JsonUtility.FromJson<MiraifuWebAvatarReceiver.WebChoice>(json); }
+            catch (Exception exception) { Publish(false, exception.Message); return; }
+
+            if (requested != null && last != null &&
+                MiraifuWebAvatarReceiver.IsHeightPercent(requested.heightPercent))
+            {
+                int heightPercent = requested.heightPercent;
+                requested.heightPercent = last.heightPercent;
+                bool sameAppearance = JsonUtility.ToJson(requested) == JsonUtility.ToJson(last);
+                requested.heightPercent = heightPercent;
+                if (sameAppearance)
+                {
+                    lab.SetHeightPercent(heightPercent);
+                    last = requested;
+                    Publish(true, "");
+                    return;
+                }
+            }
+
+            bool accepted = receiver.TryApplyWebJson(json, out var error);
+            if (accepted) { last = requested; Frame(); }
+            Publish(accepted, error);
         }
         void Frame()
         {
             if(world||lab.Actor==null)return;var renderers=lab.Actor.GetComponentsInChildren<SkinnedMeshRenderer>().Where(r=>r.enabled).ToArray();if(renderers.Length==0)return;var bounds=renderers[0].bounds;foreach(var renderer in renderers.Skip(1))bounds.Encapsulate(renderer.bounds);
-            viewCamera.orthographic=true;viewCamera.transform.SetPositionAndRotation(new Vector3(bounds.center.x,bounds.center.y,-4),Quaternion.identity);viewCamera.orthographicSize=Mathf.Max(1.15f,Mathf.Max(bounds.extents.y*1.15f,bounds.extents.x/Mathf.Max(.2f,viewCamera.aspect)*1.2f));
+            float scale = lab.anchor.localScale.y;
+            float floor = lab.anchor.position.y;
+            float maxScale = MiraifuWebAvatarReceiver.MaxHeightPercent / 100f;
+            float top = floor + (bounds.max.y - floor) / scale * maxScale;
+            float size = Mathf.Max(1.15f, Mathf.Max((top - floor) * .58f,
+                bounds.extents.x / scale * maxScale / Mathf.Max(.2f, viewCamera.aspect) * 1.2f));
+            viewCamera.orthographic = true;
+            viewCamera.transform.SetPositionAndRotation(new Vector3(bounds.center.x, (top + floor) * .5f, -4), Quaternion.identity);
+            viewCamera.orthographicSize = size;
         }
         void Update()
         {
@@ -48,7 +78,7 @@ namespace MiraifuFaceSeedWeb
         void Publish(bool accepted,string error)
         {
             if(lab.Actor==null)return;var value=lab.Actor.Current;var body=lab.Actor.PartRenderer("body");var face=lab.Actor.PartRenderer("face");var model=lab.Actor.model;
-            var state=new State{accepted=accepted,error=error,world=world,choice=last,position=lab.transform.position,yaw=lab.anchor.eulerAngles.y,sourceJsonSha=model.sourceJsonSha,bodyMesh=body.sharedMesh.name,faceMesh=face.sharedMesh.name,pairMatched=body.sharedMesh==model.parts.Single(p=>p.key=="body").meshes[value.expression]&&face.sharedMesh==model.parts.Single(p=>p.key=="face").meshes[value.expression]};
+            var state=new State{accepted=accepted,error=error,world=world,choice=last,position=lab.transform.position,yaw=lab.anchor.eulerAngles.y,heightScale=lab.anchor.localScale.y,sourceJsonSha=model.sourceJsonSha,bodyMesh=body.sharedMesh.name,faceMesh=face.sharedMesh.name,pairMatched=body.sharedMesh==model.parts.Single(p=>p.key=="body").meshes[value.expression]&&face.sharedMesh==model.parts.Single(p=>p.key=="face").meshes[value.expression]};
 #if UNITY_WEBGL && !UNITY_EDITOR
             MiraifuFaceSeedState(JsonUtility.ToJson(state));
 #endif

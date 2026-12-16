@@ -107,9 +107,10 @@ namespace FutureCity
                 }
             }
             var hitbox = model.AddComponent<CapsuleCollider>();
-            hitbox.center = Vector3.up * 0.9f;
-            hitbox.height = 1.8f;
-            hitbox.radius = 0.38f;
+            float heightScale = imported != null ? imported.V3HeightScale : 1f;
+            hitbox.center = Vector3.up * (0.9f * heightScale);
+            hitbox.height = 1.8f * heightScale;
+            hitbox.radius = 0.38f * heightScale;
             hitbox.isTrigger = true;
             plazaAvatars.Add(peer.id, new PlazaAvatar {peer = peer, model = model, hitbox = hitbox, imported = imported});
             plazaHitboxes.Add(hitbox, peer.id);
@@ -150,7 +151,7 @@ namespace FutureCity
 #if UNITY_WEBGL && !UNITY_EDITOR
             if (!PlazaSessionReady || Time.unscaledTime < sendPlazaPoseAt) return;
             sendPlazaPoseAt = Time.unscaledTime + 0.1f;
-            var position = player.transform.position;
+            var position = player.PlazaPosition;
             MelifePlazaPose(JsonUtility.ToJson(new PlazaPose {
                 x = position.x, y = position.y, z = position.z, yaw = Mathf.Repeat(player.BodyYaw, 360f), speed = player.WalkingSpeed
             }));

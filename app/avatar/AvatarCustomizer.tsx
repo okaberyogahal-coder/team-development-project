@@ -7,6 +7,9 @@ import { useRouter } from 'next/navigation';
 import {
   AvatarChoice,
   DEFAULT_AVATAR_CHOICE,
+  DEFAULT_AVATAR_HEIGHT_PERCENT,
+  MIN_AVATAR_HEIGHT_PERCENT,
+  MAX_AVATAR_HEIGHT_PERCENT,
   AVATAR_OPTIONS,
   COLOR_PALETTE,
   COSTUME_OPTIONS,
@@ -55,6 +58,8 @@ export function AvatarCustomizer({
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [activeTab, setActiveTab] = useState<'outerwear' | 'pants' | 'hair' | 'face' | 'shoes' | 'accessories' | 'glasses' | 'colors' | 'costume'>('outerwear');
   const [accessoryPage,setAccessoryPage]=useState(0);
+  const [heightSupported, setHeightSupported] = useState(false);
+  const avatarHeights = useRef<Record<string, number>>({});
   const [{choice,revision},setSelection] = useState(() => ({
     choice:{...DEFAULT_AVATAR_CHOICE,baseAvatarId:initialCandidateId || 'young-man',face:2},revision:0,
   }));
@@ -88,6 +93,7 @@ export function AvatarCustomizer({
   const [saving, setSaving] = useState(false);
   const savingRef=useRef(false);
   const [accountVersion,setAccountVersion]=useState(accountAvatar?.version??0);
+  const heightPercent = choice.heightPercent ?? DEFAULT_AVATAR_HEIGHT_PERCENT;
   const confirmed = !sessionChanged && ack?.revision === revision && ack.fingerprint === v3Fingerprint(choice);
 
   useEffect(() => {
@@ -122,7 +128,7 @@ export function AvatarCustomizer({
       }
       if(event.data?.type==='miraifu:avatar-catalog'){
         const catalog=readAvatarCatalog(event.data.catalog);if(!catalog)return;
-        setCatalogReceived(true);setModels(catalog.models);setPartCounts(catalog.partCounts);setSkinColorSupported(catalog.skinColorSupported);
+        setCatalogReceived(true);setModels(catalog.models);setPartCounts(catalog.partCounts);setSkinColorSupported(catalog.skinColorSupported);setHeightSupported(catalog.heightSupported);
         if(initialDefaultPending.current){
           const first=catalog.models.find(model=>model.id===initialCandidateId)??catalog.models[0];
           if(first){initialDefaultPending.current=false;setChoice(first.defaults);}
@@ -130,11 +136,12 @@ export function AvatarCustomizer({
       }
     };
     window.addEventListener('message',receive);send();
-    iframeRef.current?.contentWindow?.postMessage({type:'miraifu:catalog-request'},window.location.origin);
+    if (!catalogReceived) iframeRef.current?.contentWindow?.postMessage({type:'miraifu:catalog-request'},window.location.origin);
     return ()=>{window.removeEventListener('message',receive);window.clearTimeout(warningTimer);};
-  },[choice,revision,hydrated,ownerId,initialCandidateId,hasPreviewBuild,accountAvatar,accountVersion]);
+  },[choice,revision,hydrated,ownerId,initialCandidateId,hasPreviewBuild,accountAvatar,accountVersion,catalogReceived]);
 
   const updateChoice = (updates:Partial<AvatarChoice>) => {setAck(null);setChoice(prev=>({...prev,...updates}));};
+  const changeHeight = (heightPercent: number) => updateChoice({heightPercent});
   const changeStep = (next:1|2) => {setStep(next);requestAnimationFrame(()=>document.getElementById('avatar-step-title')?.focus());};
   const handleGoToCity = async () => {
     if(!confirmed||savingRef.current)return;
@@ -157,6 +164,7 @@ export function AvatarCustomizer({
   };
 
   const unsupportedModel = hydrated && catalogReceived && (assets.id !== 'legacy' || choice.baseAvatarId !== LEGACY_BASE_AVATAR_ID) && !models.some(model => model.id === choice.baseAvatarId);
+  const canChangeHeight = hydrated && heightSupported && !unsupportedModel && !saving;
   const standardModel = models.find(model => model.id === initialCandidateId) ?? models[0];
   const standardModelId = assets.id === 'legacy' ? LEGACY_BASE_AVATAR_ID : standardModel?.id;
   const unsupportedParts = hydrated && catalogReceived && Object.entries(partCounts).some(([key, count]) => typeof choice[key as keyof AvatarChoice] === 'number' && Number(choice[key as keyof AvatarChoice]) >= count);
@@ -242,23 +250,39 @@ export function AvatarCustomizer({
         </div>
 
         <div className="avatar-preview-body">
-          {hasPreviewBuild ? (
-            <iframe
-              ref={iframeRef}
-              onLoad={() => {frameEpoch.current++;setAck(null);}}
-              className="avatar-preview-iframe"
-              title="3Dアバタープレビュー"
-              src={`${assets.previewSrc}${assets.id !== 'legacy' && genderState.status === 'ready' ? `&gender=${genderState.gender}` : ''}`}
-            />
-          ) : (
-            <div className="avatar-preview-fallback">
-              <div style={{ fontSize: '48px', marginBottom: '12px' }}>🧍</div>
-              <h3>3Dプレビュー</h3>
-              <div className="avatar-preview-notice" role="status">
-                {hasPreviewBuild === null ? '3Dプレビューを準備しています…' : '3Dプレビューを読み込めません。プレビューを確認できるまで確定できません。'}
+          <div className="avatar-height-controls">
+            <label htmlFor="avatar-height">身長 <span>{heightPercent}%</span></label>
+            <input id="avatar-height" type="range" min={MIN_AVATAR_HEIGHT_PERCENT} max={MAX_AVATAR_HEIGHT_PERCENT}
+              step={1} value={heightPercent} aria-label="身長" aria-orientation="vertical"
+              aria-valuetext={`${heightPercent}%`} disabled={!canChangeHeight}
+              onChange={event => changeHeight(event.currentTarget.valueAsNumber)} />
+            <button type="button" className="avatar-btn-secondary" aria-label="身長を100%に戻す"
+              disabled={!canChangeHeight || heightPercent === DEFAULT_AVATAR_HEIGHT_PERCENT}
+              onClick={() => changeHeight(DEFAULT_AVATAR_HEIGHT_PERCENT)}>100%に戻す</button>
+          </div>
+          <div className="avatar-preview-stage">
+            {hasPreviewBuild ? (
+              <iframe
+                ref={iframeRef}
+                onLoad={event => {
+                  frameEpoch.current++;
+                  setAck(null);
+                  event.currentTarget.contentWindow?.postMessage({type:'miraifu:catalog-request'},window.location.origin);
+                }}
+                className="avatar-preview-iframe"
+                title="3Dアバタープレビュー"
+                src={`${assets.previewSrc}${assets.id !== 'legacy' && genderState.status === 'ready' ? `&gender=${genderState.gender}` : ''}`}
+              />
+            ) : (
+              <div className="avatar-preview-fallback">
+                <div style={{ fontSize: '48px', marginBottom: '12px' }}>🧍</div>
+                <h3>3Dプレビュー</h3>
+                <div className="avatar-preview-notice" role="status">
+                  {hasPreviewBuild === null ? '3Dプレビューを準備しています…' : '3Dプレビューを読み込めません。プレビューを確認できるまで確定できません。'}
+                </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
         <p className="avatar-rotate-guide">ドラッグ・スワイプで360度回転できます</p>
       </section>
@@ -298,6 +322,8 @@ export function AvatarCustomizer({
                     if (assets.id === 'v3-unified-20261104') {
                       restored.choice.face = 2; // 初期表情をおだやか(2)にする
                     }
+                    avatarHeights.current[choice.baseAvatarId] = heightPercent;
+                    restored.choice.heightPercent = avatarHeights.current[base.id] ?? restored.choice.heightPercent ?? DEFAULT_AVATAR_HEIGHT_PERCENT;
                     setChoice(restored.choice);
                     setNotice('');
                   }

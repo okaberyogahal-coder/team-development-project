@@ -20,6 +20,7 @@ namespace FutureCity
         public Transform body;
         public float BodyYaw => bodyYaw;
         public float WalkingSpeed => planarVel.magnitude;
+        internal Vector3 PlazaPosition => transform.position + Vector3.up * groundVisualOffset;
 
         [Header("移動")]
         public float walkSpeed = 3.2f;
@@ -41,6 +42,8 @@ namespace FutureCity
         public const int PeopleLayer = 2;
 
         CharacterController cc;
+        const float StandingHeight = 1.8f, StandingRadius = 0.35f, StandingSkinWidth = 0.05f;
+        float bodyHeightScale = 1f, groundVisualOffset;
         Vector3 spawnPos;
         float spawnYaw;
         float yaw, pitch = 15f, vy;           // 目標の向き
@@ -49,6 +52,10 @@ namespace FutureCity
         Vector3 planarVel, smoothPivot;
         Vector2 seatCameraOffset;
         bool pivotInit;
+        const float CameraRadius = 0.2f, CameraOcclusionDelay = 0.25f, CameraOcclusionApproachSpeed = 6f;
+        Collider cameraOccluder;
+        float cameraOcclusionTime;
+        const float CameraPitchStep = 5f, CameraPitchSearchRange = 25f, CameraPitchReturnSpeed = 25f;
         Animator bodyAnimator;
         ImportedAvatar importedBody;
         bool hasVertParam, hasIsJumpParam, hasSittingParam;
@@ -89,6 +96,11 @@ namespace FutureCity
         System.Action onArrive;
         float autoArrivalDistance = 0.6f, seatApproachStepOffset;
         bool approachingSeat;
+        float cameraPitchOffset;
+        readonly RaycastHit[] cameraHits = new RaycastHit[8];
+        readonly Collider[] cameraOverlaps = new Collider[8];
+        Collider seatCollider;
+        float measuredSeatY, seatFrontEdge, standingSeatScale;
 
         public bool AutoMoving => autoTarget.HasValue;
         public float Yaw => yaw;
@@ -99,12 +111,12 @@ namespace FutureCity
         {
             LookWanted = false;
             cc = GetComponent<CharacterController>();
-            cc.height = 1.8f;
-            cc.radius = 0.35f;
-            cc.center = new Vector3(0f, 0.9f, 0f);
+            cc.height = StandingHeight;
+            cc.radius = StandingRadius;
+            cc.center = Vector3.up * (StandingHeight * 0.5f);
             cc.stepOffset = 0.5f;
             cc.slopeLimit = 50f;
-            cc.skinWidth = 0.05f;
+            cc.skinWidth = StandingSkinWidth;
             camDist = smoothDistance = cameraDistance;
         }
 
@@ -135,6 +147,9 @@ namespace FutureCity
             planarVel = Vector3.zero;
             pivotInit = false;
             seatCameraOffset = Vector2.zero;
+            cameraOccluder = null;
+            cameraOcclusionTime = 0f;
+            cameraPitchOffset = 0f;
             StopAuto();
         }
 
@@ -187,6 +202,15 @@ namespace FutureCity
             ApplySittingState(false);
             standingHipOffset = StandingHipHeight();
             cc.enabled = false;
+            standingSeatScale = importedBody != null ? importedBody.V3HeightScale : 1f;
+            measuredSeatY = surfaceY.GetValueOrDefault();
+            seatFrontEdge = 0f;
+            seatCollider = null;
+            if (surfaceY.HasValue && importedBody != null && importedBody.HasV3Appearance)
+            {
+                Vector3 forward = Quaternion.Euler(0f, seatYaw, 0f) * Vector3.forward;
+                seatCollider = BenchSeat.MeasureSeat(seatWorldPos, forward, surfaceY.Value, out measuredSeatY, out seatFrontEdge);
+            }
             seatStart = transform.position;
             seatTarget = seatFloor = seatWorldPos;
             seatStartYaw = bodyYaw;
@@ -224,6 +248,11 @@ namespace FutureCity
 
         float StandingHipHeight()
         {
+            if (importedBody != null && importedBody.HasV3Appearance)
+            {
+                var avatar = body.GetComponentInChildren<MiraifuRuntimeAvatar>();
+                if (avatar != null && avatar.TryGetHipPosition(out var hip)) return hip.y - transform.position.y;
+            }
             if (bodyAnimator == null || !bodyAnimator.isHuman) return 0.9f;
             var left = bodyAnimator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
             var right = bodyAnimator.GetBoneTransform(HumanBodyBones.RightUpperLeg);
@@ -272,6 +301,34 @@ namespace FutureCity
             float clearance = 0.08f * bodyAnimator.humanScale * Mathf.Abs(bodyAnimator.transform.lossyScale.y);
             float desiredOffset = Mathf.Lerp(standingHipOffset, sitSurfaceY.Value - seatFloor.y + clearance, seatWeight);
             body.position += Vector3.up * (transform.position.y + desiredOffset - (left.position.y + right.position.y) * 0.5f);
+        }
+
+        bool AlignV3Seat(MiraifuRuntimeAvatar avatar)
+        {
+            if (!avatar.TryGetSeatShape(seatWeight, out var hip, out var support, out var shins,
+                out var lowerBack, out var upperBack))
+                return false;
+
+            const float cushionClearance = .005f;
+            Vector3 root = transform.position;
+            Vector3 forward = Quaternion.Euler(0f, sitStandYaw, 0f) * Vector3.forward;
+            float seatLift = measuredSeatY + cushionClearance - support.y;
+            Vector3 atSeat = seatFloor - root;
+            atSeat.y = seatLift;
+            float forwardOffset = Mathf.Max(BenchSeat.BackrestClearance(seatCollider, seatFloor, forward, lowerBack + atSeat),
+                BenchSeat.BackrestClearance(seatCollider, seatFloor, forward, upperBack + atSeat));
+            if (seatFrontEdge > 0f)
+            {
+                float shinOffset = seatFrontEdge + .01f - Vector3.Dot(shins - root, forward);
+                float supportedOffset = seatFrontEdge - .06f * bodyHeightScale - Vector3.Dot(hip - root, forward);
+                forwardOffset = Mathf.Clamp(Mathf.Max(forwardOffset, shinOffset), 0f, Mathf.Max(0f, supportedOffset));
+            }
+
+            float standingHip = standingHipOffset * bodyHeightScale / standingSeatScale;
+            float seatedHip = hip.y + seatLift - seatFloor.y;
+            float lift = root.y + Mathf.Lerp(standingHip, seatedHip, seatWeight) - hip.y;
+            body.position += Vector3.up * lift + forward * (forwardOffset * seatWeight);
+            return true;
         }
 
         static readonly Vector3[] SeatExitOffsets =
@@ -574,11 +631,25 @@ namespace FutureCity
             SetBodySitting(isSitting);
         }
 
+        void SyncBodyHeight()
+        {
+            float scale = importedBody != null ? importedBody.V3HeightScale : 1f;
+            if (scale == bodyHeightScale) return;
+            bodyHeightScale = scale;
+            // Keep the capsule bottom at the actor root for the motor and the bench floor.
+            cc.height = StandingHeight * scale;
+            cc.radius = StandingRadius * scale;
+            cc.center = Vector3.up * (cc.height * 0.5f);
+            cc.skinWidth = StandingSkinWidth * scale;
+        }
+
         void LateUpdate()
         {
             if (cam == null) return;
             float dt = Time.deltaTime;
             SyncBodyAnimator();
+            SyncBodyHeight();
+            groundVisualOffset = 0f;
 
             if (body != null)
             {
@@ -586,14 +657,29 @@ namespace FutureCity
                 {
                     body.localPosition = Vector3.zero;
                     body.rotation = Quaternion.Euler(0f, bodyYaw, 0f);
+                    if (importedBody.HasV3Appearance && !isSitting && !isJumping && cc.isGrounded)
+                    {
+                        // PhysX can rest the capsule one skin width above the floor.
+                        float reach = cc.skinWidth + 0.02f;
+                        var origin = transform.position + Vector3.up * reach;
+                        if (Physics.Raycast(origin, Vector3.down, out var floor, reach * 2f,
+                            ~(1 << PeopleLayer), QueryTriggerInteraction.Ignore))
+                        {
+                            groundVisualOffset = reach - floor.distance;
+                            body.position += Vector3.up * groundVisualOffset;
+                        }
+                    }
                     importedBody.UpdateMotion(planarVel.magnitude, isSitting && seatPhase != SeatPhase.Turning, isJumping);
                     if (isSitting && seatPhase != SeatPhase.Turning)
                     {
                         var runtimeAvatar = body.GetComponentInChildren<MiraifuRuntimeAvatar>();
                         if (runtimeAvatar != null) runtimeAvatar.SetSeatBlend(seatWeight);
+                        if (sitSurfaceY.HasValue)
+                        {
+                            if (runtimeAvatar == null || !AlignV3Seat(runtimeAvatar)) AlignSeatVisual();
+                            if (runtimeAvatar != null) runtimeAvatar.PlantSeatedFeet(seatFloor.y, seatWeight);
+                        }
                     }
-                    if (isSitting && sitSurfaceY.HasValue)
-                        AlignSeatVisual();
                 }
                 else if (bodyAnimator != null)
                 {
@@ -652,7 +738,8 @@ namespace FutureCity
                 cam.fieldOfView = Mathf.Abs(cam.fieldOfView - wantFov) < 0.02f ? wantFov : Mathf.Lerp(cam.fieldOfView, wantFov, 1f - Mathf.Exp(-10f * dt));
 
             // 水平は歩行に追従し、着席・起立時の位置の差と段差の高さはなめらかに吸収する。
-            Vector3 rawPivot = transform.position + Vector3.up * pivotHeight;
+            Vector3 rawPivot = transform.position + Vector3.up * (pivotHeight * bodyHeightScale);
+            bool hadCameraPosition = pivotInit;
             if (!pivotInit) { smoothPivot = rawPivot; pivotInit = true; }
             float pivotFollow = 1f - Mathf.Exp(-12f * dt);
             smoothPivot.x = rawPivot.x + seatCameraOffset.x;
@@ -671,19 +758,120 @@ namespace FutureCity
                 // 肩ごし：注視点を右へずらす（右に壁があれば、ずらす量を減らす）
                 Vector3 right = rot * Vector3.right;
                 float sh = shoulder;
-                if (Physics.SphereCast(smoothPivot, 0.15f, right, out RaycastHit sideHit, shoulder, mask, QueryTriggerInteraction.Ignore))
+                if (CastCamera(smoothPivot, 0.15f, right, shoulder, mask, out var sideHit))
                     sh = Mathf.Max(0f, sideHit.distance - 0.05f);
                 pivot = smoothPivot + right * sh;
             }
             float allowed = smoothDistance;
-            if (Physics.SphereCast(pivot, 0.2f, dir, out RaycastHit hit, smoothDistance, mask, QueryTriggerInteraction.Ignore))
-                allowed = Mathf.Max(0.6f, hit.distance - 0.1f);
+            float clearance = smoothDistance;
+            bool obstructed = CastCamera(pivot, CameraRadius, dir, smoothDistance, mask, out var hit);
+            bool needsPitchClearance = obstructed && hit.distance - 0.1f < minDistance;
+            if (!combat && (needsPitchClearance || cameraPitchOffset != 0f) &&
+                TryGetClearCameraPitch(pivot, mask, hadCameraPosition, needsPitchClearance, dt, out var clearRotation))
+            {
+                rot = clearRotation;
+                dir = rot * Vector3.back;
+                obstructed = false;
+            }
+            else
+            {
+                cameraPitchOffset = 0f;
+            }
+            var occluder = obstructed ? hit.collider : null;
+            if (cameraOccluder != occluder) cameraOcclusionTime = 0f;
+            cameraOccluder = occluder;
+            if (obstructed)
+            {
+                clearance = Mathf.Max(0.6f, hit.distance - 0.1f);
+                // Passing columns can briefly block the avatar while the camera itself has room.
+                cameraOcclusionTime += dt;
+                if (cameraOcclusionTime >= CameraOcclusionDelay) allowed = clearance;
+            }
             float rate = allowed < camDist ? 18f : 4f;
-            camDist = Mathf.Lerp(camDist, allowed, 1f - Mathf.Exp(-rate * dt));
-            if (camDist > allowed + 0.4f) camDist = allowed + 0.4f;   // 壁を大きく突き抜けない
+            float nextDistance = Mathf.Lerp(camDist, allowed, 1f - Mathf.Exp(-rate * dt));
+            if (allowed < smoothDistance)
+                nextDistance = Mathf.Max(nextDistance, camDist - CameraOcclusionApproachSpeed * dt);
+            if (obstructed && nextDistance > clearance &&
+                CameraWouldHitObstacle(pivot + dir * nextDistance, hadCameraPosition, mask))
+                nextDistance = clearance;
+            camDist = nextDistance;
 
             cam.transform.SetPositionAndRotation(pivot + dir * camDist, rot);
             if (body != null) body.gameObject.SetActive(camDist > 0.9f);
+        }
+
+        bool TryGetClearCameraPitch(Vector3 pivot, int mask, bool hadCameraPosition, bool blocked, float dt, out Quaternion rotation)
+        {
+            // A small change in pitch can keep the avatar framed under an overhang.
+            float returning = Mathf.MoveTowards(cameraPitchOffset, 0f, CameraPitchReturnSpeed * dt);
+            if (!blocked && TryCameraPitch(pivot, returning, mask, hadCameraPosition, out rotation))
+                return true;
+            if (cameraPitchOffset != 0f && TryCameraPitch(pivot, cameraPitchOffset, mask, hadCameraPosition, out rotation))
+                return true;
+
+            for (float angle = CameraPitchStep; angle <= CameraPitchSearchRange; angle += CameraPitchStep)
+            {
+                if (TryCameraPitch(pivot, -angle, mask, hadCameraPosition, out rotation) ||
+                    TryCameraPitch(pivot, angle, mask, hadCameraPosition, out rotation))
+                    return true;
+            }
+            rotation = Quaternion.identity;
+            return false;
+        }
+
+        bool TryCameraPitch(Vector3 pivot, float offset, int mask, bool hadCameraPosition, out Quaternion rotation)
+        {
+            float angle = Mathf.Clamp(camPitch + offset, minPitch, maxPitch);
+            rotation = Quaternion.Euler(angle, camYaw, 0f);
+            Vector3 direction = rotation * Vector3.back;
+            if (CastCamera(pivot, CameraRadius, direction, smoothDistance, mask, out _) ||
+                CameraWouldHitObstacle(pivot + direction * smoothDistance, hadCameraPosition, mask))
+                return false;
+            cameraPitchOffset = angle - camPitch;
+            return true;
+        }
+
+        bool IsCameraObstacle(Collider collider)
+        {
+            return collider != cc && !collider.transform.IsChildOf(transform);
+        }
+
+        bool CastCamera(Vector3 origin, float radius, Vector3 direction, float distance, int mask, out RaycastHit nearest)
+        {
+            int count = Physics.SphereCastNonAlloc(origin, radius, direction, cameraHits, distance, mask, QueryTriggerInteraction.Ignore);
+            var hits = cameraHits;
+            if (count == hits.Length)
+            {
+                hits = Physics.SphereCastAll(origin, radius, direction, distance, mask, QueryTriggerInteraction.Ignore);
+                count = hits.Length;
+            }
+            nearest = default;
+            float closestDistance = float.PositiveInfinity;
+            for (int i = 0; i < count; ++i)
+            {
+                var hit = hits[i];
+                if (hit.distance >= closestDistance || !IsCameraObstacle(hit.collider)) continue;
+                nearest = hit;
+                closestDistance = hit.distance;
+            }
+            return closestDistance < float.PositiveInfinity;
+        }
+
+        bool CameraWouldHitObstacle(Vector3 position, bool hadCameraPosition, int mask)
+        {
+            int count = Physics.OverlapSphereNonAlloc(position, CameraRadius, cameraOverlaps, mask, QueryTriggerInteraction.Ignore);
+            var overlaps = cameraOverlaps;
+            if (count == overlaps.Length)
+            {
+                overlaps = Physics.OverlapSphere(position, CameraRadius, mask, QueryTriggerInteraction.Ignore);
+                count = overlaps.Length;
+            }
+            for (int i = 0; i < count; ++i)
+                if (IsCameraObstacle(overlaps[i])) return true;
+            if (!hadCameraPosition) return false;
+            Vector3 travel = position - cam.transform.position;
+            float distance = travel.magnitude;
+            return distance > 0.0001f && CastCamera(cam.transform.position, CameraRadius, travel / distance, distance, mask, out _);
         }
     }
 }

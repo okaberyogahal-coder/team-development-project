@@ -12,6 +12,9 @@ namespace FutureCity
         MiraifuRuntimeAvatarLab lab;
         MiraifuWebAvatarReceiver.WebChoice applied;
         public MiraifuWebAvatarReceiver.WebChoice AppliedChoice => applied == null ? null : JsonUtility.FromJson<MiraifuWebAvatarReceiver.WebChoice>(JsonUtility.ToJson(applied));
+
+        public bool HasV3 => applied != null;
+        public float HeightScale => (applied?.heightPercent ?? MiraifuWebAvatarReceiver.DefaultHeightPercent) / 100f;
         public AvatarMotion Motion => lab == null ? AvatarMotion.Idle : lab.Actor.Motion;
         public bool TryApply(MiraifuWebAvatarReceiver.WebChoice choice,out string error)
         {

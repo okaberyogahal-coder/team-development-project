@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {avatarSaveInput} from '../../shared/account-avatar-save';
-import {DEFAULT_AVATAR_CHOICE} from '../../shared/avatar-types';
+import {BASE_AVATARS, DEFAULT_AVATAR_CHOICE} from '../../shared/avatar-types';
 import {DEFAULT_AVATAR} from '../../shared/demo-profile';
 import {createAvatarHandlers} from '../../server/account/avatar-handler';
 import {ProfileConflictError} from '../../server/account/profile-handler';
@@ -27,6 +27,18 @@ test('account avatar writes use the current session owner and return private res
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('cache-control'), 'no-store');
   assert.deepEqual(saved, {id:'owner',value:appearance,version:0});
+});
+
+test('V3 height preserves the saved model and accepts only whole percentages from 60 to 120', () => {
+  for (const {id} of BASE_AVATARS) {
+    for (const heightPercent of [60, 61, 92, 100, 108, 119, 120]) {
+      const outfit = {...appearance, choice: {...appearance.choice, baseAvatarId: id, heightPercent}};
+      assert.deepEqual(avatarSaveInput({appearance: outfit, version: 0}).appearance, outfit);
+    }
+  }
+  for (const heightPercent of [59, 121, 100.5, '100', null]) {
+    assert.throws(() => avatarSaveInput({appearance: {...appearance, choice: {...appearance.choice, heightPercent}}, version: 0}));
+  }
 });
 
 test('unsigned, changed-owner and cross-origin requests cannot save, and stale versions are reported', async () => {

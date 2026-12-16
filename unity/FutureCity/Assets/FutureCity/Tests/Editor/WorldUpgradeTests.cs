@@ -53,8 +53,7 @@ namespace FutureCity.Tests
             var floor = new Vector3(2f, 0.38f, 3f);
 
             ApproachSeat(player, floor);
-            yield return null;
-            yield return null;
+            yield return AdvanceSimulation(1f);
             bool sat = animator.GetCurrentAnimatorStateInfo(0).IsName("Movement Layer.Sit");
             bool keptController = animator.runtimeAnimatorController == movementController;
             Vector3 playerPosition = root.transform.position;
@@ -106,10 +105,9 @@ namespace FutureCity.Tests
             bool walkedBeforeSitting = PlaysLocomotionClip(animator);
             var seatFloor = new Vector3(2f, 0f, 3f);
             player.Sit(seatFloor, 0f, surfaceY: 0.45f);
-            yield return null;
-            yield return null;
+            yield return AdvanceSimulation(1f);
             player.StandUp();
-            yield return AdvanceSimulation(0.25f);
+            yield return AdvanceSimulation(0.8f);
 
             Vector3 standPosition = root.transform.position;
             player.MoveTo(standPosition + Vector3.forward * 5f);

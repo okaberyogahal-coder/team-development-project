@@ -24,6 +24,8 @@ namespace FutureCity
         bool missingGenderModel;
         V3AvatarAdapter v3;
         public MiraifuWebAvatarReceiver.WebChoice V3Choice => v3 == null ? null : v3.AppliedChoice;
+        public bool HasV3Appearance => v3 != null && v3.HasV3;
+        public float V3HeightScale => v3 != null ? v3.HeightScale : 1f;
         public AvatarMotion V3Motion => v3 == null ? AvatarMotion.Idle : v3.Motion;
         public bool TryApplyV3(MiraifuWebAvatarReceiver.WebChoice choice,out string error)
         {
@@ -190,7 +192,7 @@ namespace FutureCity
 
         public void UpdateMotion(float speed, bool sitting, bool jumping = false)
         {
-            if(V3Choice != null){v3.SetMotion(speed, jumping, sitting);return;}
+            if(HasV3Appearance){v3.SetMotion(speed, jumping, sitting);return;}
             if (animator == null || animator.runtimeAnimatorController == null) return;
             animator.SetFloat(SpeedId, sitting ? 0f : speed);
             animator.SetFloat(WalkRateId, Mathf.Clamp(speed / 1.3f, 0.4f, 2f));

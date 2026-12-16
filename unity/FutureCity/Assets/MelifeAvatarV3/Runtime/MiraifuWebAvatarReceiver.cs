@@ -11,8 +11,13 @@ namespace MiraifuAvatarPrototype
         {
             public string baseAvatarId;
             public int body=-999,face=-999,hair=-999,outerwear=-999,pants=-999,shoes=-999,glasses=-999,accessory=-999,costume=-999;
+            public int heightPercent = DefaultHeightPercent;
             public string hairColor,topColor,pantsColor,skinColor;
         }
+        public const int MinHeightPercent = 60;
+        public const int DefaultHeightPercent = 100;
+        public const int MaxHeightPercent = 120;
+        public static bool IsHeightPercent(int value) => value >= MinHeightPercent && value <= MaxHeightPercent;
         public MiraifuRuntimeAvatarLab lab;
         readonly Dictionary<string,WebChoice> colors=new Dictionary<string,WebChoice>();
         void OnEnable(){lab.Changed+=RefreshColors;}
@@ -35,7 +40,9 @@ namespace MiraifuAvatarPrototype
                 var settings=Convert(web,lab.models.Select(m=>m.modelId));
                 // Validate first: malformed or unsupported choices do not touch the actor.
                 colors[settings.modelId]=web;
-                lab.ApplySettings(settings);RefreshColors(settings);error="";return true;
+                lab.ApplySettings(settings);
+                lab.SetHeightPercent(web.heightPercent);
+                RefreshColors(settings);error="";return true;
             }
             catch(Exception e){error=e.Message;return false;}
         }
@@ -43,6 +50,7 @@ namespace MiraifuAvatarPrototype
         {
             if(web==null||!registeredIds.Contains(web.baseAvatarId))throw new ArgumentException("未登録のbaseAvatarIdです。旧標準IDの自動変換はしません。");
             if(web.body!=0)throw new ArgumentException("bodyは0だけ対応しています。");
+            if(!IsHeightPercent(web.heightPercent))throw new ArgumentOutOfRangeException(nameof(web.heightPercent), $"身長は{MinHeightPercent}〜{MaxHeightPercent}%です。");
             if(web.glasses!=-1||web.accessory!=-1)throw new ArgumentException("現在の候補にはメガネ・小物Meshがありません。glasses/accessoryは-1のみ対応です。");
             CheckColor(web.hairColor,false);CheckColor(web.topColor,false);CheckColor(web.pantsColor,false);CheckColor(web.skinColor,true);
             var value=new AvatarSettings{modelId=web.baseAvatarId,expression=web.face,hair=web.hair,top=web.outerwear,pants=web.pants,shoes=web.shoes,costume=web.costume,skinColor=web.skinColor,hairColor=web.hairColor};

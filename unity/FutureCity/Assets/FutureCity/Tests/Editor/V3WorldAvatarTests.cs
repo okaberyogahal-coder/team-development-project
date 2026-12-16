@@ -6,6 +6,24 @@ namespace FutureCity.Tests
 {
     public class V3WorldAvatarTests
     {
+        [Test]
+        public void WebGlQualityLevelsKeepAllFourAvatarBoneWeights()
+        {
+            var webLevels = QualitySettings.GetActiveQualityLevelsForPlatform("WebGL");
+            Assert.That(webLevels, Is.Not.Empty);
+            int previousLevel = QualitySettings.GetQualityLevel();
+            try
+            {
+                foreach (int level in webLevels)
+                {
+                    QualitySettings.SetQualityLevel(level, false);
+                    Assert.That(QualitySettings.skinWeights, Is.EqualTo(SkinWeights.FourBones).Or.EqualTo(SkinWeights.Unlimited),
+                        $"{QualitySettings.names[level]} must preserve the body and clothing weights when the hips bend.");
+                }
+            }
+            finally { QualitySettings.SetQualityLevel(previousLevel, false); }
+        }
+
         [UnityEngine.TestTools.UnityTest]
         public System.Collections.IEnumerator WalkingBonesKeepMovingAfterThreeCompleteCycles()
         {

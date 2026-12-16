@@ -15,13 +15,26 @@ namespace MiraifuAvatarPrototype
         public float MotionTime=>graph.IsValid()?(float)playable.GetTime():0;
         readonly Dictionary<string,SkinnedMeshRenderer> renderers=new Dictionary<string,SkinnedMeshRenderer>();PlayableGraph graph;AnimationClipPlayable playable;Animator animator;
         AnimationMixerPlayable seatMixer;bool mixingSeat;
+        MiraifuSeatFootPlacement seatFeet;
+        Transform leftFoot, rightFoot;
+        Vector3 leftSole, rightSole;
+        Transform leftThigh, rightThigh, leftKnee, rightKnee;
+        Vector3 seatSupport, seatShins, seatLowerBack, seatUpperBack;
+        bool hasSeatShape;
         public void Initialize(AvatarSettings settings,AvatarMotion motion=AvatarMotion.Idle)
         {
             model.Validate();renderers.Clear();
             foreach(var p in model.parts)foreach(string path in p.paths)
             {var t=string.IsNullOrEmpty(path)?transform:transform.Find(path);if(t==null||!t.TryGetComponent<SkinnedMeshRenderer>(out var r))throw new InvalidOperationException("Rendererが見つかりません: "+path);renderers[path]=r;}
             animator=GetComponentInChildren<Animator>();if(animator==null)throw new InvalidOperationException("Animatorがありません。");
-            animator.enabled=true;animator.applyRootMotion=false;animator.cullingMode=AnimatorCullingMode.AlwaysAnimate;animator.Rebind();Apply(settings);GroundNeutral();SetMotion(motion);
+            animator.enabled=true;animator.applyRootMotion=false;animator.cullingMode=AnimatorCullingMode.AlwaysAnimate;animator.Rebind();Apply(settings);GroundNeutral();CaptureSoles();SetMotion(motion);
+            if (animator.isHuman)
+            {
+                leftThigh = animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+                rightThigh = animator.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+                leftKnee = animator.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
+                rightKnee = animator.GetBoneTransform(HumanBodyBones.RightLowerLeg);
+            }
         }
         void Start(){if(current==null&&model!=null)Initialize(model.defaults);}
         // The close camera can hide the actor. Recreate playback when it becomes visible again.
@@ -33,6 +46,123 @@ namespace MiraifuAvatarPrototype
             finally{Remove(mesh);}
             if(!float.IsInfinity(min))transform.position+=Vector3.up*(floor-min);
         }
+        void CaptureSoles()
+        {
+            if (!animator.isHuman) return;
+            leftFoot = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+            rightFoot = animator.GetBoneTransform(HumanBodyBones.RightFoot);
+            if (leftFoot == null || rightFoot == null) return;
+
+            var shoes = PartRenderer("shoes");
+            var mesh = new Mesh();
+            float leftY = float.PositiveInfinity, rightY = float.PositiveInfinity;
+            try
+            {
+                shoes.BakeMesh(mesh, true);
+                foreach (var vertex in mesh.vertices)
+                {
+                    var point = shoes.transform.TransformPoint(vertex);
+                    if ((point - leftFoot.position).sqrMagnitude < (point - rightFoot.position).sqrMagnitude)
+                    {
+                        if (point.y < leftY) { leftY = point.y; leftSole = leftFoot.InverseTransformPoint(point); }
+                    }
+                    else if (point.y < rightY) { rightY = point.y; rightSole = rightFoot.InverseTransformPoint(point); }
+                }
+            }
+            finally { Remove(mesh); }
+
+            if (float.IsFinite(leftY) && float.IsFinite(rightY))
+            {
+                seatFeet = animator.GetComponent<MiraifuSeatFootPlacement>();
+                if (seatFeet == null) seatFeet = animator.gameObject.AddComponent<MiraifuSeatFootPlacement>();
+            }
+        }
+
+        // Apply the correction after the walker has placed the hips on the seat.
+        public void PlantSeatedFeet(float floorY, float weight)
+        {
+            if (!mixingSeat || !graph.IsValid() || seatFeet == null || weight <= 0f) return;
+            // Let feet hang when the seat is higher than the natural leg reach.
+            float leftLift = Mathf.Clamp(floorY - leftFoot.TransformPoint(leftSole).y, 0f, .18f);
+            float rightLift = Mathf.Clamp(floorY - rightFoot.TransformPoint(rightSole).y, 0f, .18f);
+            if (leftLift > .002f || rightLift > .002f)
+                seatFeet.Solve(leftFoot.position + Vector3.up * leftLift,
+                    rightFoot.position + Vector3.up * rightLift, weight, graph);
+        }
+
+        public bool TryGetHipPosition(out Vector3 hip)
+        {
+            hip = default;
+            if (leftThigh == null || rightThigh == null) return false;
+            hip = (leftThigh.position + rightThigh.position) * 0.5f;
+            return true;
+        }
+
+        public bool TryGetSeatShape(float weight, out Vector3 hip, out Vector3 support, out Vector3 shins,
+            out Vector3 lowerBack, out Vector3 upperBack)
+        {
+            support = shins = lowerBack = upperBack = default;
+            if (!TryGetHipPosition(out hip) || leftKnee == null || rightKnee == null) return false;
+            if (!hasSeatShape)
+            {
+                SetSeatBlend(1f);
+                CaptureSeatShape();
+                SetSeatBlend(weight);
+                TryGetHipPosition(out hip);
+            }
+            support = hip + transform.TransformVector(seatSupport);
+            shins = hip + transform.TransformVector(seatShins);
+            lowerBack = hip + transform.TransformVector(seatLowerBack);
+            upperBack = hip + transform.TransformVector(seatUpperBack);
+            return true;
+        }
+
+        void CaptureSeatShape()
+        {
+            TryGetHipPosition(out var worldHip);
+            Vector3 hip = transform.InverseTransformPoint(worldHip);
+            Vector3 left = transform.InverseTransformPoint(leftKnee.position);
+            Vector3 right = transform.InverseTransformPoint(rightKnee.position);
+            Vector3 knee = (left.z < right.z ? left : right) - hip;
+            seatShins = knee + Vector3.back * .055f;
+            seatSupport = new Vector3(0f, float.PositiveInfinity, 0f);
+            seatLowerBack = new Vector3(0f, .10f, -.08f);
+            seatUpperBack = new Vector3(0f, .28f, -.08f);
+
+            // Sample the posed, visible clothes and body once per appearance in avatar space.
+            var mesh = new Mesh();
+            try
+            {
+                foreach (var part in model.parts)
+                {
+                    if (part.key == "face" || part.key == "hair" || part.key == "shoes") continue;
+                    foreach (string path in part.paths)
+                    {
+                        var renderer = renderers[path];
+                        if (!renderer.enabled) continue;
+                        renderer.BakeMesh(mesh, true);
+                        var toHip = transform.worldToLocalMatrix * renderer.transform.localToWorldMatrix;
+                        foreach (var vertex in mesh.vertices)
+                        {
+                            Vector3 p = toHip.MultiplyPoint3x4(vertex) - hip;
+                            if (Mathf.Abs(p.x) < .24f && p.z > -.24f && p.z < .13f &&
+                                p.y > -.22f && p.y < .04f && p.y < seatSupport.y)
+                                seatSupport = p;
+                            if (Mathf.Abs(p.x) < .30f && p.y < knee.y - .10f && p.y > knee.y - .22f &&
+                                p.z > knee.z - .15f && p.z < seatShins.z)
+                                seatShins = p;
+                            if (Mathf.Abs(p.x) >= .34f || p.y < .025f || p.y > .48f) continue;
+                            if (p.y < .22f && p.z < seatLowerBack.z) seatLowerBack = p;
+                            if (p.y >= .22f && p.z < seatUpperBack.z) seatUpperBack = p;
+                        }
+                    }
+                }
+            }
+            finally { Remove(mesh); }
+            if (!float.IsFinite(seatSupport.y)) seatSupport = Vector3.down * (0.08f * animator.humanScale);
+            hasSeatShape = true;
+        }
+
         public void Apply(AvatarSettings settings)
         {
             if(settings==null||settings.modelId!=model.modelId)throw new ArgumentException("モデルIDが一致しません。");settings.Validate();
@@ -58,6 +188,7 @@ namespace MiraifuAvatarPrototype
                 {ColorUtility.TryParseHtmlString(c.color,out var color);var block=new MaterialPropertyBlock();block.SetTexture("_BaseMap",Texture2D.whiteTexture);block.SetTexture("_MainTex",Texture2D.whiteTexture);block.SetColor("_BaseColor",color);block.SetColor("_Color",color);c.r.SetPropertyBlock(block);}
             }
             current=settings.Copy(); // No Animator.Rebind or bone transform edits when switching parts.
+            hasSeatShape = false;
         }
         public SkinnedMeshRenderer PartRenderer(string key,int index=0)=>renderers[model.parts.Single(p=>p.key==key).paths[index]];
         public void SetMotion(AvatarMotion motion)
@@ -82,8 +213,8 @@ namespace MiraifuAvatarPrototype
             {
                 if(graph.IsValid())graph.Destroy();
                 graph=PlayableGraph.Create("Runtime Avatar Seat Transition");graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
-                var standing=AnimationClipPlayable.Create(graph,model.idle);standing.SetApplyFootIK(false);
-                playable=AnimationClipPlayable.Create(graph,Resources.Load<AnimationClip>("FutureCityAvatars/SitIdle"));playable.SetApplyFootIK(false);
+                var standing=AnimationClipPlayable.Create(graph,model.idle);standing.SetApplyFootIK(false);standing.SetApplyPlayableIK(seatFeet != null);
+                playable=AnimationClipPlayable.Create(graph,Resources.Load<AnimationClip>("FutureCityAvatars/SitIdle"));playable.SetApplyFootIK(false);playable.SetApplyPlayableIK(seatFeet != null);
                 seatMixer=AnimationMixerPlayable.Create(graph,2);graph.Connect(standing,0,seatMixer,0);graph.Connect(playable,0,seatMixer,1);
                 var output=AnimationPlayableOutput.Create(graph,"Avatar",animator);output.SetSourcePlayable(seatMixer);
                 Motion=AvatarMotion.Sit;mixingSeat=true;graph.Play();

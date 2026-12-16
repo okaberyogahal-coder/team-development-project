@@ -25,6 +25,11 @@ namespace MiraifuAvatarPrototype
             if(Actor==null||Actor.model.modelId!=settings.modelId)SwitchModel(settings.modelId);Actor.Apply(settings);memory[settings.modelId]=Actor.Current.Copy();Changed?.Invoke(Actor.Current.Copy());
         }
         public bool TryApplySettings(AvatarSettings settings,out string error){try{ApplySettings(settings);error="";return true;}catch(Exception e){error=e.Message;return false;}}
+        // GroundNeutral aligns the model to the anchor before we scale around that floor.
+        public void SetHeightPercent(int heightPercent)
+        {
+            if (Actor != null) (anchor != null ? anchor : transform).localScale = Vector3.one * (heightPercent / 100f);
+        }
         public void SetMotion(AvatarMotion value){if(!Enum.IsDefined(typeof(AvatarMotion),value))throw new ArgumentOutOfRangeException(nameof(value));motion=value;Actor?.SetMotion(value);}
         public void ApplyJson(string prototypeJson)=>ApplySettings(JsonUtility.FromJson<AvatarSettings>(prototypeJson));
         static void Remove(UnityEngine.Object value){if(Application.isPlaying)UnityEngine.Object.Destroy(value);else UnityEngine.Object.DestroyImmediate(value);}

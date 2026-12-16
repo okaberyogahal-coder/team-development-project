@@ -12,6 +12,14 @@ export const BASE_AVATARS = [
   { id: 'elderly-man', label: 'シニアの男性', available: false },
 ] as const;
 
+export const MIN_AVATAR_HEIGHT_PERCENT = 60;
+export const DEFAULT_AVATAR_HEIGHT_PERCENT = 100;
+export const MAX_AVATAR_HEIGHT_PERCENT = 120;
+export function isAvatarHeightPercent(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value)
+    && value >= MIN_AVATAR_HEIGHT_PERCENT && value <= MAX_AVATAR_HEIGHT_PERCENT;
+}
+
 export interface AvatarChoice {
   baseAvatarId: string;
   body: number;
@@ -23,6 +31,7 @@ export interface AvatarChoice {
   glasses: number;
   accessory: number;
   costume: number;
+  heightPercent?: number;
   hairColor: string;
   topColor: string;
   pantsColor: string;
@@ -115,6 +124,10 @@ export function restoreAvatarChoice(value: unknown): { choice: AvatarChoice; adj
     const options = key === 'body' ? [0] : AVATAR_OPTIONS[key].map(option => option.value);
     if (saved[key] === undefined) continue;
     if (typeof saved[key] === 'number' && options.includes(saved[key])) choice[key] = saved[key];
+    else adjusted = true;
+  }
+  if (saved.heightPercent !== undefined) {
+    if (isAvatarHeightPercent(saved.heightPercent)) choice.heightPercent = saved.heightPercent;
     else adjusted = true;
   }
   if (saved.costume !== undefined) {

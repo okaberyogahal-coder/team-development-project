@@ -101,9 +101,68 @@
   min-height: 480px;
   position: relative;
   background: linear-gradient(180deg, #d8eefc 0%, #f0f7fb 100%);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.avatar-preview-stage {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.avatar-height-controls {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: clamp(4px, 1vw, 12px);
+  translate: 0 -50%;
+  box-sizing: border-box;
+  max-height: calc(100% - 8px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  background: rgb(247 251 254 / .94);
+  border: 1px solid #d0e3ec;
+  border-radius: 14px;
+  color: #153b78;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.avatar-height-controls label {
+  font-variant-numeric: tabular-nums;
+}
+
+.avatar-height-controls input {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  inline-size: clamp(60px, 28dvh, 15rem);
+  min-inline-size: 60px;
+  block-size: 44px;
+  margin: 0;
+  accent-color: #2563eb;
+  touch-action: none;
+  pointer-events: auto;
+}
+
+.avatar-height-controls .avatar-btn-secondary {
+  min-height: 36px;
+  padding: 3px 7px;
+  font-size: 11px;
+  pointer-events: auto;
+}
+
+.avatar-height-controls button:disabled {
+  opacity: .55;
+  cursor: default;
 }
 
 .avatar-preview-iframe {
@@ -587,7 +646,7 @@
  .avatar-v3-page .avatar-editor-section { padding: 8px 10px; border-radius: 16px; }
 }
 @media (max-width: 600px) and (orientation: portrait) {
- .avatar-v3-page .avatar-main-container { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(100px, 23dvh) minmax(0, 1fr); }
+ .avatar-v3-page .avatar-main-container { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(192px, 28dvh) minmax(0, 1fr); }
  .avatar-v3-page .avatar-steps { grid-column: 1; }
  .avatar-v3-page .avatar-preview-header { padding: 4px 8px; flex-wrap: nowrap; gap: 4px; }
  .avatar-v3-page .avatar-presets { gap: 3px; }

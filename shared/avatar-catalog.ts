@@ -4,6 +4,7 @@ export interface AvatarCatalog {
   models: { id: string; defaults: AvatarChoice }[];
   partCounts: Record<string, number>;
   skinColorSupported: boolean;
+  heightSupported: boolean;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -30,5 +31,5 @@ export function readAvatarCatalog(value: unknown): AvatarCatalog | null {
       .every(key => choice[key] === -1 || choice[key] < (partCounts[key] ?? 0));
     if (supported && !models.some(entry => entry.id === model.id)) models.push({ id: model.id, defaults: choice });
   }
-  return { models, partCounts, skinColorSupported: value.skinColorSupported === true };
+  return { models, partCounts, skinColorSupported: value.skinColorSupported === true, heightSupported: value.heightSupported === true };
 }
