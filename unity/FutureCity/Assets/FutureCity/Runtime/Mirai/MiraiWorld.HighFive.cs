@@ -40,6 +40,10 @@ namespace FutureCity
             if (!a.Ready || !b.Ready) return;
             StopHighFives(from);
             StopHighFives(to);
+            StopEmote(from);
+            StopEmote(to);
+            string myId = webSession?.profile?.userId;
+            if (!string.IsNullOrEmpty(myId) && (from == myId || to == myId)) StopEmote(SelfEmoteKey);
             highFives.Add(new HighFive { from = from, to = to, a = a, b = b, started = Time.unscaledTime });
         }
 

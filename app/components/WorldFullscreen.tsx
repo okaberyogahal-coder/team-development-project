@@ -6,6 +6,7 @@ import {PlazaPeople} from "./PlazaPeople";
 import {PlazaCallDock} from "./PlazaCallDock";
 import {PlazaSpeechBar} from "./PlazaSpeechBar";
 import {PlazaWorldHud} from "./PlazaWorldHud";
+import {PlazaPhotoOverlay, PlazaQuickTools} from "./PlazaEmotePhoto";
 import {usePlazaWorld} from './usePlazaWorld';
 import {usePlazaCall} from './usePlazaCall';
 import {useCallback,useEffect,useRef,useState,type ReactNode} from 'react';
@@ -15,6 +16,7 @@ import {
  type PlazaHostHudAction,
  type PlazaHostHudState,
 } from '../../shared/plaza-hud';
+import type {PlazaEmoteId} from '../../shared/plaza-world';
 
 export type SessionHeader={authenticated:boolean;ownerId:string|null;state:string;status:string;avatarId:string|null;busy:boolean;canRetry:boolean;error:string};
 const initialHeader:SessionHeader={authenticated:false,ownerId:null,state:'loading',status:'ログイン状態を確認中…',avatarId:null,busy:false,canRetry:false,error:''};
@@ -34,6 +36,12 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
  const [hudState,setHudState]=useState<PlazaHostHudState|null>(null);
+ const [photoMode,setPhotoMode]=useState(false);
+ const [photoHideLabels,setPhotoHideLabels]=useState(true);
+ const [photoCapturing,setPhotoCapturing]=useState(false);
+ const [photoFlashSeq,setPhotoFlashSeq]=useState(0);
+ const [capturedPhotoUrl,setCapturedPhotoUrl]=useState<string|null>(null);
+ const captureTimeoutRef=useRef<number|undefined>(undefined);
  const [session,setSession]=useState<SessionHeader>(()=>{
   if(!initialSession)return initialHeader;
   return {...initialSession,avatarId:initialSession.avatarId&&avatars.includes(initialSession.avatarId)?initialSession.avatarId:null};
@@ -68,12 +76,40 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
   frame.contentWindow?.postMessage({type:'melife:focus-canvas'},window.location.origin);
  },[getFrame]);
  const focusCanvasIfWorldActive=useCallback(()=>{
-  if(viewer.current?.querySelector('dialog[open], .plaza-hud-scrim'))return;
+  if(viewer.current?.querySelector('dialog[open], .plaza-hud-scrim, .plaza-photo-preview-scrim'))return;
   focusCanvas();
  },[focusCanvas]);
  const sendHudAction=useCallback((action:PlazaHostHudAction)=>{
   getFrame()?.contentWindow?.postMessage({type:'melife:hud-action',action},window.location.origin);
  },[getFrame]);
+ const playEmote=useCallback((emote:PlazaEmoteId)=>{
+  getFrame()?.contentWindow?.postMessage({type:'melife:play-emote',emote},window.location.origin);
+  world?.sendEmote(emote);
+ },[getFrame,world]);
+ const openPhotoMode=useCallback(()=>{
+  setCapturedPhotoUrl(null);
+  setPhotoCapturing(false);
+  setPhotoMode(true);
+  focusCanvas();
+ },[focusCanvas]);
+ const exitPhotoMode=useCallback(()=>{
+  if(captureTimeoutRef.current!==undefined){window.clearTimeout(captureTimeoutRef.current);captureTimeoutRef.current=undefined;}
+  setPhotoMode(false);
+  setPhotoCapturing(false);
+  setCapturedPhotoUrl(null);
+  focusCanvas();
+ },[focusCanvas]);
+ const capturePhoto=useCallback(()=>{
+  if(photoCapturing)return;
+  setPhotoCapturing(true);
+  setPhotoFlashSeq(n=>n+1);
+  getFrame()?.contentWindow?.postMessage({type:'melife:capture-photo',hideWorldLabels:photoHideLabels},window.location.origin);
+  if(captureTimeoutRef.current!==undefined)window.clearTimeout(captureTimeoutRef.current);
+  captureTimeoutRef.current=window.setTimeout(()=>{
+   captureTimeoutRef.current=undefined;
+   setPhotoCapturing(false);
+  },6000);
+ },[getFrame,photoCapturing,photoHideLabels]);
  function sessionCommand(action:'logout'|'retry'){
   getFrame()?.contentWindow?.postMessage({type:'melife:host-session-command',action},window.location.origin);
  }
@@ -96,6 +132,12 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
    if(data?.type==='melife:hud-state'){
     const parsed=normalizePlazaHostHudState(data.state);
     if(parsed)setHudState(parsed);
+    return;
+   }
+   if(data?.type==='melife:photo-captured'&&typeof data.dataUrl==='string'&&data.dataUrl.startsWith('data:image/png;base64,')){
+    if(captureTimeoutRef.current!==undefined){window.clearTimeout(captureTimeoutRef.current);captureTimeoutRef.current=undefined;}
+    setPhotoCapturing(false);
+    setCapturedPhotoUrl(data.dataUrl);
     return;
    }
    if(data?.type!=='melife:session-header'||typeof data.authenticated!=='boolean'||typeof data.status!=='string'||data.status.length>80||typeof data.busy!=='boolean'||typeof data.canRetry!=='boolean'||typeof data.error!=='string'||data.error.length>200||!['loading','authenticated','guest','unavailable'].includes(data.state))return;
@@ -134,6 +176,17 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
   syncOcclusion();
   return()=>observer.disconnect();
  },[getFrame]);
+ useEffect(()=>{
+  if(photoMode)document.documentElement.dataset.plazaPhoto='1';
+  else delete document.documentElement.dataset.plazaPhoto;
+  getFrame()?.contentWindow?.postMessage({type:'melife:photo-mode',active:photoMode,hideWorldLabels:photoHideLabels},window.location.origin);
+  return()=>{delete document.documentElement.dataset.plazaPhoto;};
+ },[photoMode,photoHideLabels,getFrame]);
+ useEffect(()=>{
+  return()=>{
+   if(captureTimeoutRef.current!==undefined)window.clearTimeout(captureTimeoutRef.current);
+  };
+ },[]);
  useEffect(()=>{
   const MOVE_CODES=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyQ','KeyE','KeyR']);
   function onFocusRequest(){
@@ -184,7 +237,7 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
   }catch{setError('全画面表示を切り替えられませんでした。もう一度お試しください。');}
   finally{pending.current=false;setBusy(false);}
  }
- return <div ref={viewer} className="world-viewer">
+ return <div ref={viewer} className={`world-viewer${photoMode ? ' is-photo-mode' : ''}`}>
   <header className="world-viewer-toolbar">
    <h1 className="sr-only">ミライフ ワールド</h1>
    <Logo priority/>
@@ -231,6 +284,28 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
     speechLog={world.speechLog}
     sendSpeech={world.sendSpeech}
     focusCanvas={focusCanvas}
+   />
+  )}
+  {hudState?.panel==='None'&&!photoMode&&(
+   <PlazaQuickTools
+    hasSpeechBar={Boolean(session.ownerId&&world)}
+    onEmote={playEmote}
+    onOpenPhotoMode={openPhotoMode}
+    onFocusCanvas={focusCanvas}
+   />
+  )}
+  {photoMode&&(
+   <PlazaPhotoOverlay
+    hideWorldLabels={photoHideLabels}
+    capturing={photoCapturing}
+    flashSeq={photoFlashSeq}
+    capturedUrl={capturedPhotoUrl}
+    onToggleLabels={()=>setPhotoHideLabels(prev=>!prev)}
+    onEmote={playEmote}
+    onCapture={capturePhoto}
+    onClearCapture={()=>setCapturedPhotoUrl(null)}
+    onExit={exitPhotoMode}
+    onFocusCanvas={focusCanvas}
    />
   )}
   {session.ownerId&&<PlazaPeople key={session.ownerId} ownerId={session.ownerId} liveIds={world?.ids} kicked={world?.kicked} selection={world?.selection} highFive={world?.highFive} inRoom={Boolean(world?.currentRoomId)} onFocusCanvas={focusCanvasIfWorldActive}/>}

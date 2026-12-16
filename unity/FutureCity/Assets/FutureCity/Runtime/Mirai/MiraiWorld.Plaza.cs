@@ -49,7 +49,7 @@ namespace FutureCity
         [Serializable]
         sealed class PlazaUpdate
         {
-            public string type, id, fromId, toId, roomId, requestId, code, message, text;
+            public string type, id, fromId, toId, roomId, requestId, code, message, text, emote;
             public PlazaPeer[] peers;
             public PlazaPeer peer;
             public PlazaPose pose;
@@ -284,6 +284,7 @@ namespace FutureCity
             {
                 case "high-five": StartHighFive(update.fromId, update.toId); break;
                 case "speech": ShowSpeechBubble(update.id, update.text); break;
+                case "emote": StartPeerEmote(update.id, update.emote); break;
                 case "snapshot":
                     ClearPlazaAvatars();
                     if (update.peers != null)
@@ -413,6 +414,7 @@ namespace FutureCity
         void RemovePlazaAvatar(string id)
         {
             if (id == null || !plazaAvatars.Remove(id, out var avatar)) return;
+            StopEmote(id);
             StopHighFives(id);
             RemoveSpeechBubble(id);
             DestroyPlazaAvatar(avatar);
@@ -427,6 +429,7 @@ namespace FutureCity
 
         void ClearPlazaAvatars()
         {
+            StopAllEmotes();
             StopHighFives();
             ClearSpeechBubbles();
             foreach (var avatar in plazaAvatars.Values) DestroyPlazaAvatar(avatar);
@@ -536,6 +539,7 @@ namespace FutureCity
                     avatar.imported.UpdateMotion(avatar.smoothAnimSpeed, targetAction == 2, targetAction == 1);
                 }
             }
+            AnimateEmotes();
             AnimateHighFives();
 #if UNITY_WEBGL && !UNITY_EDITOR
             if (!PlazaSessionReady || now < sendPlazaPoseAt) return;

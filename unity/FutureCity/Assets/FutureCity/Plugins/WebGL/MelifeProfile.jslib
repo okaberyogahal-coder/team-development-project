@@ -16,5 +16,8 @@ mergeInto(LibraryManager.library, {
   },
   MelifeHudState: function(json) {
     window.parent.postMessage({type: 'melife:hud-state', state: JSON.parse(UTF8ToString(json))}, window.location.origin);
+  },
+  MelifePhotoCaptured: function(base64Png) {
+    window.parent.postMessage({type: 'melife:photo-captured', dataUrl: 'data:image/png;base64,' + UTF8ToString(base64Png)}, window.location.origin);
   }
 });
