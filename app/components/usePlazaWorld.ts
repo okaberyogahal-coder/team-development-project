@@ -1,7 +1,26 @@
 'use client';
 
 import {useEffect, useRef, useState, type RefObject} from 'react';
-import {plazaWorldPath, readWorldPose, type WorldMessage, type WorldPose} from '../../shared/plaza-world';
+import {
+  emptyRoomCounts,
+  isPlazaRoomId,
+  type PlazaRoomCounts,
+  type PlazaRoomId,
+} from '../../shared/plaza-rooms';
+import {
+  plazaWorldPath,
+  readWorldPose,
+  type ClientWorldMessage,
+  type PlazaCallCredentials,
+  type PlazaCallUnavailableReason,
+  type WorldMessage,
+  type WorldPose,
+} from '../../shared/plaza-world';
+
+export type PlazaCallUnavailable = {
+  reason: PlazaCallUnavailableReason;
+  message: string;
+};
 
 type WorldState = {
   ownerId: string;
@@ -13,6 +32,13 @@ type WorldState = {
   canReconnect: boolean;
   reconnectLabel: string;
   reconnect: () => void;
+  currentRoomId: PlazaRoomId | null;
+  roomCounts: PlazaRoomCounts;
+  callCredentials: PlazaCallCredentials | null;
+  callUnavailable: PlazaCallUnavailable | null;
+  leaveRoom: () => void;
+  retryCall: () => void;
+  publishSpeakers: (ids: string[]) => void;
 };
 
 function normalizeUnityPose(raw: unknown): WorldPose | null {
@@ -29,6 +55,9 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
   const [state, setState] = useState<WorldState | null>(null);
   const lastPoseRef = useRef<WorldPose | null>(null);
   const reconnectRef = useRef<() => void>(() => {});
+  const leaveRoomRef = useRef<() => void>(() => {});
+  const retryCallRef = useRef<() => void>(() => {});
+  const publishSpeakersRef = useRef<(ids: string[]) => void>(() => {});
 
   // Always capture Unity's latest pose (even before ownerId resolves or across account switches)
   // so stationary players connect to WebSocket immediately when authenticated.
@@ -69,6 +98,11 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
     let pose: WorldPose | null = lastPoseRef.current;
     let sent = '';
     let blockedReason: null | 'auth' | 'kicked' = null;
+    let currentRoomId: PlazaRoomId | null = null;
+    let roomCounts: PlazaRoomCounts = emptyRoomCounts();
+    let callCredentials: PlazaCallCredentials | null = null;
+    let callUnavailable: PlazaCallUnavailable | null = null;
+    let clientRequestSeq = 0;
 
     let cachedFrame: HTMLIFrameElement | null = null;
     const frame = () => {
@@ -76,6 +110,69 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
       cachedFrame = root.querySelector('iframe');
       return cachedFrame;
     };
+
+    function sendClientMessage(message: ClientWorldMessage): boolean {
+      if (socket?.readyState !== WebSocket.OPEN) return false;
+      socket.send(JSON.stringify(message));
+      return true;
+    }
+
+    function render(message: WorldMessage | {type: 'forceLeaveRoom'}) {
+      frame()?.contentWindow?.postMessage({type: 'melife:plaza-world', message}, window.location.origin);
+    }
+
+    function publishSpeakers(speakerIds: string[]) {
+      frame()?.contentWindow?.postMessage({type: 'melife:plaza-speakers', ids: speakerIds}, window.location.origin);
+    }
+
+    function publish() {
+      setState({
+        ownerId: ownerId!,
+        ids: rosterReady ? new Set(ids) : null,
+        selection,
+        status,
+        statusTone,
+        kicked: blockedReason === 'kicked',
+        canReconnect: blockedReason !== null || (Boolean(status) && retry !== undefined),
+        reconnectLabel: blockedReason === 'kicked' ? 'こちらで再接続' : '今すぐ再接続',
+        reconnect: () => reconnectRef.current(),
+        currentRoomId,
+        roomCounts: {...roomCounts},
+        callCredentials,
+        callUnavailable,
+        leaveRoom: () => leaveRoomRef.current(),
+        retryCall: () => retryCallRef.current(),
+        publishSpeakers: speakerIds => publishSpeakersRef.current(speakerIds),
+      });
+    }
+
+    function leaveRoomFromHost() {
+      const wasInRoom = currentRoomId !== null;
+      currentRoomId = null;
+      callCredentials = null;
+      callUnavailable = null;
+      publishSpeakers([]);
+      const reqId = `host-leave-${++clientRequestSeq}`;
+      sendClientMessage({type: 'leaveRoom', requestId: reqId});
+      if (wasInRoom) render({type: 'forceLeaveRoom'});
+      publish();
+    }
+
+    function retryCallToken() {
+      if (!currentRoomId) return;
+      callCredentials = null;
+      callUnavailable = null;
+      publish();
+      const reqId = `call-retry-${++clientRequestSeq}`;
+      if (!sendClientMessage({type: 'requestCallToken', requestId: reqId})) {
+        callUnavailable = {
+          reason: 'token_error',
+          message: '広場の通信に接続中です。少し待ってから再接続してください。',
+        };
+        publish();
+      }
+    }
+
     function reconnectNow() {
       if (socket) return;
       blockedReason = null;
@@ -89,26 +186,16 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
       publish();
       connect();
     }
+
     reconnectRef.current = reconnectNow;
-    function publish() {
-      setState({
-        ownerId: ownerId!,
-        ids: rosterReady ? new Set(ids) : null,
-        selection,
-        status,
-        statusTone,
-        kicked: blockedReason === 'kicked',
-        canReconnect: blockedReason !== null || (Boolean(status) && retry !== undefined),
-        reconnectLabel: blockedReason === 'kicked' ? 'こちらで再接続' : '今すぐ再接続',
-        reconnect: () => reconnectRef.current(),
-      });
-    }
-    function render(message: WorldMessage) {
-      frame()?.contentWindow?.postMessage({type: 'melife:plaza-world', message}, window.location.origin);
-    }
+    leaveRoomRef.current = leaveRoomFromHost;
+    retryCallRef.current = retryCallToken;
+    publishSpeakersRef.current = publishSpeakers;
+
     function notifyWsConnected(connected: boolean, kicked = false) {
       frame()?.contentWindow?.postMessage({type: 'melife:ws-connected', connected, kicked}, window.location.origin);
     }
+
     function sendPose() {
       if (!pose || socket?.readyState !== WebSocket.OPEN) return;
       if (socket.bufferedAmount > 8192) {
@@ -128,6 +215,7 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
       const data = JSON.stringify(payload);
       if (sent !== data) { socket.send(data); sent = data; }
     }
+
     function connect() {
       if (!pose || socket || blockedReason !== null || retry !== undefined) return;
       const url = new URL(plazaWorldPath, window.location.href);
@@ -153,19 +241,79 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
           case 'snapshot':
             ids.clear();
             for (const peer of message.peers) ids.add(peer.id);
+            roomCounts = message.roomCounts ? {...message.roomCounts} : emptyRoomCounts();
+            currentRoomId = message.currentRoomId ?? null;
+            callCredentials = null;
+            callUnavailable = null;
             delay = 500;
             status = '';
             statusTone = 'info';
             rosterReady = true;
             notifyWsConnected(true, false);
-            break;
-          case 'joined': ids.add(message.peer.id); break;
-          case 'left': ids.delete(message.id); break;
+            render(message);
+            publish();
+            return;
+          case 'joined':
+            ids.add(message.peer.id);
+            render(message);
+            publish();
+            return;
+          case 'left':
+            ids.delete(message.id);
+            render(message);
+            publish();
+            return;
           case 'pose':
-          case 'poses': break;
+          case 'poses':
+            render(message);
+            return;
+          case 'peerRoom':
+            return;
+          case 'roomCounts':
+            roomCounts = {...message.counts};
+            render(message);
+            publish();
+            return;
+          case 'roomChanged': {
+            roomCounts = {...message.counts};
+            const changed = currentRoomId !== message.roomId;
+            currentRoomId = message.roomId;
+            if (currentRoomId === null || changed) {
+              callCredentials = null;
+              callUnavailable = null;
+              publishSpeakers([]);
+            }
+            render(message);
+            publish();
+            return;
+          }
+          case 'roomError':
+            roomCounts = {...message.counts};
+            render(message);
+            publish();
+            return;
+          case 'callCredentials':
+            // Never forward LiveKit JWT credentials into the Unity iframe.
+            if (message.roomId === currentRoomId) {
+              callCredentials = {
+                roomId: message.roomId,
+                url: message.url,
+                token: message.token,
+                livekitRoom: message.livekitRoom,
+                expiresAt: message.expiresAt,
+              };
+              callUnavailable = null;
+              publish();
+            }
+            return;
+          case 'callUnavailable':
+            if (message.roomId === currentRoomId) {
+              callCredentials = null;
+              callUnavailable = {reason: message.reason, message: message.message};
+              publish();
+            }
+            return;
         }
-        render(message);
-        if (message.type !== 'pose' && message.type !== 'poses') publish();
       });
       current.addEventListener('close', ({code}) => {
         if (socket !== current) return;
@@ -176,6 +324,11 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
         ids.clear();
         rosterReady = false;
         selection = null;
+        currentRoomId = null;
+        roomCounts = emptyRoomCounts();
+        callCredentials = null;
+        callUnavailable = null;
+        publishSpeakers([]);
         if (!opened && code === 1006) {
           consecutiveFailedUpgrades++;
           if (consecutiveFailedUpgrades >= 3) {
@@ -210,6 +363,7 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
         publish();
       });
     }
+
     function receive(event: MessageEvent) {
       if (event.origin !== window.location.origin || event.source !== frame()?.contentWindow) return;
       if (event.data?.type === 'melife:plaza-pose') {
@@ -224,10 +378,37 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
         selection = {id: event.data.id};
         publish();
       }
+      if (event.data?.type === 'melife:plaza-room') {
+        const action = event.data.action;
+        const requestId = typeof event.data.requestId === 'string' && /^[a-zA-Z0-9._-]{1,64}$/.test(event.data.requestId)
+          ? event.data.requestId
+          : `unity-${++clientRequestSeq}`;
+        if (action === 'enter' && isPlazaRoomId(event.data.roomId)) {
+          const sentOk = sendClientMessage({type: 'enterRoom', roomId: event.data.roomId, requestId});
+          if (!sentOk) {
+            render({
+              type: 'roomError',
+              requestId,
+              code: 'busy',
+              message: '広場の通信に接続中です。少し待ってからもう一度お試しください。',
+              roomId: currentRoomId,
+              counts: {...roomCounts},
+            });
+          }
+        } else if (action === 'leave') {
+          currentRoomId = null;
+          callCredentials = null;
+          callUnavailable = null;
+          publishSpeakers([]);
+          sendClientMessage({type: 'leaveRoom', requestId});
+          publish();
+        }
+      }
       if (event.data?.type === 'melife:session-header' && event.data.authenticated === true && event.data.ownerId === ownerId && blockedReason === 'auth') {
         reconnectNow();
       }
     }
+
     function disconnect(clearCachedPose = false) {
       window.clearTimeout(retry);
       retry = undefined;
@@ -243,9 +424,15 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
       sent = '';
       ids.clear();
       selection = null;
+      currentRoomId = null;
+      roomCounts = emptyRoomCounts();
+      callCredentials = null;
+      callUnavailable = null;
+      publishSpeakers([]);
       notifyWsConnected(false, false);
       render({type: 'snapshot', peers: []});
     }
+
     function reloaded(event: Event) {
       if (event.target !== frame()) return;
       cachedFrame = event.target as HTMLIFrameElement;
