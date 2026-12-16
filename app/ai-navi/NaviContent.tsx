@@ -278,8 +278,34 @@ export function NaviContent({loginDestination = 'ai-navi', initialData = null, l
       }}>再読み込み</button>
     </div>
   </div>;
-  if (!data) return <div className={`navi-content navi-layout-${layout}`}>
-    <div className="navi-card navi-state-card"><p role="status">{error || '学習データを読み込み中…'}</p></div>
+  if (!data) return <div className={`navi-content navi-layout-${layout}`} role="status" aria-busy="true">
+    <span className="sr-only">{error || '学習データを読み込み中…'}</span>
+    <div className="navi-controls" aria-hidden="true">
+      <div className="sk-card">
+        <span className="sk-bone" style={{width: 128, height: 22}} />
+        <span className="sk-bone" style={{width: '100%', height: 50}} />
+        <span className="sk-bone" style={{width: '100%', height: 50}} />
+        <span className="sk-bone" style={{width: '100%', height: 50}} />
+        <span className="sk-bone is-accent" style={{width: '100%', height: 46, marginTop: 4}} />
+      </div>
+      <div className="sk-card" style={{padding: '14px 18px'}}>
+        <div className="sk-row-between">
+          <span className="sk-bone" style={{width: 150, height: 16}} />
+          <span className="sk-bone is-pill" style={{width: 112, height: 16}} />
+        </div>
+      </div>
+    </div>
+    <div className="navi-stage" aria-hidden="true">
+      <div className="sk-card" style={{minHeight: layout === 'panel' ? 136 : 196, justifyContent: 'center', alignItems: 'center'}}>
+        <span className="sk-bone is-circle" style={{width: 56, height: 56}} />
+        <span className="sk-bone is-pill" style={{width: 184, height: 14}} />
+      </div>
+      <div className="sk-card">
+        <span className="sk-bone" style={{width: 210, height: 22}} />
+        <span className="sk-bone" style={{width: '94%', height: 14}} />
+        <span className="sk-bone" style={{width: '76%', height: 14}} />
+      </div>
+    </div>
   </div>;
 
   const hasEvidence = hasNaviEvidence('discover', data);
@@ -389,26 +415,45 @@ export function NaviContent({loginDestination = 'ai-navi', initialData = null, l
       onSelectSuggestion={handleSelectConstellation}
       compact={layout === 'panel'}
     />
-    {pending && <div className="navi-card navi-loading-card">
-      <div className="navi-loading-mascot" aria-hidden="true">
-        <Image src="/images/plaza-navi-pet.webp" alt="" width={60} height={70} unoptimized />
-      </div>
-      <div className="navi-loading-body">
-        <div className="navi-loading-head">
-          <span className="navi-spinner" aria-hidden="true" />
-          <strong>テーマを考えています…</strong>
+    {pending && <>
+      <div className="navi-card navi-loading-card">
+        <div className="navi-loading-mascot" aria-hidden="true">
+          <Image src="/images/plaza-navi-pet.webp" alt="" width={60} height={70} unoptimized />
         </div>
-        <p className="navi-loading-step-text">{thinkingSteps[thinkingStep].message}</p>
-        <ol className="navi-thinking-steps" aria-hidden="true">
-          {thinkingSteps.map((step, index) => (
-            <li key={step.label} className={index < thinkingStep ? 'is-done' : index === thinkingStep ? 'is-current' : ''}>
-              <span>{index < thinkingStep ? '✓' : index + 1}</span>
-              {step.label}
-            </li>
-          ))}
-        </ol>
+        <div className="navi-loading-body">
+          <div className="navi-loading-head">
+            <span className="sk-bone is-circle is-accent" style={{width: 14, height: 14}} aria-hidden="true" />
+            <strong>テーマを考えています…</strong>
+          </div>
+          <p className="navi-loading-step-text">{thinkingSteps[thinkingStep].message}</p>
+          <ol className="navi-thinking-steps" aria-hidden="true">
+            {thinkingSteps.map((step, index) => (
+              <li key={step.label} className={index < thinkingStep ? 'is-done' : index === thinkingStep ? 'is-current' : ''}>
+                <span>{index < thinkingStep ? '✓' : index + 1}</span>
+                {step.label}
+              </li>
+            ))}
+          </ol>
+        </div>
       </div>
-    </div>}
+      <div className="sk-navi-thinking-cards" aria-hidden="true">
+        {[0, 1].map(idx => (
+          <div key={idx} className="sk-card">
+            <div className="sk-row-between">
+              <span className="sk-bone is-pill is-accent" style={{width: 108, height: 22}} />
+              <span className="sk-bone is-pill" style={{width: 28, height: 18}} />
+            </div>
+            <span className="sk-bone" style={{width: idx === 0 ? '72%' : '64%', height: 24}} />
+            <span className="sk-bone" style={{width: '96%', height: 14}} />
+            <span className="sk-bone" style={{width: '82%', height: 14}} />
+            <div className="sk-card" style={{padding: '12px 14px', boxShadow: 'none'}}>
+              <span className="sk-bone is-pill" style={{width: 118, height: 14}} />
+              <span className="sk-bone" style={{width: '90%', height: 14}} />
+            </div>
+          </div>
+        ))}
+      </div>
+    </>}
     {!pending && suggestions && <Results data={data} suggestions={suggestions} loginHref={loginHref} from={from} layout={layout} activeIndex={activeIndex} onFocusIndex={setActiveIndex} customEvidence={usingTutorialMock ? tutorialMockEvidence : null} />}
     {!pending && !suggestions && layout === 'page' && <section className="navi-card navi-placeholder-card" aria-label="提案の見方">
       <div className="navi-section-heading">

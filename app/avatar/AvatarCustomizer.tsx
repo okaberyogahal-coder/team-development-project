@@ -556,14 +556,28 @@ export function AvatarCustomizer({
           {(sessionChanged || versionConflict) && <> <button type="button" className="avatar-btn-secondary" onClick={() => window.location.reload()}>画面を再読み込み</button></>}
         </p>}
         {saveError && <p className="avatar-message" role="status">このブラウザでは編集中の下書きを保存できません。</p>}
-        {!hydrated ? <p role="status">保存したアバターを確認しています…</p> : step === 1 ? <>
+        {!hydrated ? (
+          <div className="sk-parts-grid" role="status" aria-busy="true" style={{marginTop: 12}}>
+            <span className="sr-only">保存したアバターを確認しています…</span>
+            {[0, 1, 2, 3, 4, 5].map(idx => (
+              <div key={idx} className="sk-part-tile" aria-hidden="true">
+                <span className="sk-bone is-square" style={{width: '100%', flex: 1}} />
+                <span className="sk-bone" style={{width: '70%', height: 14, marginTop: 8, alignSelf: 'center'}} />
+              </div>
+            ))}
+          </div>
+        ) : step === 1 ? <>
           {process.env.NODE_ENV === 'development' && effectiveGenderState.status === 'ready' && effectiveGenderState.source === 'development-fixture' && (
             <details className="avatar-dev-note">
               <summary>開発用の表示情報</summary>
               <p>開発用の仮データ：{effectiveGenderState.gender === 'female' ? '女性' : '男性'}の候補を表示中です。</p>
             </details>
           )}
-          {!effectiveAllCandidates && effectiveGenderState.status !== 'ready' && <p className="avatar-inline-hint" role="status">{effectiveGenderState.status === 'loading' ? 'アバター候補を確認しています…' : effectiveGenderState.status === 'error' ? '候補を読み込めませんでした。標準アバターで続けられます。' : '候補は準備中です。標準アバターで続けられます。'}</p>}
+          {!effectiveAllCandidates && effectiveGenderState.status !== 'ready' && (
+            effectiveGenderState.status === 'loading'
+              ? <div className="sk-row" role="status" aria-busy="true" style={{marginBottom: 10}}><span className="sr-only">アバター候補を確認しています…</span><span className="sk-bone is-pill" style={{width: 180, height: 18}} aria-hidden="true" /></div>
+              : <p className="avatar-inline-hint" role="status">{effectiveGenderState.status === 'error' ? '候補を読み込めませんでした。標準アバターで続けられます。' : '候補は準備中です。標準アバターで続けられます。'}</p>
+          )}
           {!effectiveAllCandidates && effectiveGenderState.status === 'ready' && catalogReceived && !candidates.some(base => models.some(model => model.id === base.id)) && <p className="avatar-inline-hint" role="status">候補は準備中です。標準アバターで続けられます。</p>}
           <div className="avatar-base-grid" aria-label="基本アバター" aria-busy={effectiveGenderState.status === 'loading' || (!catalogReceived && Boolean(hasPreviewBuild))}>
             {candidates.map(base => {
