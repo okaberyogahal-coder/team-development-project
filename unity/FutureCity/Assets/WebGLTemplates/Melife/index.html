@@ -16,7 +16,7 @@
     #session-status{margin-right:auto;overflow-wrap:anywhere;font-weight:700}#session-avatar{width:24px;height:24px}
     #session-bar a,#session-bar button{min-height:28px;padding:3px 10px;border:1px solid #adc8db;border-radius:8px;background:#fff;color:#153b78;font:inherit;font-weight:700;cursor:pointer;text-decoration:none}
     #session-bar a:hover,#session-bar button:hover{background:#eef6ff}
-    #session-bar a:focus-visible,#session-bar button:focus-visible,#unity-canvas:focus-visible{outline:3px solid #0755cf;outline-offset:-3px}#session-bar button:disabled{cursor:wait;opacity:.6}
+    #session-bar a:focus-visible,#session-bar button:focus-visible{outline:3px solid #0755cf;outline-offset:-3px}#session-bar button:disabled{cursor:wait;opacity:.6}
     #session-error{flex-basis:100%;margin:0;color:#9c2723;font-size:13px}.unity-stage{position:relative;flex:1;min-height:0}
     .host-session-header #session-bar{display:none}
     #unity-canvas{width:100%;height:100%;display:block;outline:none}
@@ -71,6 +71,7 @@
     let hostOccluded = false;
     let quitting = false;
     let pendingSky = null;
+    let pendingHostHud = false;
     try {
       const parentSky = window.parent !== window ? window.parent.document.documentElement.dataset.sky : null;
       const savedSky = parentSky || localStorage.getItem('melife_sky_mode');
@@ -99,6 +100,10 @@
       window.unityInstance = null;
       if (!inst) return;
       try { if (typeof inst.Quit === 'function') inst.Quit().catch(() => {}); } catch {}
+    }
+    function syncHostHud() {
+      if (!window.unityInstance || quitting || !loading.hidden) return;
+      try { window.unityInstance.SendMessage('MiraiLife', 'SetHostHudEnabled', pendingHostHud ? '1' : '0'); } catch {}
     }
     document.addEventListener('visibilitychange', syncPaused);
     window.addEventListener('pagehide', event => { if (!event.persisted) quitInstance(); });
@@ -145,6 +150,15 @@
       if (event.data?.type === 'melife:occluded') { hostOccluded = Boolean(event.data.occluded); syncPaused(); return; }
       if (event.data?.type === 'melife:focus-canvas') { canvas.focus({preventScroll:true}); syncKeyboardFocus(); return; }
       if (event.data?.type === 'melife:sky') { applySky(event.data.sky); return; }
+      if (event.data?.type === 'melife:enable-host-hud') {
+        pendingHostHud = Boolean(event.data.enabled);
+        syncHostHud();
+        return;
+      }
+      if (event.data?.type === 'melife:hud-action' && event.data.action && window.unityInstance && !quitting) {
+        try { window.unityInstance.SendMessage('MiraiLife', 'HandleHostHudAction', JSON.stringify(event.data.action)); } catch {}
+        return;
+      }
       if (event.data?.type === 'melife:quit') { quitInstance(); return; }
       if (event.data?.type !== 'melife:initialize' || !window.unityInstance) return;
       const {mode, profile} = event.data;
@@ -154,6 +168,7 @@
       clearInterval(hostReadyTimer);
       clearInterval(tipTimer);
       loading.hidden = true;
+      syncHostHud();
       if (!experienceMode && !hostOccluded) {
         canvas.focus({preventScroll:true});
         syncKeyboardFocus();
@@ -217,6 +232,7 @@
         syncKeyboardFocus();
         syncPaused();
         loading.hidden = window.parent === window;
+        syncHostHud();
         if (window.parent === window) { canvas.focus({preventScroll:true}); syncKeyboardFocus(); }
 
         document.body.dataset.unityState = 'ready';

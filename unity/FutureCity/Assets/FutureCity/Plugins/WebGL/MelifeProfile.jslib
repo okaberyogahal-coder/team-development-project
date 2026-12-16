@@ -13,5 +13,8 @@ mergeInto(LibraryManager.library, {
   },
   MelifePlazaRoomLeave: function(requestId) {
     window.parent.postMessage({type: 'melife:plaza-room', action: 'leave', requestId: UTF8ToString(requestId)}, window.location.origin);
+  },
+  MelifeHudState: function(json) {
+    window.parent.postMessage({type: 'melife:hud-state', state: JSON.parse(UTF8ToString(json))}, window.location.origin);
   }
 });

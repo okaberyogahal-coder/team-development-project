@@ -346,12 +346,14 @@ namespace FutureCity
             if (panel == Panel.Intro)
             {
                 if (InputBridge.Down(FKey.Enter)) StartPlaza();
+                PublishHostHud();
                 return;
             }
             if (panel != Panel.None)
             {
                 if (InputBridge.Down(FKey.Escape)) Back();
                 else if (GUIUtility.keyboardControl == 0) MenuKeys();   // 文字を入力中は切り替えない
+                PublishHostHud();
                 return;
             }
 
@@ -447,6 +449,7 @@ namespace FutureCity
                     StopGuide();
                 }
             }
+            PublishHostHud();
         }
 
         static float FlatDist(Vector3 a, Vector3 b)
@@ -579,6 +582,7 @@ namespace FutureCity
         {
             toast = msg;
             toastUntil = Time.time + 6f;
+            toastSeq++;
         }
 
         void Guide(Vector3 target, string label)
@@ -839,9 +843,17 @@ namespace FutureCity
             sTag.normal.background = Rounded(new Color(1f, 0.996f, 0.976f, 0.96f), SoftLine, 14, 2);
             sTag.normal.textColor = Ink;
 
+            sTagDark = new GUIStyle(sTag);
+            sTagDark.normal.background = Rounded(new Color(0.067f, 0.114f, 0.224f, 0.93f), new Color(0.58f, 0.70f, 0.88f, 0.44f), 14, 2);
+            sTagDark.normal.textColor = new Color(0.92f, 0.95f, 1f, 1f);
+
             sPlayerTag = new GUIStyle(GUI.skin.box) { fontSize = 19, fontStyle = FontStyle.Bold, richText = true, alignment = TextAnchor.MiddleCenter, padding = new RectOffset(14, 14, 7, 7), border = new RectOffset(14, 14, 14, 14) };
             sPlayerTag.normal.background = Rounded(new Color(1f, 0.996f, 0.976f, 0.97f), BrandBlue, 14, 2);
             sPlayerTag.normal.textColor = Ink;
+
+            sPlayerTagDark = new GUIStyle(sPlayerTag);
+            sPlayerTagDark.normal.background = Rounded(new Color(0.075f, 0.129f, 0.247f, 0.94f), new Color(0.45f, 0.68f, 0.98f, 0.6f), 14, 2);
+            sPlayerTagDark.normal.textColor = new Color(0.94f, 0.97f, 1f, 1f);
 
             sInput = new GUIStyle(GUI.skin.textField) { fontSize = 22, padding = new RectOffset(12, 12, 10, 10), border = new RectOffset(10, 10, 10, 10), wordWrap = true };
             sInput.normal.background = Rounded(Color.white, SoftLine, 10, 2);
@@ -907,6 +919,14 @@ namespace FutureCity
             H = Screen.height / s;
 
             if (creatingWebAvatar) { DrawWebAvatarCreation(); FinishFrame(); return; }
+            if (hostHudEnabled)
+            {
+                if (panel == Panel.Intro) { FinishFrame(); return; }
+                if (panel != Panel.RoomTopics) DrawWorldLabels(s);
+                if (panel == Panel.None && PlayerWalker.FreeLook && !CombatSystem.Active) DrawAim();
+                FinishFrame();
+                return;
+            }
             if (panel == Panel.Intro) { DrawIntro(); FinishFrame(); return; }
 
             if(panel!=Panel.RoomTopics)
@@ -967,13 +987,25 @@ namespace FutureCity
             return sp.z > 0.5f;
         }
 
-        GUIStyle sTagBig;
+        GUIStyle sTagBig, sTagDark, sTagBigDark, sPlayerTagDark;
         readonly GUIContent reusableTagContent = new GUIContent();
+
+        static bool IsNightSky => MiraiAtmosphere.Current != null && MiraiAtmosphere.Current.CurrentMode == "night";
 
         void TagAt(Vector2 p, string text, bool big = false)
         {
-            if (big && sTagBig == null) sTagBig = new GUIStyle(sTag) { fontSize = 26 };
-            var st = big ? sTagBig : sTag;
+            bool night = IsNightSky;
+            GUIStyle st;
+            if (night)
+            {
+                if (big && sTagBigDark == null) sTagBigDark = new GUIStyle(sTagDark) { fontSize = 26 };
+                st = big ? sTagBigDark : sTagDark;
+            }
+            else
+            {
+                if (big && sTagBig == null) sTagBig = new GUIStyle(sTag) { fontSize = 26 };
+                st = big ? sTagBig : sTag;
+            }
             reusableTagContent.text = text;
             var size = st.CalcSize(reusableTagContent);
             GUI.Box(new Rect(p.x - size.x * 0.5f, p.y - size.y, size.x, size.y), reusableTagContent, st);
@@ -982,6 +1014,7 @@ namespace FutureCity
         // ---- 空間の案内ラベル
         void DrawWorldLabels(float s)
         {
+            bool night = IsNightSky;
             Vector3 camPos = cam.transform.position;
             foreach (var g in campus.Gates)
             {
@@ -989,6 +1022,7 @@ namespace FutureCity
                 float d = Vector3.Distance(camPos, w);
                 if (d > 70f || !ToGui(w, s, out var p)) continue;
                 Color fc = MiraiData.FeatureColor(g.feature);
+                if (night) fc = Color.Lerp(fc, Color.white, 0.42f);
                 TagAt(p, $"<b><color={Hex(fc)}>{MiraiData.FeatureName(g.feature)}</color></b>\n<size=18>{MiraiData.FeatureCaption(g.feature)}</size>", true);
             }
             foreach (var r in campus.Rooms)
@@ -996,12 +1030,19 @@ namespace FutureCity
                 Vector3 w = r.door + Vector3.up * 5.2f;
                 float d = Vector3.Distance(camPos, w);
                 if (d > 75f || !ToGui(w, s, out var p)) continue;
-                TagAt(p, $"<b><color={Hex(Darken(r.color, 0.72f))}>{r.name}</color></b>  <size=18>{RoomCount(r)}/8人</size>");
+                Color rc = night ? Color.Lerp(r.color, Color.white, 0.35f) : Darken(r.color, 0.72f);
+                TagAt(p, $"<b><color={Hex(rc)}>{r.name}</color></b>  <size=18>{RoomCount(r)}/8人</size>");
             }
             if (ToGui(campus.W(0f, -campus.Half + 3f, 7.2f), s, out var wp) && Vector3.Distance(camPos, campus.W(0f, -campus.Half + 3f)) < 60f)
                 TagAt(wp, "<b>ようこそ　ミライフへ</b>", true);
             if (ToGui(campus.W(0f, 0f, 4.4f), s, out var lp) && Vector3.Distance(camPos, campus.Center) < 40f)
                 TagAt(lp, "<b>ロビー</b>  <size=18>（通話はありません）</size>");
+
+            var playerStyle = night ? sPlayerTagDark : sPlayerTag;
+            string idleDot = night ? "#60A5FA" : "#0755CF";
+            string speakDot = night ? "#4ADE80" : "#16A34A";
+            string speakTxt = night ? "#86EFAC" : "#15803D";
+            string npcSub = night ? "#94B3D8" : "#456381";
 
             foreach (var avatar in plazaAvatars.Values)
             {
@@ -1012,10 +1053,10 @@ namespace FutureCity
                 string label = string.IsNullOrWhiteSpace(avatar.peer.nickname) ? "参加者" : Plain(avatar.peer.nickname) + "さん";
                 bool speaking = speakingPeerIds.Contains(avatar.peer.id);
                 reusableTagContent.text = speaking
-                    ? $"<color=#16A34A>◉</color> {label} <size=15><color=#15803D>発言中</color></size>"
-                    : $"<color=#0755CF>●</color> {label}";
-                var size = sPlayerTag.CalcSize(reusableTagContent);
-                GUI.Box(new Rect(p.x - size.x * 0.5f, p.y - size.y, size.x, size.y), reusableTagContent, sPlayerTag);
+                    ? $"<color={speakDot}>◉</color> {label} <size=15><color={speakTxt}>発言中</color></size>"
+                    : $"<color={idleDot}>●</color> {label}";
+                var size = playerStyle.CalcSize(reusableTagContent);
+                GUI.Box(new Rect(p.x - size.x * 0.5f, p.y - size.y, size.x, size.y), reusableTagContent, playerStyle);
             }
 
             foreach (var c in citizens)
@@ -1023,7 +1064,7 @@ namespace FutureCity
                 float d = Vector3.Distance(camPos, c.HeadPosition);
                 if (d > 14f || !ToGui(c.HeadPosition + Vector3.up * 0.3f, s, out var p)) continue;
                 var pr = c.profile;
-                TagAt(p, $"<b>{pr.name}さん</b> <size=16><color=#456381>{AgeBadgeLabel(pr.age)}・デモ</color></size>");
+                TagAt(p, $"<b>{pr.name}さん</b> <size=16><color={npcSub}>{AgeBadgeLabel(pr.age)}・デモ</color></size>");
             }
 
             DrawSpeechBubbles(s);
