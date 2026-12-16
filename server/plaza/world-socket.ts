@@ -3,12 +3,13 @@ import type {Duplex} from 'node:stream';
 import {WebSocket, WebSocketServer} from 'ws';
 import {AUTH_AVATARS} from '../../shared/auth/validation';
 import {validAppearance} from '../../shared/demo-profile';
-import {readClientWorldMessage, type WorldMessage, type WorldPeer, type WorldPose} from '../../shared/plaza-world';
+import {readClientWorldMessage, readHighFiveCommand, type WorldMessage, type WorldPeer, type WorldPose} from '../../shared/plaza-world';
 import {worldProfileReady} from '../../shared/profile-demographics';
 import {authOrigins} from '../auth/config';
 import {readAccountWorldSession} from '../auth/session';
 import {getSharedDatabase} from '../db/connection';
 import {createPlazaCallService, type PlazaCallService} from './call-service';
+import {createHighFives} from './high-five';
 import {createPlazaRoomCoordinator} from './room-manager';
 
 const heartbeatMs = 10_000;
@@ -48,6 +49,25 @@ export function createWorldSocket(options?: {callService?: PlazaCallService}) {
   let heartbeatFailures = 0;
   let lastPresenceTouchAt = 0;
   const getDatabase = () => getSharedDatabase();
+  const highFives = createHighFives(
+    connections,
+    async (a, b) => Boolean(await getDatabase().friendConnection.findFirst({
+      where: {
+        status: 'ACCEPTED',
+        userAId: a < b ? a : b,
+        userBId: a < b ? b : a,
+        userA: {deletedAt: null, status: {not: 'SUSPENDED'}},
+        userB: {deletedAt: null, status: {not: 'SUSPENDED'}},
+      },
+      select: {userAId: true},
+    })),
+    (player, notice) => send(player.ws, notice),
+    (fromId, toId) => {
+      flushPendingPoses();
+      const payload = JSON.stringify({type: 'high-five', fromId, toId} satisfies WorldMessage);
+      for (const player of connections.values()) if (player.peer) sendSerialized(player.ws, payload);
+    },
+  );
 
   function sendSerialized(ws: WebSocket, payload: string) {
     if (ws.readyState !== WebSocket.OPEN) return;
@@ -97,6 +117,7 @@ export function createWorldSocket(options?: {callService?: PlazaCallService}) {
   });
 
   function flushPendingPoses() {
+    highFives.tick();
     if (pendingPoses.size === 0) return;
     const entries = Array.from(pendingPoses.entries());
     pendingPoses.clear();
@@ -139,6 +160,7 @@ export function createWorldSocket(options?: {callService?: PlazaCallService}) {
   function remove(connection: Connection) {
     if (connections.get(connection.id) !== connection) return;
     connections.delete(connection.id);
+    highFives.remove(connection);
     pendingPoses.delete(connection.id);
     roomCoordinator.removeMember(connection.id);
     if (connection.peer) broadcast(connection, {type: 'left', id: connection.id});
@@ -272,7 +294,13 @@ export function createWorldSocket(options?: {callService?: PlazaCallService}) {
           const now = Date.now();
           try {
             if (binary) { connection.stop(1003); return; }
-            const parsed = readClientWorldMessage(JSON.parse(data.toString()));
+            const value: unknown = JSON.parse(data.toString());
+            const command = readHighFiveCommand(value);
+            if (command) {
+              void highFives.handle(connection, command).catch(() => connection.stop(1011));
+              return;
+            }
+            const parsed = readClientWorldMessage(value);
             if (!parsed) { connection.stop(1008); return; }
 
             if (parsed.type !== 'pose') {
@@ -352,6 +380,7 @@ export function createWorldSocket(options?: {callService?: PlazaCallService}) {
     for (const connection of Array.from(connections.values())) {
       connection.stopping = true;
       connections.delete(connection.id);
+      highFives.remove(connection);
       if (connection.ws.readyState === WebSocket.OPEN || connection.ws.readyState === WebSocket.CONNECTING) {
         connection.ws.close(1001, 'Server shutting down');
       }

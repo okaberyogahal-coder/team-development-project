@@ -162,6 +162,6 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
     {world.canReconnect && <button type="button" onClick={world.reconnect}>{world.reconnectLabel}</button>}
    </div>
   )}
-  {session.ownerId&&<PlazaPeople key={session.ownerId} ownerId={session.ownerId} liveIds={world?.ids} kicked={world?.kicked} selection={world?.selection}/>}
+  {session.ownerId&&<PlazaPeople key={session.ownerId} ownerId={session.ownerId} liveIds={world?.ids} kicked={world?.kicked} selection={world?.selection} highFive={world?.highFive} inRoom={Boolean(world?.currentRoomId)}/>}
  </div>;
 }
