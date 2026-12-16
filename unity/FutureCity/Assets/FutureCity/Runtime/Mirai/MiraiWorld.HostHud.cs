@@ -46,25 +46,10 @@ namespace FutureCity
         }
 
         [Serializable]
-        sealed class HostHudTopicDto
-        {
-            public string id, title, prompt;
-            public string[] hints;
-        }
-
-        [Serializable]
-        sealed class HostHudRoomTopicsDto
-        {
-            public string roomId, roomName, accent;
-            public int index;
-            public HostHudTopicDto[] topics;
-        }
-
-        [Serializable]
         sealed class HostHudStateDto
         {
             public string panel, nickname, roomId, roomName, toastText;
-            public bool authenticated, hasPerson, hasRoomTopics;
+            public bool authenticated, hasPerson;
             public int roomCount, participantCount, toastSeq;
             public PlazaRoomCounts roomCounts;
             public HostHudGuideDto guide;
@@ -72,7 +57,6 @@ namespace FutureCity
             public HostHudProfileDto profile;
             public HostHudPersonDto person;
             public HostHudConnectSuggestionDto[] connectSuggestions;
-            public HostHudRoomTopicsDto roomTopics;
             public float lookSensitivity, userScale;
         }
 
@@ -158,15 +142,6 @@ namespace FutureCity
                 }
                 case "leaveRoom":
                     if (currentRoom != null) LeaveRoom(true);
-                    break;
-                case "openRoomTopics":
-                    if (currentRoom != null) SetPanel(Panel.RoomTopics);
-                    break;
-                case "nextTopic":
-                    if (currentRoom != null) Topics.Next(currentRoom.id);
-                    break;
-                case "selectTopic":
-                    if (currentRoom != null) Topics.Select(currentRoom.id, cmd.index);
                     break;
                 case "openPerson":
                     if (people != null && cmd.index >= 0 && cmd.index < people.Count)
@@ -318,31 +293,6 @@ namespace FutureCity
                 suggestions = list.ToArray();
             }
 
-            HostHudRoomTopicsDto roomTopicsDto = null;
-            if (panel == Panel.RoomTopics && currentRoom != null)
-            {
-                var roomTopicsArr = Topics.ForRoom(currentRoom.id);
-                var items = new HostHudTopicDto[roomTopicsArr.Length];
-                for (int i = 0; i < roomTopicsArr.Length; i++)
-                {
-                    items[i] = new HostHudTopicDto
-                    {
-                        id = roomTopicsArr[i].id,
-                        title = roomTopicsArr[i].title,
-                        prompt = roomTopicsArr[i].prompt,
-                        hints = roomTopicsArr[i].hints ?? Array.Empty<string>(),
-                    };
-                }
-                roomTopicsDto = new HostHudRoomTopicsDto
-                {
-                    roomId = currentRoom.id,
-                    roomName = currentRoom.name,
-                    accent = Hex(Darken(currentRoom.color, 0.78f)),
-                    index = Topics.Index(currentRoom.id),
-                    topics = items,
-                };
-            }
-
             var dto = new HostHudStateDto
             {
                 panel = panel.ToString(),
@@ -367,8 +317,6 @@ namespace FutureCity
                 person = personDto,
                 hasPerson = personDto != null,
                 connectSuggestions = suggestions,
-                roomTopics = roomTopicsDto,
-                hasRoomTopics = roomTopicsDto != null,
                 lookSensitivity = Mathf.Round(player.lookSensitivity * 10f) / 10f,
                 userScale = userScale,
             };

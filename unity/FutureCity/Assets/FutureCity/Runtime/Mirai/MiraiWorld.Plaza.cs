@@ -231,7 +231,7 @@ namespace FutureCity
             {
                 if (currentRoom == r)
                 {
-                    SetPanel(Panel.RoomTopics);
+                    SetPanel(Panel.None);
                     return;
                 }
                 if (!string.IsNullOrEmpty(pendingServerRoomId))

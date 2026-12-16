@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect, useRef, type CSSProperties} from 'react';
+import {useEffect, type CSSProperties} from 'react';
 import type {PlazaHostHudAction, PlazaHostHudState} from '../../shared/plaza-hud';
 import {findPlazaRoom, PLAZA_ROOM_CAPACITY, PLAZA_ROOMS} from '../../shared/plaza-rooms';
 
@@ -143,14 +143,6 @@ function CompassSmallIcon() {
   );
 }
 
-function TopicsIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-    </svg>
-  );
-}
-
 function isEditableElement(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable) return true;
@@ -175,8 +167,6 @@ export function PlazaWorldHud({
   onAction: (action: PlazaHostHudAction) => void;
   onFocusCanvas: () => void;
 }) {
-  const modalBodyRef = useRef<HTMLDivElement>(null);
-
   useEffect(() => {
     if (!state) return;
     function onKeyDown(event: KeyboardEvent) {
@@ -223,7 +213,7 @@ export function PlazaWorldHud({
   if (!state) return null;
 
   const activeRoom = state.roomId ? findPlazaRoom(state.roomId) : null;
-  const showHudChrome = state.panel !== 'Intro' && state.panel !== 'RoomTopics';
+  const showHudChrome = state.panel !== 'Intro';
   const showBottomDock = state.panel === 'None';
   const showPrompt = state.panel === 'None' && Boolean(state.prompt.kind);
   const hasModal = state.panel !== 'None';
@@ -490,7 +480,7 @@ export function PlazaWorldHud({
                         <button
                           type="button"
                           className="plaza-hud-btn plaza-hud-btn-room plaza-hud-btn-sm"
-                          onClick={() => onAction({action: 'enterRoom', roomId: room.id})}
+                          onClick={() => actAndFocus({action: 'enterRoom', roomId: room.id})}
                         >
                           {isCurrent ? 'この部屋にいる' : 'この部屋に入る'}
                         </button>
@@ -523,110 +513,6 @@ export function PlazaWorldHud({
                     ))}
                   </div>
                 </section>
-              )}
-            </div>
-          </div>
-        </div>
-      );
-    }
-
-    if (state.panel === 'RoomTopics' && state.roomTopics) {
-      const rt = state.roomTopics;
-      const current = rt.topics[rt.index] ?? rt.topics[0] ?? null;
-      return (
-        <div
-          className={scrimClass}
-          onClick={event => {
-            if (event.target === event.currentTarget) closeModal();
-          }}
-        >
-          <div
-            className="plaza-hud-modal plaza-hud-modal-topics"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="plaza-topics-title"
-            style={{'--modal-accent': rt.accent} as CSSProperties}
-          >
-            <header className="plaza-hud-modal-head">
-              <div className="plaza-hud-modal-title-wrap">
-                <span className="plaza-hud-modal-accent" aria-hidden="true" />
-                <div>
-                  <span className="plaza-hud-modal-eyebrow">
-                    会話のお題 {rt.topics.length > 0 ? `${rt.index + 1}/${rt.topics.length}` : ''}
-                  </span>
-                  <h2 id="plaza-topics-title">{rt.roomName}のお題</h2>
-                </div>
-              </div>
-              <button type="button" className="plaza-hud-close" onClick={closeModal} aria-label="閉じる">
-                <CloseIcon />
-                <span>閉じる</span>
-              </button>
-            </header>
-
-            <div className="plaza-hud-modal-body" ref={modalBodyRef}>
-              {current ? (
-                <>
-                  <div className="plaza-hud-topic-spotlight">
-                    <h3>{current.title}</h3>
-                    <p className="plaza-hud-topic-prompt">{current.prompt}</p>
-                    {current.hints.length > 0 && (
-                      <div className="plaza-hud-topic-hints">
-                        <span className="plaza-hud-topic-hints-label">会話を広げるヒント</span>
-                        <ul>
-                          {current.hints.map((hint, idx) => (
-                            <li key={idx}>{hint}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                    <div className="plaza-hud-topic-next-row">
-                      <button
-                        type="button"
-                        className="plaza-hud-btn plaza-hud-btn-accent plaza-hud-btn-sm"
-                        onClick={() => {
-                          onAction({action: 'nextTopic'});
-                          modalBodyRef.current?.scrollTo({top: 0, behavior: 'smooth'});
-                        }}
-                      >
-                        <span>次のお題へ</span>
-                        <ArrowRightIcon />
-                      </button>
-                    </div>
-                  </div>
-
-                  <section className="plaza-hud-section" aria-label="ほかのお題を選ぶ">
-                    <div className="plaza-hud-section-head">
-                      <h3>ほかのお題を選ぶ</h3>
-                    </div>
-                    <div className="plaza-hud-topic-list">
-                      {rt.topics.map((topic, idx) => {
-                        const active = idx === rt.index;
-                        return (
-                          <button
-                            key={topic.id}
-                            type="button"
-                            className={`plaza-hud-topic-item${active ? ' is-active' : ''}`}
-                            aria-current={active ? 'true' : undefined}
-                            onClick={() => {
-                              onAction({action: 'selectTopic', index: idx});
-                              modalBodyRef.current?.scrollTo({top: 0, behavior: 'smooth'});
-                            }}
-                          >
-                            <span className="plaza-hud-topic-num">{idx + 1}</span>
-                            <span className="plaza-hud-topic-item-title">{topic.title}</span>
-                            {active && <span className="plaza-hud-topic-active-tag">選択中</span>}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </section>
-
-                  <p className="plaza-hud-footnote">
-                    順番に話してみましょう。答えにくいときはパスして大丈夫です。
-                  </p>
-                </>
-              ) : (
-                <p className="plaza-hud-lead">この部屋のお題はまだありません。</p>
               )}
             </div>
           </div>
@@ -959,14 +845,6 @@ export function PlazaWorldHud({
           </div>
           {activeRoom && (
             <div className="plaza-hud-status-actions">
-              <button
-                type="button"
-                className="plaza-hud-status-btn plaza-hud-status-btn-primary"
-                onClick={() => onAction({action: 'openRoomTopics'})}
-              >
-                <TopicsIcon />
-                <span>お題を選ぶ</span>
-              </button>
               <button
                 type="button"
                 className="plaza-hud-status-btn"
