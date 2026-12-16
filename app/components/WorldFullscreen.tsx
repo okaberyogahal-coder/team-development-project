@@ -5,10 +5,16 @@ import {Logo} from "./Logo";
 import {PlazaPeople} from "./PlazaPeople";
 import {PlazaCallDock} from "./PlazaCallDock";
 import {PlazaSpeechBar} from "./PlazaSpeechBar";
+import {PlazaWorldHud} from "./PlazaWorldHud";
 import {usePlazaWorld} from './usePlazaWorld';
 import {usePlazaCall} from './usePlazaCall';
 import {useCallback,useEffect,useRef,useState,type ReactNode} from 'react';
 import {accountFlowHref} from '../../shared/account-navigation';
+import {
+ normalizePlazaHostHudState,
+ type PlazaHostHudAction,
+ type PlazaHostHudState,
+} from '../../shared/plaza-hud';
 
 export type SessionHeader={authenticated:boolean;ownerId:string|null;state:string;status:string;avatarId:string|null;busy:boolean;canRetry:boolean;error:string};
 const initialHeader:SessionHeader={authenticated:false,ownerId:null,state:'loading',status:'ログイン状態を確認中…',avatarId:null,busy:false,canRetry:false,error:''};
@@ -27,6 +33,7 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
  const [fullscreen,setFullscreen]=useState(false);
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
+ const [hudState,setHudState]=useState<PlazaHostHudState|null>(null);
  const [session,setSession]=useState<SessionHeader>(()=>{
   if(!initialSession)return initialHeader;
   return {...initialSession,avatarId:initialSession.avatarId&&avatars.includes(initialSession.avatarId)?initialSession.avatarId:null};
@@ -45,11 +52,20 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
   onRetryToken: handleRetryCall,
   onSpeakersChange: handleSpeakersChange,
  });
- const getFrame=()=>{
+ const getFrame=useCallback(()=>{
   if(cachedFrame.current&&cachedFrame.current.isConnected)return cachedFrame.current;
   cachedFrame.current=viewer.current?.querySelector('iframe')??null;
   return cachedFrame.current;
- };
+ },[]);
+ const focusCanvas=useCallback(()=>{
+  const frame=getFrame();
+  if(!frame)return;
+  try{frame.contentDocument?.getElementById('unity-canvas')?.focus({preventScroll:true});}catch{/* cross-origin guard */}
+  frame.contentWindow?.postMessage({type:'melife:focus-canvas'},window.location.origin);
+ },[getFrame]);
+ const sendHudAction=useCallback((action:PlazaHostHudAction)=>{
+  getFrame()?.contentWindow?.postMessage({type:'melife:hud-action',action},window.location.origin);
+ },[getFrame]);
  function sessionCommand(action:'logout'|'retry'){
   getFrame()?.contentWindow?.postMessage({type:'melife:host-session-command',action},window.location.origin);
  }
@@ -60,13 +76,20 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
    getFrame()?.contentWindow?.postMessage({type:'melife:occluded',occluded},window.location.origin);
   };
   function connect(){
-   getFrame()?.contentWindow?.postMessage({type:'melife:host-session-header'},window.location.origin);
+   const win=getFrame()?.contentWindow;
+   win?.postMessage({type:'melife:host-session-header'},window.location.origin);
+   win?.postMessage({type:'melife:enable-host-hud',enabled:true},window.location.origin);
    postOcclusion();
   }
   function receive(event:MessageEvent){
    if(event.origin!==window.location.origin||event.source!==getFrame()?.contentWindow)return;
    const data=event.data;
    if(data?.type==='melife:ready'){connect();return;}
+   if(data?.type==='melife:hud-state'){
+    const parsed=normalizePlazaHostHudState(data.state);
+    if(parsed)setHudState(parsed);
+    return;
+   }
    if(data?.type!=='melife:session-header'||typeof data.authenticated!=='boolean'||typeof data.status!=='string'||data.status.length>80||typeof data.busy!=='boolean'||typeof data.canRetry!=='boolean'||typeof data.error!=='string'||data.error.length>200||!['loading','authenticated','guest','unavailable'].includes(data.state))return;
    const ownerId=data.authenticated&&typeof data.ownerId==='string' ? data.ownerId : null;
    const next:SessionHeader={authenticated:data.authenticated,ownerId,state:data.state,status:data.status,avatarId:avatars.includes(data.avatarId)?data.avatarId:null,busy:data.busy,canRetry:data.canRetry,error:data.error};
@@ -79,6 +102,7 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
   function loaded(event:Event){
    if(event.target instanceof HTMLIFrameElement){
     cachedFrame.current=event.target;
+    setHudState(null);
     connect();
    }
   }
@@ -86,7 +110,7 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
   root?.addEventListener('load',loaded,true);
   connect();
   return()=>{window.removeEventListener('message',receive);root?.removeEventListener('load',loaded,true);};
- },[]);
+ },[getFrame]);
  useEffect(()=>{
   const root=viewer.current;
   if(!root||typeof MutationObserver==='undefined')return;
@@ -101,7 +125,7 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
   observer.observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:['open']});
   syncOcclusion();
   return()=>observer.disconnect();
- },[]);
+ },[getFrame]);
  useEffect(()=>{
   function changed(){
    const active=document.fullscreenElement===viewer.current;
@@ -149,6 +173,12 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
   {session.error&&<div className="world-session-error"><p role="alert">{session.error}</p>{session.canRetry&&<button type="button" onClick={()=>sessionCommand('retry')}>再確認</button>}</div>}
   {error&&<p className="unity-error" role="alert">{error}</p>}
   {children}
+  <PlazaWorldHud
+   state={hudState}
+   inRoom={Boolean(world?.currentRoomId)}
+   onAction={sendHudAction}
+   onFocusCanvas={focusCanvas}
+  />
   {world?.currentRoomId && (
    <PlazaCallDock
     roomId={world.currentRoomId}
@@ -163,7 +193,7 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
     {world.canReconnect && <button type="button" onClick={world.reconnect}>{world.reconnectLabel}</button>}
    </div>
   )}
-  {session.ownerId&&world&&(
+  {session.ownerId&&world&&hudState?.panel!=='Intro'&&(
    <PlazaSpeechBar
     currentRoomId={world.currentRoomId}
     speechLog={world.speechLog}

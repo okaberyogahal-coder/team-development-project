@@ -81,20 +81,11 @@ test('広場の「教える」から本人用の教材管理を開ける', async
     app.unityInstance.SendMessage('MiraiLife', 'ReportWebInteraction');
     return app.melifeWorldInteraction?.panel;
   });
-  const panelClick = async (width: number, height: number, x: (width: number) => number, y: (height: number) => number) => {
-    const bounds = await canvas.boundingBox();
-    if (!bounds) throw new Error('Unity canvas is missing');
-    const scale = Math.max(0.6, bounds.height / 1080) * 1.15;
-    const w = Math.min(width, bounds.width / scale - 30);
-    const h = Math.min(height, bounds.height / scale - 30);
-    await canvas.click({position: {x: (bounds.width - w * scale) / 2 + x(w) * scale,
-      y: (bounds.height - h * scale) / 2 + y(h) * scale}, delay: 150});
-  };
-  await panelClick(1180, 860, w => w - 216, h => h - 76);
+  await page.getByRole('button', {name: '3D広場へ参加する'}).click();
   await expect.poll(currentPanel).toBe('None');
   await page.keyboard.press('2', {delay: 150});
   await expect.poll(currentPanel).toBe('Teach');
-  await panelClick(760, 360, () => 210, () => 254);
+  await page.getByRole('button', {name: '自分の教材を管理する'}).click();
   await expect(page).toHaveURL(/\/login\?next=materials-manage$/);
 });
 
