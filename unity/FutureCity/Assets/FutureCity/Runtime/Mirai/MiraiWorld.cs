@@ -26,7 +26,7 @@ namespace FutureCity
         public static bool PromptVisible { get; private set; }
         static MiraiWorld instance;
 
-        enum Panel { None, Intro, Learn, CourseDetail, Viewer, Teach, EditCourse, Connect, Navi, Profile, Person, Help, RoomTopics }
+        enum Panel { None, Intro, Learn, CourseDetail, Viewer, Teach, EditCourse, Connect, Navi, Profile, Person, Help }
         enum LearnTab { Courses, Sessions, Later }
         enum TeachTab { Materials, Lectures }
 
@@ -629,7 +629,6 @@ namespace FutureCity
 #else
             Toast($"{r.name}に入りました（{RoomCount(r)}/8人）。マイクとカメラはOFFです。");
 #endif
-            SetPanel(Panel.RoomTopics);
         }
 
         void LeaveRoomLocal(bool teleportOut, string customToast = null)
@@ -637,7 +636,6 @@ namespace FutureCity
             var r = currentRoom;
             currentRoom = null;
             if (player != null && player.IsSitting) StandUpFromSeat();
-            if(panel==Panel.RoomTopics)SetPanel(Panel.None);
             mic = false;
             camOn = false;
             if (teleportOut && r != null)
@@ -922,19 +920,16 @@ namespace FutureCity
             if (hostHudEnabled)
             {
                 if (panel == Panel.Intro) { FinishFrame(); return; }
-                if (panel != Panel.RoomTopics) DrawWorldLabels(s);
+                DrawWorldLabels(s);
                 if (panel == Panel.None && PlayerWalker.FreeLook && !CombatSystem.Active) DrawAim();
                 FinishFrame();
                 return;
             }
             if (panel == Panel.Intro) { DrawIntro(); FinishFrame(); return; }
 
-            if(panel!=Panel.RoomTopics)
-            {
-                DrawWorldLabels(s);
-                DrawStatus();
-                DrawGuideBar();
-            }
+            DrawWorldLabels(s);
+            DrawStatus();
+            DrawGuideBar();
             if (panel == Panel.None)
             {
                 DrawPrompt();
@@ -954,7 +949,6 @@ namespace FutureCity
                 case Panel.Profile: DrawProfile(); break;
                 case Panel.Person: DrawPerson(); break;
                 case Panel.Help: DrawHelp(); break;
-                case Panel.RoomTopics: DrawRoomTopics(); break;
             }
             DrawToast();
             FinishFrame();
@@ -1073,7 +1067,7 @@ namespace FutureCity
         // ---- 左上：現在地と参加人数
         void DrawStatus()
         {
-            var r = new Rect(16f, 16f, 430f, currentRoom != null ? 256f : 104f);
+            var r = new Rect(16f, 16f, 430f, currentRoom != null ? 204f : 104f);
             Box(r, sPanel);
             string where = currentRoom != null ? $"{currentRoom.name}（{RoomCount(currentRoom)}/8人）" : "ロビー・庭";
             GUI.Label(new Rect(r.x + 20f, r.y + 12f, r.width - 40f, 36f), $"<b>現在地：</b>{where}", sBody);
@@ -1084,7 +1078,7 @@ namespace FutureCity
             {
 #if UNITY_WEBGL && !UNITY_EDITOR
                 GUI.Label(new Rect(r.x + 20f, r.y + 98f, r.width - 40f, 38f),
-                    PlazaSessionReady ? "上部の通話バーでマイクを操作できます。" : "お題を見ながら交流を楽しめます。", sSmall);
+                    PlazaSessionReady ? "上部の通話バーでマイクを操作できます。" : "交流室でゆっくり過ごせます。", sSmall);
 #else
                 float bw = (r.width - 52f) / 2f;
                 if (Btn(new Rect(r.x + 20f, r.y + 92f, bw, 50f), mic ? "マイク ON" : "マイク OFF", mic ? new Color(0.75f, 0.24f, 0.24f) : (Color?)null))
@@ -1092,8 +1086,7 @@ namespace FutureCity
                 if (Btn(new Rect(r.x + 32f + bw, r.y + 92f, bw, 50f), camOn ? "カメラ ON" : "カメラ OFF", camOn ? new Color(0.75f, 0.24f, 0.24f) : (Color?)null))
                 { camOn = !camOn; Toast(camOn ? "カメラをONにしました（デモ：通話サービス未接続）" : "カメラをOFFにしました"); }
 #endif
-                if (Btn(new Rect(r.x + 20f, r.y + 146f, r.width - 40f, 44f), "お題を選ぶ", BrandBlue)) SetPanel(Panel.RoomTopics);
-                if (Btn(new Rect(r.x + 20f, r.y + 200f, r.width - 40f, 44f), "ロビーへ戻る")) LeaveRoom(true);
+                if (Btn(new Rect(r.x + 20f, r.y + 148f, r.width - 40f, 44f), "ロビーへ戻る")) LeaveRoom(true);
             }
         }
 

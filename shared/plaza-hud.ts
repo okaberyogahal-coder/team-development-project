@@ -13,8 +13,7 @@ export type PlazaHudPanel =
   | 'Connect'
   | 'Profile'
   | 'Person'
-  | 'Help'
-  | 'RoomTopics';
+  | 'Help';
 
 const VALID_PANELS = new Set<string>([
   'Intro',
@@ -25,7 +24,6 @@ const VALID_PANELS = new Set<string>([
   'Profile',
   'Person',
   'Help',
-  'RoomTopics',
 ]);
 
 const VALID_PROMPT_KINDS = new Set<string>(['', 'sit', 'person', 'room', 'gate', 'seat']);
@@ -69,21 +67,6 @@ export type PlazaHudConnectSuggestion = {
   reason: string;
 };
 
-export type PlazaHudRoomTopic = {
-  id: string;
-  title: string;
-  prompt: string;
-  hints: string[];
-};
-
-export type PlazaHudRoomTopics = {
-  roomId: PlazaRoomId;
-  roomName: string;
-  accent: string;
-  index: number;
-  topics: PlazaHudRoomTopic[];
-};
-
 export type PlazaHostHudState = {
   panel: PlazaHudPanel;
   authenticated: boolean;
@@ -100,7 +83,6 @@ export type PlazaHostHudState = {
   profile: PlazaHudProfile;
   person: PlazaHudPerson | null;
   connectSuggestions: PlazaHudConnectSuggestion[];
-  roomTopics: PlazaHudRoomTopics | null;
   lookSensitivity: number;
   userScale: number;
 };
@@ -115,9 +97,6 @@ export type PlazaHostHudAction =
   | {action: 'guideRoom'; roomId: PlazaRoomId}
   | {action: 'enterRoom'; roomId: PlazaRoomId}
   | {action: 'leaveRoom'}
-  | {action: 'openRoomTopics'}
-  | {action: 'nextTopic'}
-  | {action: 'selectTopic'; index: number}
   | {action: 'openPerson'; index: number}
   | {action: 'openAccount'}
   | {action: 'openMaterials'; manage: boolean}
@@ -192,33 +171,6 @@ export function normalizePlazaHostHudState(raw: unknown): PlazaHostHudState | nu
     }
   }
 
-  let roomTopics: PlazaHudRoomTopics | null = null;
-  if (src.hasRoomTopics === true && src.roomTopics && typeof src.roomTopics === 'object') {
-    const rt = src.roomTopics as Record<string, unknown>;
-    if (isPlazaRoomId(rt.roomId)) {
-      const topics: PlazaHudRoomTopic[] = [];
-      if (Array.isArray(rt.topics)) {
-        for (const tItem of rt.topics) {
-          if (!tItem || typeof tItem !== 'object') continue;
-          const t = tItem as Record<string, unknown>;
-          topics.push({
-            id: asString(t.id),
-            title: asString(t.title),
-            prompt: asString(t.prompt),
-            hints: asStringArray(t.hints),
-          });
-        }
-      }
-      roomTopics = {
-        roomId: rt.roomId,
-        roomName: asString(rt.roomName),
-        accent: asColor(rt.accent),
-        index: Math.max(0, Math.round(asFiniteNumber(rt.index, 0))),
-        topics,
-      };
-    }
-  }
-
   const roomId = isPlazaRoomId(src.roomId) ? src.roomId : null;
 
   return {
@@ -254,7 +206,6 @@ export function normalizePlazaHostHudState(raw: unknown): PlazaHostHudState | nu
     },
     person,
     connectSuggestions,
-    roomTopics,
     lookSensitivity: Math.min(4, Math.max(0.3, Math.round(asFiniteNumber(src.lookSensitivity, 1) * 10) / 10)),
     userScale: Math.min(1.35, Math.max(1, asFiniteNumber(src.userScale, 1.15))),
   };
