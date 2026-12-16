@@ -76,11 +76,13 @@ export function PlazaCallDock({
   roomCount,
   call,
   onLeaveRoom,
+  onFocusCanvas,
 }: {
   roomId: PlazaRoomId;
   roomCount: number;
   call: PlazaCallState;
   onLeaveRoom: () => void;
+  onFocusCanvas?: () => void;
 }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const room = findPlazaRoom(roomId);
@@ -96,6 +98,11 @@ export function PlazaCallDock({
       className="world-call-dock"
       aria-label={`${room.name}の音声通話コントロール`}
       data-call-status={call.status}
+      onClick={event => {
+        if (event.detail > 0 && event.target instanceof HTMLElement && event.target.closest('button')) {
+          onFocusCanvas?.();
+        }
+      }}
     >
       <div className="world-call-bar">
         <div className="world-call-room">

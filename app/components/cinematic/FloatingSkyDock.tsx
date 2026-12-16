@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import { usePathname } from 'next/navigation';
 import { SKY_META, SKY_MODES, type SkyMode } from '../../../shared/sky-theme';
 import { useSky } from './SkyProvider';
@@ -153,11 +153,18 @@ export function FloatingSkyDock() {
 
   const activeMeta = SKY_META[sky];
 
+  const returnPlazaFocus = (event: MouseEvent<HTMLElement>) => {
+    if (isPlaza && event.detail > 0 && event.target instanceof HTMLElement && event.target.closest('button')) {
+      window.dispatchEvent(new Event('melife:focus-plaza-canvas'));
+    }
+  };
+
   if (collapsed) {
     return (
       <aside
         className={`melife-sky-dock is-collapsed${isPlaza ? ' is-plaza' : ''}`}
         aria-label="空の時間帯と効果音の設定"
+        onClick={returnPlazaFocus}
       >
         <button
           type="button"
@@ -178,6 +185,7 @@ export function FloatingSkyDock() {
     <aside
       className={`melife-sky-dock${isPlaza ? ' is-plaza' : ''}${isRail ? ' is-rail' : ''}`}
       aria-label="空の時間帯と効果音の設定"
+      onClick={returnPlazaFocus}
     >
       <div className="melife-sky-dock-group" role="group" aria-label="空の時間帯を切り替え">
         {SKY_MODES.map((mode, idx) => {

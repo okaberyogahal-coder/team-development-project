@@ -117,3 +117,65 @@ test('未来ナビをキーボードで閉じても提案が残り、公開教�
   await dialog.getByText(`${material.title}の詳細`, {exact: true}).filter({visible: true}).click();
   await expect(dialog.getByText(detail.description)).toBeVisible();
 });
+
+test('広場にいる人・未来ナビ・空切替の操作後にクリックなしで3Dキャンバスへフォーカスが戻る', async ({page}) => {
+  await page.route('**/api/plaza/people', route => route.fulfill({json: {people: []}}));
+  await page.route('**/api/ai-navi', route => route.fulfill({json: {
+    history: [], interests: [], materials: [], configured: false, provider: 'none',
+    revision: 'v1', questionRevisions: {discover: 'v1', history: 'v1', interest: 'v1', popularity: 'v1'},
+    popularity: {start: 0, end: 0, activeUsers: 0, items: []},
+  }}));
+  await page.routeWebSocket('**/api/plaza/world', socket => {
+    socket.onMessage(() => {
+      socket.send(JSON.stringify({type: 'snapshot', peers: [], roomCounts: {learn: 0, story: 0, cafe: 0, hobby: 0}}));
+    });
+  });
+  await page.route('**/unity/FutureCity/index.html*', route => route.fulfill({
+    contentType: 'text/html',
+    body: `<!doctype html><body><canvas id="unity-canvas" tabindex="0"></canvas><script>
+      const canvas = document.getElementById('unity-canvas');
+      const post = msg => parent.postMessage(msg, location.origin);
+      addEventListener('message', ({data}) => {
+        if (data?.type === 'melife:host-session-header') {
+          post({type:'melife:session-header', authenticated:true, ownerId:'u-focus', state:'authenticated', status:'テスト参加中', busy:false, canRetry:false, error:''});
+        }
+        if (data?.type === 'melife:focus-canvas') canvas.focus();
+      });
+    </script></body>`,
+  }));
+
+  await page.goto('/plaza');
+  const world = page.frameLocator('iframe[title="ミライフ Unityワールド"]');
+  const canvas = world.locator('#unity-canvas');
+  const peopleBtn = page.getByRole('button', {name: '広場にいる人', exact: true});
+  await expect(peopleBtn).toBeVisible();
+
+  // 1. 広場にいる人 -> 閉じる（クリック）で即座にキャンバスへフォーカス復帰
+  await peopleBtn.click();
+  const peopleDialog = page.getByRole('dialog', {name: '広場にいる人'});
+  await expect(peopleDialog).toBeVisible();
+  await peopleDialog.getByRole('button', {name: '閉じる'}).click();
+  await expect(peopleDialog).toBeHidden();
+  await expect(canvas).toBeFocused();
+
+  // 2. 未来ナビ -> 閉じる（クリック）で即座にキャンバスへフォーカス復帰
+  await page.getByRole('button', {name: '未来ナビ', exact: true}).click();
+  const naviDialog = page.getByRole('dialog', {name: 'AI未来ナビ'});
+  await expect(naviDialog).toBeVisible();
+  await naviDialog.getByRole('button', {name: '閉じる'}).click();
+  await expect(naviDialog).toBeHidden();
+  await expect(canvas).toBeFocused();
+
+  // 3. 空切替ドックをクリックしてもキャンバスへフォーカス復帰
+  await page.locator('.melife-sky-dock button', {hasText: '夜'}).click();
+  await expect(canvas).toBeFocused();
+
+  // 4. Esc で閉じてボタンにフォーカスが残っても、W キーを押せばキャンバスへ復帰
+  await peopleBtn.click();
+  await expect(peopleDialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(peopleDialog).toBeHidden();
+  await expect(peopleBtn).toBeFocused();
+  await page.keyboard.press('w');
+  await expect(canvas).toBeFocused();
+});

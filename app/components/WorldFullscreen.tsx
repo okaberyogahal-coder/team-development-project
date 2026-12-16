@@ -60,9 +60,17 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
  const focusCanvas=useCallback(()=>{
   const frame=getFrame();
   if(!frame)return;
-  try{frame.contentDocument?.getElementById('unity-canvas')?.focus({preventScroll:true});}catch{/* cross-origin guard */}
+  try{
+   frame.focus({preventScroll:true});
+   frame.contentWindow?.focus();
+   frame.contentDocument?.getElementById('unity-canvas')?.focus({preventScroll:true});
+  }catch{/* cross-origin guard */}
   frame.contentWindow?.postMessage({type:'melife:focus-canvas'},window.location.origin);
  },[getFrame]);
+ const focusCanvasIfWorldActive=useCallback(()=>{
+  if(viewer.current?.querySelector('dialog[open], .plaza-hud-scrim'))return;
+  focusCanvas();
+ },[focusCanvas]);
  const sendHudAction=useCallback((action:PlazaHostHudAction)=>{
   getFrame()?.contentWindow?.postMessage({type:'melife:hud-action',action},window.location.origin);
  },[getFrame]);
@@ -127,6 +135,29 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
   return()=>observer.disconnect();
  },[getFrame]);
  useEffect(()=>{
+  const MOVE_CODES=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyQ','KeyE','KeyR']);
+  function onFocusRequest(){
+   focusCanvasIfWorldActive();
+  }
+  function onKeyDown(event:KeyboardEvent){
+   if(event.defaultPrevented||event.isComposing||event.metaKey||event.ctrlKey||event.altKey)return;
+   if(!MOVE_CODES.has(event.code))return;
+   const target=event.target;
+   if(target instanceof HTMLElement){
+    if(target.isContentEditable)return;
+    const tag=target.tagName;
+    if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT')return;
+   }
+   focusCanvasIfWorldActive();
+  }
+  window.addEventListener('melife:focus-plaza-canvas',onFocusRequest);
+  window.addEventListener('keydown',onKeyDown);
+  return()=>{
+   window.removeEventListener('melife:focus-plaza-canvas',onFocusRequest);
+   window.removeEventListener('keydown',onKeyDown);
+  };
+ },[focusCanvasIfWorldActive]);
+ useEffect(()=>{
   function changed(){
    const active=document.fullscreenElement===viewer.current;
    if(wasFullscreen.current&&!active)button.current?.focus();
@@ -185,12 +216,13 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
     roomCount={world.roomCounts[world.currentRoomId] ?? 1}
     call={call}
     onLeaveRoom={world.leaveRoom}
+    onFocusCanvas={focusCanvasIfWorldActive}
    />
   )}
   {world?.status && (
    <div className={`world-ws-toast world-ws-toast-${world.statusTone}${world.currentRoomId ? ' world-ws-toast-with-call' : ''}`} role="status">
     <span>{world.status}</span>
-    {world.canReconnect && <button type="button" onClick={world.reconnect}>{world.reconnectLabel}</button>}
+    {world.canReconnect && <button type="button" onClick={()=>{world.reconnect();focusCanvasIfWorldActive();}}>{world.reconnectLabel}</button>}
    </div>
   )}
   {session.ownerId&&world&&hudState?.panel!=='Intro'&&(
@@ -198,9 +230,9 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
     currentRoomId={world.currentRoomId}
     speechLog={world.speechLog}
     sendSpeech={world.sendSpeech}
-    focusCanvas={world.focusCanvas}
+    focusCanvas={focusCanvas}
    />
   )}
-  {session.ownerId&&<PlazaPeople key={session.ownerId} ownerId={session.ownerId} liveIds={world?.ids} kicked={world?.kicked} selection={world?.selection} highFive={world?.highFive} inRoom={Boolean(world?.currentRoomId)}/>}
+  {session.ownerId&&<PlazaPeople key={session.ownerId} ownerId={session.ownerId} liveIds={world?.ids} kicked={world?.kicked} selection={world?.selection} highFive={world?.highFive} inRoom={Boolean(world?.currentRoomId)} onFocusCanvas={focusCanvasIfWorldActive}/>}
  </div>;
 }

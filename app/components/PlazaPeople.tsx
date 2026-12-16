@@ -15,18 +15,20 @@ const highFiveFeedback = {
   cancelled: 'ハイタッチの招待を取り消しました。',
 };
 
-export function PlazaPeople({ownerId, liveIds, kicked = false, selection, highFive, inRoom = false}: {
+export function PlazaPeople({ownerId, liveIds, kicked = false, selection, highFive, inRoom = false, onFocusCanvas}: {
   ownerId: string;
   highFive?: HighFiveControls;
   liveIds?: ReadonlySet<string> | null;
   kicked?: boolean;
   selection?: {id: string} | null;
   inRoom?: boolean;
+  onFocusCanvas?: () => void;
 }) {
   const titleId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
+  const closeToCanvas = useRef(false);
   const presence = useRef<AbortController | null>(null);
   const request = useRef<AbortController | null>(null);
   const [people, setPeople] = useState<PlazaPerson[] | null>(null);
@@ -162,7 +164,12 @@ export function PlazaPeople({ownerId, liveIds, kicked = false, selection, highFi
   function reply(accept: boolean) {
     if (!pending) return;
     highFive?.send({type: 'high-five-reply', inviteId: pending.inviteId, accept});
-    if (accept) dialog.current?.close();
+    if (accept && dialog.current?.open) {
+      closeToCanvas.current = true;
+      dialog.current.close();
+    } else if (!dialogOpen) {
+      onFocusCanvas?.();
+    }
   }
   const prompt = notice && (
     <div className={`world-ws-toast world-ws-toast-info world-high-five${inRoom ? ' world-high-five-with-call' : ''}`} role="status">
@@ -198,18 +205,36 @@ export function PlazaPeople({ownerId, liveIds, kicked = false, selection, highFi
         className="world-people-dialog"
         aria-labelledby={titleId}
         onClick={event => {
-          if (event.target === dialog.current) dialog.current?.close();
+          if (event.target === dialog.current) {
+            closeToCanvas.current = true;
+            dialog.current?.close();
+          }
         }}
         onClose={() => {
+          const returnToWorld = closeToCanvas.current;
+          closeToCanvas.current = false;
           setDialogOpen(false);
           setSelectedId(null);
           setRequestMessage(null);
-          trigger.current?.focus();
+          if (returnToWorld && onFocusCanvas) {
+            onFocusCanvas();
+          } else {
+            trigger.current?.focus();
+          }
         }}
       >
         <header>
           <h2 id={titleId} ref={title} tabIndex={-1}>{selectedId ? 'プロフィール' : '広場にいる人'}</h2>
-          <button type="button" className="world-dialog-close" onClick={() => dialog.current?.close()}>閉じる</button>
+          <button
+            type="button"
+            className="world-dialog-close"
+            onClick={event => {
+              if (event.detail > 0) closeToCanvas.current = true;
+              dialog.current?.close();
+            }}
+          >
+            閉じる
+          </button>
         </header>
         {dialogOpen && prompt}
         <div className="world-people-body">
@@ -269,6 +294,7 @@ export function PlazaPeople({ownerId, liveIds, kicked = false, selection, highFi
                             <button type="button" className="world-people-primary" disabled={!inRange}
                               onClick={() => {
                                 highFive.send({type: 'high-five-invite', targetId: selected.id});
+                                closeToCanvas.current = true;
                                 dialog.current?.close();
                               }}>
                               ハイタッチに誘う

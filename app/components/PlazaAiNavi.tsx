@@ -8,6 +8,7 @@ export function PlazaAiNavi({openOnLoad = false}: {openOnLoad?: boolean}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
+  const closeToCanvas = useRef(false);
   const [open, setOpen] = useState(openOnLoad);
   const [hasOpened, setHasOpened] = useState(openOnLoad);
 
@@ -46,19 +47,38 @@ export function PlazaAiNavi({openOnLoad = false}: {openOnLoad?: boolean}) {
     </button>
     <dialog ref={dialog} id="world-navi-panel" className="world-navi-panel" aria-labelledby="world-navi-title"
       onClick={event => {
-        if (event.target === dialog.current) dialog.current?.close();
+        if (event.target === dialog.current) {
+          closeToCanvas.current = true;
+          dialog.current?.close();
+        }
       }}
       onClose={event => {
         if (event.currentTarget.open) return;
+        const returnToWorld = closeToCanvas.current;
+        closeToCanvas.current = false;
         setOpen(false);
-        trigger.current?.focus();
+        if (returnToWorld) {
+          window.dispatchEvent(new Event('melife:focus-plaza-canvas'));
+        } else {
+          trigger.current?.focus();
+        }
       }}>
       <header>
         <div className="world-navi-header-title">
           <span className="world-navi-pill" aria-hidden="true">AI NAVI</span>
           <h2 id="world-navi-title">AI未来ナビ</h2>
         </div>
-        <button ref={closeButton} type="button" autoFocus onClick={() => dialog.current?.close()}>閉じる</button>
+        <button
+          ref={closeButton}
+          type="button"
+          autoFocus
+          onClick={event => {
+            if (event.detail > 0) closeToCanvas.current = true;
+            dialog.current?.close();
+          }}
+        >
+          閉じる
+        </button>
       </header>
       <div className="world-navi-body">
         {hasOpened && <NaviContent loginDestination="plaza-navi" layout="panel" />}
