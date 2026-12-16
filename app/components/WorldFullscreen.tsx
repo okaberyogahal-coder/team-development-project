@@ -3,8 +3,10 @@ import Link from "next/link";
 import Image from "next/image";
 import {Logo} from "./Logo";
 import {PlazaPeople} from "./PlazaPeople";
+import {PlazaCallDock} from "./PlazaCallDock";
 import {usePlazaWorld} from './usePlazaWorld';
-import {useEffect,useRef,useState,type ReactNode} from 'react';
+import {usePlazaCall} from './usePlazaCall';
+import {useCallback,useEffect,useRef,useState,type ReactNode} from 'react';
 import {accountFlowHref} from '../../shared/account-navigation';
 
 export type SessionHeader={authenticated:boolean;ownerId:string|null;state:string;status:string;avatarId:string|null;busy:boolean;canRetry:boolean;error:string};
@@ -29,6 +31,19 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
   return {...initialSession,avatarId:initialSession.avatarId&&avatars.includes(initialSession.avatarId)?initialSession.avatarId:null};
  });
  const world = usePlazaWorld(session.ownerId, viewer);
+ const handleRetryCall = useCallback(() => {
+  world?.retryCall();
+ }, [world]);
+ const handleSpeakersChange = useCallback((ids: string[]) => {
+  world?.publishSpeakers(ids);
+ }, [world]);
+ const call = usePlazaCall({
+  roomId: world?.currentRoomId ?? null,
+  credentials: world?.callCredentials ?? null,
+  unavailable: world?.callUnavailable ?? null,
+  onRetryToken: handleRetryCall,
+  onSpeakersChange: handleSpeakersChange,
+ });
  const getFrame=()=>{
   if(cachedFrame.current&&cachedFrame.current.isConnected)return cachedFrame.current;
   cachedFrame.current=viewer.current?.querySelector('iframe')??null;
@@ -133,8 +148,16 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
   {session.error&&<div className="world-session-error"><p role="alert">{session.error}</p>{session.canRetry&&<button type="button" onClick={()=>sessionCommand('retry')}>再確認</button>}</div>}
   {error&&<p className="unity-error" role="alert">{error}</p>}
   {children}
+  {world?.currentRoomId && (
+   <PlazaCallDock
+    roomId={world.currentRoomId}
+    roomCount={world.roomCounts[world.currentRoomId] ?? 1}
+    call={call}
+    onLeaveRoom={world.leaveRoom}
+   />
+  )}
   {world?.status && (
-   <div className={`world-ws-toast world-ws-toast-${world.statusTone}`} role="status">
+   <div className={`world-ws-toast world-ws-toast-${world.statusTone}${world.currentRoomId ? ' world-ws-toast-with-call' : ''}`} role="status">
     <span>{world.status}</span>
     {world.canReconnect && <button type="button" onClick={world.reconnect}>{world.reconnectLabel}</button>}
    </div>

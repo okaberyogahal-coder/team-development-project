@@ -3,18 +3,23 @@ import type {Duplex} from 'node:stream';
 import {WebSocket, WebSocketServer} from 'ws';
 import {AUTH_AVATARS} from '../../shared/auth/validation';
 import {validAppearance} from '../../shared/demo-profile';
-import {readWorldPose, type WorldMessage, type WorldPeer, type WorldPose} from '../../shared/plaza-world';
+import {readClientWorldMessage, type WorldMessage, type WorldPeer, type WorldPose} from '../../shared/plaza-world';
 import {worldProfileReady} from '../../shared/profile-demographics';
 import {authOrigins} from '../auth/config';
 import {readAccountWorldSession} from '../auth/session';
 import {getSharedDatabase} from '../db/connection';
+import {createPlazaCallService, type PlazaCallService} from './call-service';
+import {createPlazaRoomCoordinator} from './room-manager';
 
 const heartbeatMs = 10_000;
 const presenceTouchMs = 15_000;
-const poseFlushMs = 100;
+const poseFlushMs = 50;
+const minPoseIntervalMs = 25;
 const maxConnections = 50;
 const maxPending = 20;
 const maxHeartbeatErrors = 3;
+const roomControlWindowMs = 5_000;
+const maxRoomControlsPerWindow = 12;
 
 type Connection = {
   ws: WebSocket;
@@ -31,8 +36,9 @@ function reject(socket: Duplex, status: string) {
   if (!socket.destroyed) socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
 }
 
-export function createWorldSocket() {
-  const wss = new WebSocketServer({noServer: true, maxPayload: 1024});
+export function createWorldSocket(options?: {callService?: PlazaCallService}) {
+  const wss = new WebSocketServer({noServer: true, maxPayload: 2048});
+  const callService = options?.callService ?? createPlazaCallService();
   const connections = new Map<string, Connection>();
   const pendingPoses = new Map<string, WorldPose>();
   let pending = 0;
@@ -59,6 +65,36 @@ export function createWorldSocket() {
       if (other !== sender && other.peer) sendSerialized(other.ws, payload);
     }
   }
+
+  function broadcastAll(message: WorldMessage) {
+    const payload = JSON.stringify(message);
+    for (const other of connections.values()) {
+      if (other.peer) sendSerialized(other.ws, payload);
+    }
+  }
+
+  const roomCoordinator = createPlazaRoomCoordinator(callService, {
+    sendToMember(memberId, message) {
+      const target = connections.get(memberId);
+      if (target && !target.stopping) send(target.ws, message);
+    },
+    broadcastAll(message) {
+      broadcastAll(message);
+    },
+    broadcastOthers(excludeMemberId, message) {
+      const payload = JSON.stringify(message);
+      for (const other of connections.values()) {
+        if (other.id !== excludeMemberId && other.peer) {
+          if (message.type === 'peerRoom' && other.peer.id === message.id) continue;
+          sendSerialized(other.ws, payload);
+        }
+      }
+      if (message.type === 'peerRoom') {
+        const subject = connections.get(message.id);
+        if (subject?.peer) subject.peer.roomId = message.roomId;
+      }
+    },
+  });
 
   function flushPendingPoses() {
     if (pendingPoses.size === 0) return;
@@ -104,6 +140,7 @@ export function createWorldSocket() {
     if (connections.get(connection.id) !== connection) return;
     connections.delete(connection.id);
     pendingPoses.delete(connection.id);
+    roomCoordinator.removeMember(connection.id);
     if (connection.peer) broadcast(connection, {type: 'left', id: connection.id});
     stopHeartbeatIfIdle();
   }
@@ -226,6 +263,8 @@ export function createWorldSocket() {
         ensureHeartbeat();
         let lastPoseAt = 0;
         let stationarySettled = false;
+        let controlWindowStart = 0;
+        let controlCount = 0;
         ws.on('pong', () => { connection.pongAt = Date.now(); });
         ws.on('close', () => { remove(connection); });
         ws.on('message', (data, binary) => {
@@ -233,12 +272,31 @@ export function createWorldSocket() {
           const now = Date.now();
           try {
             if (binary) { connection.stop(1003); return; }
-            const pose = readWorldPose(JSON.parse(data.toString()));
-            if (!pose) { connection.stop(1008); return; }
+            const parsed = readClientWorldMessage(JSON.parse(data.toString()));
+            if (!parsed) { connection.stop(1008); return; }
+
+            if (parsed.type !== 'pose') {
+              if (!connection.peer) return;
+              if (now - controlWindowStart > roomControlWindowMs) {
+                controlWindowStart = now;
+                controlCount = 0;
+              }
+              if (++controlCount > maxRoomControlsPerWindow) return;
+              if (parsed.type === 'enterRoom') {
+                void roomCoordinator.enterRoom(id, parsed.roomId, parsed.requestId);
+              } else if (parsed.type === 'leaveRoom') {
+                void roomCoordinator.leaveRoom(id, parsed.requestId);
+              } else if (parsed.type === 'requestCallToken') {
+                void roomCoordinator.requestCallToken(id, parsed.requestId);
+              }
+              return;
+            }
+
+            const pose = parsed.pose;
             if (connection.peer) {
               const isStop = pose.speed === 0 && connection.peer.pose.speed > 0;
               const isFirstSettle = pose.speed === 0 && connection.peer.pose.speed === 0 && !stationarySettled;
-              if (!isStop && !isFirstSettle && now - lastPoseAt < 40) return;
+              if (!isStop && !isFirstSettle && now - lastPoseAt < minPoseIntervalMs) return;
               if (pose.speed > 0) stationarySettled = false;
               else if (isFirstSettle) stationarySettled = true;
               lastPoseAt = now;
@@ -254,10 +312,19 @@ export function createWorldSocket() {
               avatarId: AUTH_AVATARS.find(avatar => avatar === profile.avatarId) || 'sprout',
               appearance: validAppearance(profile.avatarAppearance) ? profile.avatarAppearance : null,
               pose,
+              roomId: null,
             };
-            const peers = Array.from(connections.values()).flatMap(other => other.peer ? [other.peer] : []);
+            roomCoordinator.registerMember(id, peer.nickname || '参加者');
+            const peers = Array.from(connections.values()).flatMap(other =>
+              other.peer ? [{...other.peer, roomId: roomCoordinator.getRoomId(other.id)}] : [],
+            );
             connection.peer = peer;
-            send(ws, {type: 'snapshot', peers});
+            send(ws, {
+              type: 'snapshot',
+              peers,
+              roomCounts: roomCoordinator.getRoomCounts(),
+              currentRoomId: null,
+            });
             broadcast(connection, {type: 'joined', peer});
           } catch {
             connection.stop(1008);
@@ -281,6 +348,7 @@ export function createWorldSocket() {
       poseFlusher = null;
     }
     pendingPoses.clear();
+    roomCoordinator.clearAll();
     for (const connection of Array.from(connections.values())) {
       connection.stopping = true;
       connections.delete(connection.id);

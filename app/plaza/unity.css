@@ -1046,3 +1046,535 @@ html[data-sky="night"] .world-navi-panel > header button:focus-visible,
 html[data-sky="night"] .world-page .world-viewer-toolbar .world-header-control:focus-visible {
   outline-color: #7ccbff;
 }
+
+/* ==========================================================================
+   Plaza Room Voice Call Dock (LiveKit Audio)
+   ========================================================================== */
+.world-ws-toast-with-call {
+  top: 172px;
+}
+
+.world-call-dock {
+  position: absolute;
+  top: 114px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: min(560px, calc(100% - 32px));
+  pointer-events: none;
+}
+
+.world-call-bar,
+.world-call-notice,
+.world-call-drawer {
+  pointer-events: auto;
+}
+
+.world-call-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px 6px 14px;
+  border: 1.5px solid #214e8a;
+  border-radius: 999px;
+  background: rgba(255, 254, 249, 0.96);
+  color: #153b78;
+  box-shadow: 0 8px 24px rgba(16, 39, 65, 0.16);
+  backdrop-filter: blur(10px);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.world-call-room {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.world-call-room-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  flex: none;
+}
+
+.world-call-room-name {
+  font-size: 12.5px;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+}
+
+.world-call-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.world-call-badge-connected {
+  background: #e6f7ee;
+  color: #166534;
+}
+
+.world-call-badge-connecting,
+.world-call-badge-reconnecting {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.world-call-badge-unavailable {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.world-call-badge-error {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.world-call-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.world-call-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 11px;
+  border: 1.5px solid #adc8db;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #153b78;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.world-call-btn:hover:not(:disabled) {
+  background: #eef6ff;
+  border-color: #6ea2d4;
+}
+
+.world-call-btn:focus-visible {
+  outline: 3px solid #0755cf;
+  outline-offset: 2px;
+}
+
+.world-call-btn:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+
+.world-call-mic-btn.is-on {
+  background: #15803d;
+  border-color: #166534;
+  color: #ffffff;
+}
+
+.world-call-mic-btn.is-on:hover:not(:disabled) {
+  background: #166534;
+  border-color: #14532d;
+}
+
+.world-call-mic-btn.is-off {
+  background: #ffffff;
+  border-color: #adc8db;
+  color: #153b78;
+}
+
+.world-call-icon-btn {
+  width: 32px;
+  padding: 0;
+}
+
+.world-call-icon-btn.is-muted {
+  background: #fef2f2;
+  border-color: #e5a3a3;
+  color: #b91c1c;
+}
+
+.world-call-members-btn {
+  font-variant-numeric: tabular-nums;
+}
+
+.world-call-members-btn.has-speaker {
+  border-color: #22c55e;
+  background: #f0fdf4;
+  color: #166534;
+}
+
+.world-call-retry-btn {
+  background: #0755cf;
+  border-color: #143e85;
+  color: #ffffff;
+}
+
+.world-call-retry-btn:hover:not(:disabled) {
+  background: #0645a7;
+}
+
+.world-call-leave-btn {
+  background: #fff5f5;
+  border-color: #e4b4b0;
+  color: #9c2723;
+}
+
+.world-call-leave-btn:hover:not(:disabled) {
+  background: #ffe7e5;
+  border-color: #d68d86;
+}
+
+.world-call-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  max-width: 520px;
+  padding: 7px 12px;
+  border: 1.5px solid;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+  box-shadow: 0 6px 18px rgba(16, 39, 65, 0.14);
+}
+
+.world-call-notice-info {
+  background: rgba(255, 254, 249, 0.96);
+  border-color: #9ec0dc;
+  color: #1f4477;
+}
+
+.world-call-notice-action {
+  background: #eff6ff;
+  border-color: #60a5fa;
+  color: #1e3a8a;
+}
+
+.world-call-notice-error {
+  background: #fff1f2;
+  border-color: #e4a5ab;
+  color: #9f1239;
+}
+
+.world-call-notice button {
+  flex: none;
+  padding: 4px 10px;
+  border: 1.5px solid currentColor;
+  border-radius: 999px;
+  background: #ffffff;
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.world-call-drawer {
+  width: min(320px, calc(100vw - 32px));
+  padding: 12px 14px;
+  border: 1.5px solid #214e8a;
+  border-radius: 16px;
+  background: rgba(255, 254, 249, 0.97);
+  color: #153b78;
+  box-shadow: 0 14px 32px rgba(16, 39, 65, 0.22);
+  backdrop-filter: blur(10px);
+}
+
+.world-call-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid #d5e5f0;
+  font-size: 12px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.world-call-member-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.world-call-member {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 9px;
+  border: 1px solid #d9e7f1;
+  border-radius: 10px;
+  background: #f8fbfd;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.world-call-member.is-speaking {
+  border-color: #4ade80;
+  background: #f0fdf4;
+}
+
+.world-call-member-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #94a3b8;
+  flex: none;
+}
+
+.world-call-member.is-speaking .world-call-member-dot {
+  background: #16a34a;
+}
+
+.world-call-member-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.world-call-member-name em {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #e0ecff;
+  color: #1d4ed8;
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.world-call-member-mic {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 800;
+  flex: none;
+}
+
+.world-call-member-mic.is-on {
+  color: #15803d;
+}
+
+.world-call-member-mic.is-off {
+  color: #64748b;
+}
+
+.world-call-drawer-empty {
+  margin: 4px 0 8px;
+  font-size: 12px;
+  color: #4b6584;
+}
+
+.world-call-drawer-note {
+  margin: 10px 0 0;
+  padding-top: 8px;
+  border-top: 1px dashed #d5e5f0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #4b6584;
+}
+
+/* Sunset theme for call dock */
+html[data-sky="sunset"] .world-call-bar,
+html[data-sky="sunset"] .world-call-drawer {
+  background: rgba(44, 26, 64, 0.94);
+  border-color: rgba(255, 196, 150, 0.56);
+  color: #fff5ea;
+  box-shadow: 0 10px 28px rgba(30, 12, 44, 0.45);
+}
+
+html[data-sky="sunset"] .world-call-btn:not(.world-call-mic-btn.is-on):not(.world-call-retry-btn) {
+  background: rgba(255, 246, 238, 0.12);
+  border-color: rgba(255, 198, 152, 0.44);
+  color: #fff5ea;
+}
+
+html[data-sky="sunset"] .world-call-btn:hover:not(:disabled):not(.world-call-mic-btn.is-on):not(.world-call-retry-btn) {
+  background: rgba(255, 204, 148, 0.24);
+}
+
+html[data-sky="sunset"] .world-call-leave-btn {
+  background: rgba(185, 48, 62, 0.34);
+  border-color: rgba(255, 168, 168, 0.52);
+  color: #ffe2e2;
+}
+
+html[data-sky="sunset"] .world-call-drawer-head,
+html[data-sky="sunset"] .world-call-drawer-note {
+  border-color: rgba(255, 196, 150, 0.26);
+  color: #f4d8c4;
+}
+
+html[data-sky="sunset"] .world-call-member {
+  background: rgba(255, 246, 238, 0.08);
+  border-color: rgba(255, 196, 150, 0.24);
+  color: #fff5ea;
+}
+
+html[data-sky="sunset"] .world-call-member.is-speaking {
+  background: rgba(22, 163, 74, 0.22);
+  border-color: rgba(134, 239, 172, 0.62);
+}
+
+html[data-sky="sunset"] .world-call-notice-info {
+  background: rgba(44, 26, 64, 0.92);
+  border-color: rgba(255, 196, 150, 0.5);
+  color: #fff2e4;
+}
+
+html[data-sky="sunset"] .world-call-notice-action {
+  background: rgba(58, 32, 82, 0.94);
+  border-color: rgba(255, 206, 148, 0.65);
+  color: #fff6ec;
+}
+
+html[data-sky="sunset"] .world-call-notice-error {
+  background: rgba(108, 22, 42, 0.94);
+  border-color: rgba(255, 162, 172, 0.56);
+  color: #ffe4e8;
+}
+
+html[data-sky="sunset"] .world-call-notice button {
+  background: rgba(44, 26, 64, 0.72);
+}
+
+/* Night theme for call dock (calm midnight slate) */
+html[data-sky="night"] .world-call-bar,
+html[data-sky="night"] .world-call-drawer {
+  background: rgba(15, 25, 48, 0.94);
+  border-color: rgba(148, 178, 224, 0.32);
+  color: #edf3fc;
+  box-shadow: 0 12px 30px rgba(2, 8, 24, 0.56);
+}
+
+html[data-sky="night"] .world-call-badge-connected {
+  background: rgba(22, 101, 52, 0.38);
+  color: #bbf7d0;
+}
+
+html[data-sky="night"] .world-call-badge-connecting,
+html[data-sky="night"] .world-call-badge-reconnecting {
+  background: rgba(37, 99, 235, 0.32);
+  color: #bfdbfe;
+}
+
+html[data-sky="night"] .world-call-badge-unavailable {
+  background: rgba(51, 65, 85, 0.5);
+  color: #cbd5e1;
+}
+
+html[data-sky="night"] .world-call-badge-error {
+  background: rgba(153, 27, 27, 0.42);
+  color: #fecaca;
+}
+
+html[data-sky="night"] .world-call-btn:not(.world-call-mic-btn.is-on):not(.world-call-retry-btn) {
+  background: rgba(26, 40, 72, 0.88);
+  border-color: rgba(148, 178, 224, 0.28);
+  color: #e8f0fc;
+}
+
+html[data-sky="night"] .world-call-btn:hover:not(:disabled):not(.world-call-mic-btn.is-on):not(.world-call-retry-btn) {
+  background: rgba(36, 56, 96, 0.96);
+  border-color: rgba(168, 198, 240, 0.48);
+}
+
+html[data-sky="night"] .world-call-icon-btn.is-muted,
+html[data-sky="night"] .world-call-leave-btn {
+  background: rgba(127, 29, 29, 0.42);
+  border-color: rgba(248, 113, 113, 0.38);
+  color: #fecaca;
+}
+
+html[data-sky="night"] .world-call-members-btn.has-speaker {
+  background: rgba(20, 83, 45, 0.45);
+  border-color: rgba(74, 222, 128, 0.5);
+  color: #bbf7d0;
+}
+
+html[data-sky="night"] .world-call-notice-info {
+  background: rgba(15, 25, 48, 0.95);
+  border-color: rgba(148, 178, 224, 0.34);
+  color: #dbe7f7;
+}
+
+html[data-sky="night"] .world-call-notice-action {
+  background: rgba(23, 37, 84, 0.95);
+  border-color: rgba(96, 165, 250, 0.48);
+  color: #dbeafe;
+}
+
+html[data-sky="night"] .world-call-notice-error {
+  background: rgba(69, 10, 10, 0.94);
+  border-color: rgba(248, 113, 113, 0.42);
+  color: #fecaca;
+}
+
+html[data-sky="night"] .world-call-notice button {
+  background: rgba(15, 25, 48, 0.72);
+}
+
+html[data-sky="night"] .world-call-drawer-head,
+html[data-sky="night"] .world-call-drawer-note {
+  border-color: rgba(148, 178, 224, 0.22);
+  color: #9eb4d4;
+}
+
+html[data-sky="night"] .world-call-member {
+  background: rgba(22, 35, 64, 0.86);
+  border-color: rgba(148, 178, 224, 0.24);
+  color: #edf3fc;
+}
+
+html[data-sky="night"] .world-call-member.is-speaking {
+  background: rgba(20, 83, 45, 0.42);
+  border-color: rgba(74, 222, 128, 0.48);
+}
+
+html[data-sky="night"] .world-call-member-name em {
+  background: rgba(37, 99, 235, 0.36);
+  color: #bfdbfe;
+}
+
+html[data-sky="night"] .world-call-member-mic.is-on {
+  color: #86efac;
+}
+
+html[data-sky="night"] .world-call-member-mic.is-off {
+  color: #94a3b8;
+}
+
+html[data-sky="night"] .world-call-drawer-empty {
+  color: #a6bbd8;
+}
+
+html[data-sky="night"] .world-call-btn:focus-visible {
+  outline-color: #7ccbff;
+}

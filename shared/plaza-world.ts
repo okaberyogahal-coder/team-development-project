@@ -1,4 +1,5 @@
 import type {AvatarAppearance} from './demo-profile';
+import {isPlazaRoomId, type PlazaRoomCounts, type PlazaRoomId} from './plaza-rooms';
 
 export const plazaWorldPath = '/api/plaza/world';
 
@@ -19,6 +20,7 @@ export type WorldPeer = {
   avatarId: string;
   appearance: AvatarAppearance | null;
   pose: WorldPose;
+  roomId?: PlazaRoomId | null;
 };
 
 export type WorldPoseUpdate = {
@@ -26,12 +28,41 @@ export type WorldPoseUpdate = {
   pose: WorldPose;
 };
 
+export type PlazaRoomErrorCode =
+  | 'full'
+  | 'invalid'
+  | 'busy'
+  | 'leave_failed'
+  | 'not_in_room';
+
+export type PlazaCallCredentials = {
+  roomId: PlazaRoomId;
+  url: string;
+  token: string;
+  livekitRoom: string;
+  expiresAt: number;
+};
+
+export type PlazaCallUnavailableReason = 'not_configured' | 'token_error';
+
+export type ClientWorldMessage =
+  | {type: 'pose'; pose: WorldPose}
+  | {type: 'enterRoom'; roomId: PlazaRoomId; requestId: string}
+  | {type: 'leaveRoom'; requestId: string}
+  | {type: 'requestCallToken'; requestId: string};
+
 export type WorldMessage =
-  | {type: 'snapshot'; peers: WorldPeer[]}
+  | {type: 'snapshot'; peers: WorldPeer[]; roomCounts?: PlazaRoomCounts; currentRoomId?: PlazaRoomId | null}
   | {type: 'joined'; peer: WorldPeer}
   | {type: 'pose'; id: string; pose: WorldPose}
   | {type: 'poses'; updates: WorldPoseUpdate[]}
-  | {type: 'left'; id: string};
+  | {type: 'left'; id: string}
+  | {type: 'peerRoom'; id: string; roomId: PlazaRoomId | null}
+  | {type: 'roomCounts'; counts: PlazaRoomCounts}
+  | {type: 'roomChanged'; requestId: string; roomId: PlazaRoomId | null; counts: PlazaRoomCounts}
+  | {type: 'roomError'; requestId: string; code: PlazaRoomErrorCode; message: string; roomId: PlazaRoomId | null; counts: PlazaRoomCounts}
+  | ({type: 'callCredentials'; requestId: string} & PlazaCallCredentials)
+  | {type: 'callUnavailable'; requestId: string; roomId: PlazaRoomId; reason: PlazaCallUnavailableReason; message: string};
 
 export function readWorldPose(value: unknown): WorldPose | null {
   if (!value || typeof value !== 'object') return null;
@@ -43,4 +74,37 @@ export function readWorldPose(value: unknown): WorldPose | null {
       yaw < 0 || yaw >= 360 || speed < 0 || speed > 12) return null;
   if (action !== undefined && action !== 0 && action !== 1 && action !== 2) return null;
   return action !== undefined ? {x, y, z, yaw, speed, action} : {x, y, z, yaw, speed};
+}
+
+function validRequestId(value: unknown): value is string {
+  return typeof value === 'string' && value.length >= 1 && value.length <= 64 && /^[a-zA-Z0-9._-]+$/.test(value);
+}
+
+export function readClientWorldMessage(value: unknown): ClientWorldMessage | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  if (!('type' in record)) {
+    const pose = readWorldPose(record);
+    return pose ? {type: 'pose', pose} : null;
+  }
+  switch (record.type) {
+    case 'pose': {
+      const pose = readWorldPose(record.pose);
+      return pose ? {type: 'pose', pose} : null;
+    }
+    case 'enterRoom': {
+      if (!isPlazaRoomId(record.roomId) || !validRequestId(record.requestId)) return null;
+      return {type: 'enterRoom', roomId: record.roomId, requestId: record.requestId};
+    }
+    case 'leaveRoom': {
+      if (!validRequestId(record.requestId)) return null;
+      return {type: 'leaveRoom', requestId: record.requestId};
+    }
+    case 'requestCallToken': {
+      if (!validRequestId(record.requestId)) return null;
+      return {type: 'requestCallToken', requestId: record.requestId};
+    }
+    default:
+      return null;
+  }
 }

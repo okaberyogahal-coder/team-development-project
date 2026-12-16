@@ -7,5 +7,11 @@ mergeInto(LibraryManager.library, {
   },
   MelifePlazaSelect: function(id) {
     window.parent.postMessage({type: 'melife:plaza-select', id: UTF8ToString(id)}, window.location.origin);
+  },
+  MelifePlazaRoomRequest: function(roomId, requestId) {
+    window.parent.postMessage({type: 'melife:plaza-room', action: 'enter', roomId: UTF8ToString(roomId), requestId: UTF8ToString(requestId)}, window.location.origin);
+  },
+  MelifePlazaRoomLeave: function(requestId) {
+    window.parent.postMessage({type: 'melife:plaza-room', action: 'leave', requestId: UTF8ToString(requestId)}, window.location.origin);
   }
 });

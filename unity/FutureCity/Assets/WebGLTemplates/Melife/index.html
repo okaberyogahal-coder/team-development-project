@@ -161,7 +161,12 @@
       if (mode === 'profile' && profile?.appearance?.version !== 3) window.parent.postMessage({type:'melife:profile-ready'},window.location.origin);
     });
     if (!experienceMode && window.parent !== window) window.addEventListener('message', event => {
-      if (event.source !== window.parent || event.origin !== window.location.origin || event.data?.type !== 'melife:plaza-world' || !window.unityInstance) return;
+      if (event.source !== window.parent || event.origin !== window.location.origin || !window.unityInstance) return;
+      if (event.data?.type === 'melife:plaza-speakers' && Array.isArray(event.data.ids)) {
+        window.unityInstance.SendMessage('MiraiLife', 'ApplyPlazaSpeakers', JSON.stringify({ids: event.data.ids}));
+        return;
+      }
+      if (event.data?.type !== 'melife:plaza-world') return;
       const message = event.data.message;
       const unityPeer = peer => peer.appearance?.version === 3
         ? {...peer, appearance: null, appearanceV3: peer.appearance.choice} : peer;

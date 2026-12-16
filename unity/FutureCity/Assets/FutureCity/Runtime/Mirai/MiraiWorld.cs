@@ -186,6 +186,7 @@ namespace FutureCity
             if (changed)
             {
                 ClearPlazaAvatars();
+                ResetPlazaRoomSync();
                 sentInitialPlazaPose = false;
                 if (webAppearanceOwner != userId) ResetWebAppearance();
                 completed.Clear();
@@ -595,18 +596,36 @@ namespace FutureCity
         }
 
         // ---- 交流室
+        void TeleportIntoRoom(MiraiRoom r)
+        {
+            if (player == null || r == null) return;
+            Vector3 d = r.center - r.door; d.y = 0f;
+            player.Teleport(r.center + Vector3.up * 0.3f - d.normalized * 3f, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg);
+        }
+
         void EnterRoom(MiraiRoom r)
+        {
+            RequestEnterRoom(r, false);
+        }
+
+        void CommitEnterRoom(MiraiRoom r)
         {
             if (player != null && player.IsSitting) StandUpFromSeat();
             currentRoom = r;
             pendingRoom = null;
             mic = false;
             camOn = false;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            Toast(PlazaSessionReady
+                ? $"{r.name}に入りました（{RoomCount(r)}/8人）。マイクはOFFです。上部の通話バーからONにできます。"
+                : $"{r.name}に入りました（{RoomCount(r)}/8人）。音声通話はログインすると利用できます。");
+#else
             Toast($"{r.name}に入りました（{RoomCount(r)}/8人）。マイクとカメラはOFFです。");
+#endif
             SetPanel(Panel.RoomTopics);
         }
 
-        void LeaveRoom(bool teleportOut)
+        void LeaveRoomLocal(bool teleportOut, string customToast = null)
         {
             var r = currentRoom;
             currentRoom = null;
@@ -619,12 +638,20 @@ namespace FutureCity
                 Vector3 d = campus.Center - r.door; d.y = 0f;
                 player.Teleport(r.door + Vector3.up * 0.3f, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg);
             }
-            Toast("ロビーに戻りました。ロビーでは通話はありません。");
+            Toast(customToast ?? "ロビーに戻りました。ロビーでは通話はありません。");
         }
 
-        /// <summary>部屋の使用枠。デモ人物は数えず、自分と同期中の他プレイヤーのみ数える（仕様 §9）。</summary>
+        void LeaveRoom(bool teleportOut)
+        {
+            LeaveRoomLocal(teleportOut);
+            NotifyWebLeaveRoom();
+        }
+
+        /// <summary>部屋の使用枠。サーバー人数同期時はサーバーの確定人数、未同期時は自分と同期中の他プレイヤーのみ数える（仕様 §9）。</summary>
         int RoomCount(MiraiRoom r)
         {
+            if (r != null && hasServerRoomCounts && serverRoomCounts.TryGetValue(r.id, out int serverCount))
+                return serverCount;
             int count = currentRoom == r ? 1 : 0;
             foreach (var avatar in plazaAvatars.Values)
                 if (avatar.model != null && r.Contains(avatar.model.transform.position)) count++;
@@ -980,7 +1007,10 @@ namespace FutureCity
                 float d = Vector3.Distance(camPos, head);
                 if (d > 24f || !ToGui(head, s, out var p)) continue;
                 string label = string.IsNullOrWhiteSpace(avatar.peer.nickname) ? "参加者" : Plain(avatar.peer.nickname) + "さん";
-                reusableTagContent.text = $"<color=#0755CF>●</color> {label}";
+                bool speaking = speakingPeerIds.Contains(avatar.peer.id);
+                reusableTagContent.text = speaking
+                    ? $"<color=#16A34A>◉</color> {label} <size=15><color=#15803D>発言中</color></size>"
+                    : $"<color=#0755CF>●</color> {label}";
                 var size = sPlayerTag.CalcSize(reusableTagContent);
                 GUI.Box(new Rect(p.x - size.x * 0.5f, p.y - size.y, size.x, size.y), reusableTagContent, sPlayerTag);
             }
@@ -1007,7 +1037,8 @@ namespace FutureCity
             if (currentRoom != null)
             {
 #if UNITY_WEBGL && !UNITY_EDITOR
-                GUI.Label(new Rect(r.x + 20f, r.y + 98f, r.width - 40f, 38f), "お題を見ながら交流を楽しめます。", sSmall);
+                GUI.Label(new Rect(r.x + 20f, r.y + 98f, r.width - 40f, 38f),
+                    PlazaSessionReady ? "上部の通話バーでマイクを操作できます。" : "お題を見ながら交流を楽しめます。", sSmall);
 #else
                 float bw = (r.width - 52f) / 2f;
                 if (Btn(new Rect(r.x + 20f, r.y + 92f, bw, 50f), mic ? "マイク ON" : "マイク OFF", mic ? new Color(0.75f, 0.24f, 0.24f) : (Color?)null))
@@ -1557,9 +1588,7 @@ namespace FutureCity
                 if (Btn(new Rect(rr.xMax - 304f, y + 24f, 284f, 64f), "この部屋に入る", Darken(r.color, 0.78f)))
                 {
                     SetPanel(Panel.None);
-                    Vector3 d = r.center - r.door; d.y = 0f;
-                    player.Teleport(r.center + Vector3.up * 0.3f - d.normalized * 3f, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg);
-                    EnterRoom(r);
+                    RequestEnterRoom(r, true);
                 }
                 y += 124f;
             }
