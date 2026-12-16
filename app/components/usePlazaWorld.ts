@@ -17,6 +17,7 @@ import {
   type HighFiveNotice,
   type PlazaCallCredentials,
   type PlazaCallUnavailableReason,
+  type PlazaEmoteId,
   type WorldMessage,
   type WorldPose,
 } from '../../shared/plaza-world';
@@ -65,6 +66,7 @@ type WorldState = {
   publishSpeakers: (ids: string[]) => void;
   speechLog: readonly PlazaSpeechEntry[];
   sendSpeech: (text: string) => PlazaSpeechSendResult;
+  sendEmote: (emote: PlazaEmoteId) => void;
   focusCanvas: () => void;
 };
 
@@ -89,6 +91,7 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
     ok: false,
     error: '広場の通信に接続中です。少し待ってからお試しください。',
   }));
+  const sendEmoteRef = useRef<(emote: PlazaEmoteId) => void>(() => {});
   const focusCanvasRef = useRef<() => void>(() => {});
 
   // Always capture Unity's latest pose (even before ownerId resolves or across account switches)
@@ -203,6 +206,15 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
       return {ok: true};
     }
 
+    let lastEmoteSentAt = 0;
+    function sendEmote(emote: PlazaEmoteId) {
+      if (socket?.readyState !== WebSocket.OPEN || !rosterReady) return;
+      const now = Date.now();
+      if (now - lastEmoteSentAt < 750) return;
+      lastEmoteSentAt = now;
+      socket.send(JSON.stringify({type: 'emote', emote} satisfies ClientWorldMessage));
+    }
+
     function focusCanvas() {
       frame()?.contentWindow?.postMessage({type: 'melife:focus-canvas'}, window.location.origin);
     }
@@ -228,6 +240,7 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
         publishSpeakers: speakerIds => publishSpeakersRef.current(speakerIds),
         speechLog,
         sendSpeech: text => sendSpeechRef.current(text),
+        sendEmote: emote => sendEmoteRef.current(emote),
         focusCanvas: () => focusCanvasRef.current(),
       });
     }
@@ -278,6 +291,7 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
     retryCallRef.current = retryCallToken;
     publishSpeakersRef.current = publishSpeakers;
     sendSpeechRef.current = sendSpeech;
+    sendEmoteRef.current = sendEmote;
     focusCanvasRef.current = focusCanvas;
 
     function notifyWsConnected(connected: boolean, kicked = false) {
@@ -358,6 +372,9 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
             publish();
             return;
           }
+          case 'emote':
+            render(message);
+            return;
           case 'snapshot':
             clearPeers();
             for (const peer of message.peers) {

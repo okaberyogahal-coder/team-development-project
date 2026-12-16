@@ -17,18 +17,18 @@
   },
   {
     "path": "public/unity/FutureCity/Build/FutureCity.data",
-    "size": 22418360,
-    "sha256": "2ef6be02ae3a39a6bddcec930110162d9e3809f8feafea6fe08d51c14cf3f6c0",
+    "size": 22445090,
+    "sha256": "65613b0030956808ddc51bb1cbd557653a756651dcb7cde9836a51e3fbf0e702",
     "source": "gzip",
-    "encodedSize": 14932138,
-    "brSize": 12541891
+    "encodedSize": 14936120,
+    "brSize": 12533403
   },
   {
     "path": "public/unity/FutureCity/Build/FutureCity.wasm",
-    "size": 27161868,
-    "sha256": "11b7b81b60097704e9ddd2726de48ad78caea269cab4a201d9d4ad6fd3f1653d",
+    "size": 27394357,
+    "sha256": "cb8e619b0f1d8941e894593f481b6d9d0cf6d2451a19c5aedfcdb63cfa1fb189",
     "source": "gzip",
-    "encodedSize": 8848215,
-    "brSize": 7572813
+    "encodedSize": 8899348,
+    "brSize": 7607314
   }
 ]

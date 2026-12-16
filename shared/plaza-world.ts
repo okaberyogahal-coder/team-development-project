@@ -5,6 +5,15 @@ export const plazaWorldPath = '/api/plaza/world';
 export const PLAZA_SPEECH_MAX_LENGTH = 60;
 export const PLAZA_SPEECH_DURATION_MS = 6500;
 
+export const PLAZA_EMOTES = ['wave', 'clap', 'cheer', 'bow'] as const;
+export type PlazaEmoteId = (typeof PLAZA_EMOTES)[number];
+
+const EMOTE_SET = new Set<string>(PLAZA_EMOTES);
+
+export function isPlazaEmoteId(value: unknown): value is PlazaEmoteId {
+  return typeof value === 'string' && EMOTE_SET.has(value);
+}
+
 export type WorldPose = {
   x: number;
   y: number;
@@ -60,12 +69,14 @@ export type ClientWorldMessage =
   | {type: 'enterRoom'; roomId: PlazaRoomId; requestId: string}
   | {type: 'leaveRoom'; requestId: string}
   | {type: 'requestCallToken'; requestId: string}
-  | {type: 'speech'; text: string};
+  | {type: 'speech'; text: string}
+  | {type: 'emote'; emote: PlazaEmoteId};
 
 export type WorldMessage =
   | HighFiveNotice
   | {type: 'high-five'; fromId: string; toId: string}
   | {type: 'speech'; id: string; text: string; nickname?: string; sentAt: number}
+  | {type: 'emote'; id: string; emote: PlazaEmoteId; sentAt: number}
   | {type: 'snapshot'; peers: WorldPeer[]; roomCounts?: PlazaRoomCounts; currentRoomId?: PlazaRoomId | null}
   | {type: 'joined'; peer: WorldPeer}
   | {type: 'pose'; id: string; pose: WorldPose}
@@ -150,6 +161,9 @@ export function readClientWorldMessage(value: unknown): ClientWorldMessage | nul
     case 'speech': {
       const text = sanitizePlazaSpeech(record.text);
       return text ? {type: 'speech', text} : null;
+    }
+    case 'emote': {
+      return isPlazaEmoteId(record.emote) ? {type: 'emote', emote: record.emote} : null;
     }
     default:
       return null;

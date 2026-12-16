@@ -159,6 +159,18 @@
         try { window.unityInstance.SendMessage('MiraiLife', 'HandleHostHudAction', JSON.stringify(event.data.action)); } catch {}
         return;
       }
+      if (event.data?.type === 'melife:play-emote' && typeof event.data.emote === 'string' && window.unityInstance && !quitting) {
+        try { window.unityInstance.SendMessage('MiraiLife', 'PlayLocalEmote', event.data.emote); } catch {}
+        return;
+      }
+      if (event.data?.type === 'melife:photo-mode' && window.unityInstance && !quitting) {
+        try { window.unityInstance.SendMessage('MiraiLife', 'SetPhotoMode', JSON.stringify({active: Boolean(event.data.active), hideWorldLabels: event.data.hideWorldLabels !== false})); } catch {}
+        return;
+      }
+      if (event.data?.type === 'melife:capture-photo' && window.unityInstance && !quitting) {
+        try { window.unityInstance.SendMessage('MiraiLife', 'CapturePhoto', JSON.stringify({hideWorldLabels: event.data.hideWorldLabels !== false})); } catch {}
+        return;
+      }
       if (event.data?.type === 'melife:quit') { quitInstance(); return; }
       if (event.data?.type !== 'melife:initialize' || !window.unityInstance) return;
       const {mode, profile} = event.data;

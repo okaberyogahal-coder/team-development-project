@@ -22,6 +22,7 @@ const maxHeartbeatErrors = 3;
 const roomControlWindowMs = 5_000;
 const maxRoomControlsPerWindow = 12;
 const speechCooldownMs = 1_000;
+const emoteCooldownMs = 800;
 
 type Connection = {
   ws: WebSocket;
@@ -286,6 +287,7 @@ export function createWorldSocket(options?: {callService?: PlazaCallService}) {
         ensureHeartbeat();
         let lastPoseAt = 0;
         let lastSpeechAt = 0;
+        let lastEmoteAt = 0;
         let stationarySettled = false;
         let controlWindowStart = 0;
         let controlCount = 0;
@@ -322,6 +324,19 @@ export function createWorldSocket(options?: {callService?: PlazaCallService}) {
                 if (roomCoordinator.getRoomId(other.id) !== senderRoomId) continue;
                 sendSerialized(other.ws, payload);
               }
+              return;
+            }
+
+            if (parsed.type === 'emote') {
+              if (!connection.peer) return;
+              if (now - lastEmoteAt < emoteCooldownMs) return;
+              lastEmoteAt = now;
+              broadcast(connection, {
+                type: 'emote',
+                id,
+                emote: parsed.emote,
+                sentAt: now,
+              });
               return;
             }
 

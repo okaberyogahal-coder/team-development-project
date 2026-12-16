@@ -293,6 +293,7 @@ namespace FutureCity
 
         void OnDestroy()
         {
+            StopAllEmotes();
             StopHighFives();
             DisposeSpeechBubbleAssets();
             if (instance == this) { instance = null; UIOpen = false; PointerOverUI = false; PromptVisible = false; }
@@ -320,6 +321,7 @@ namespace FutureCity
         // ================================================================== 更新
         void Update()
         {
+            RestoreEmotePoses();
             RestoreHighFivePoses();
             float uiS = UiScale();
             Vector2 mp = InputBridge.MousePosition;
@@ -920,8 +922,8 @@ namespace FutureCity
             if (hostHudEnabled)
             {
                 if (panel == Panel.Intro) { FinishFrame(); return; }
-                DrawWorldLabels(s);
-                if (panel == Panel.None && PlayerWalker.FreeLook && !CombatSystem.Active) DrawAim();
+                if (!SuppressWorldLabelsForPhoto) DrawWorldLabels(s);
+                if (panel == Panel.None && PlayerWalker.FreeLook && !CombatSystem.Active && !SuppressAimForPhoto) DrawAim();
                 FinishFrame();
                 return;
             }
