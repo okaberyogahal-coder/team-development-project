@@ -1087,7 +1087,7 @@ html[data-sky="night"] .world-page .world-viewer-toolbar .world-header-control:f
   top: 114px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 4;
+  z-index: 10;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2067,7 +2067,6 @@ html[data-sky="night"] .world-speech-input:focus-visible {
   --hud-focus: #0755cf;
   position: absolute;
   inset: 0;
-  z-index: 3;
   pointer-events: none;
   color: var(--hud-ink);
 }
@@ -2162,6 +2161,7 @@ html[data-sky="night"] .plaza-hud-root {
   position: absolute;
   top: 66px;
   left: 16px;
+  z-index: 3;
   width: 232px;
   padding: 11px 13px;
   border: 1.5px solid var(--hud-border-strong);
@@ -2592,6 +2592,10 @@ html[data-sky="sunset"] .plaza-hud-dock-btn[style*="#7c3aed"] .plaza-hud-dock-ic
   -webkit-backdrop-filter: blur(5px);
   pointer-events: auto;
   animation: plaza-hud-fade 160ms ease-out both;
+}
+
+.plaza-hud-scrim.is-with-call {
+  padding-top: 118px;
 }
 
 .plaza-hud-scrim-intro {

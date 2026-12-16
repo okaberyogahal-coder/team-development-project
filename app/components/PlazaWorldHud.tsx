@@ -241,10 +241,12 @@ export function PlazaWorldHud({
   function renderModal() {
     if (state === null) return null;
 
+    const scrimClass = `plaza-hud-scrim${inRoom ? ' is-with-call' : ''}`;
+
     if (state.panel === 'Intro') {
       return (
         <div
-          className="plaza-hud-scrim plaza-hud-scrim-intro"
+          className={`${scrimClass} plaza-hud-scrim-intro`}
           role="dialog"
           aria-modal="true"
           aria-labelledby="plaza-intro-title"
@@ -328,7 +330,7 @@ export function PlazaWorldHud({
     if (state.panel === 'Learn') {
       return (
         <div
-          className="plaza-hud-scrim"
+          className={scrimClass}
           onClick={event => {
             if (event.target === event.currentTarget) closeModal();
           }}
@@ -377,7 +379,7 @@ export function PlazaWorldHud({
     if (state.panel === 'Teach') {
       return (
         <div
-          className="plaza-hud-scrim"
+          className={scrimClass}
           onClick={event => {
             if (event.target === event.currentTarget) closeModal();
           }}
@@ -426,7 +428,7 @@ export function PlazaWorldHud({
     if (state.panel === 'Connect') {
       return (
         <div
-          className="plaza-hud-scrim"
+          className={scrimClass}
           onClick={event => {
             if (event.target === event.currentTarget) closeModal();
           }}
@@ -533,7 +535,7 @@ export function PlazaWorldHud({
       const current = rt.topics[rt.index] ?? rt.topics[0] ?? null;
       return (
         <div
-          className="plaza-hud-scrim"
+          className={scrimClass}
           onClick={event => {
             if (event.target === event.currentTarget) closeModal();
           }}
@@ -636,7 +638,7 @@ export function PlazaWorldHud({
       const p = state.profile;
       return (
         <div
-          className="plaza-hud-scrim"
+          className={scrimClass}
           onClick={event => {
             if (event.target === event.currentTarget) closeModal();
           }}
@@ -730,7 +732,7 @@ export function PlazaWorldHud({
       const person = state.person;
       return (
         <div
-          className="plaza-hud-scrim"
+          className={scrimClass}
           onClick={event => {
             if (event.target === event.currentTarget) closeModal();
           }}
@@ -813,7 +815,7 @@ export function PlazaWorldHud({
     if (state.panel === 'Help') {
       return (
         <div
-          className="plaza-hud-scrim"
+          className={scrimClass}
           onClick={event => {
             if (event.target === event.currentTarget) closeModal();
           }}
