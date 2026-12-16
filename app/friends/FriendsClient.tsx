@@ -242,7 +242,17 @@ export function FriendsClient({
               {data.incoming.length > 0 && <span className="friends-count friends-count-pink">{data.incoming.length}</span>}
             </div>
             {data.incoming.length === 0
-              ? <p className="friends-empty">{loading ? "読み込み中…" : "届いている申請はありません。"}</p>
+              ? (loading ? (
+                <ul className="sk-inline-list" role="status" aria-label="届いている申請を読み込み中">
+                  {[0, 1].map(idx => (
+                    <li key={idx} className="sk-inline-person" aria-hidden="true">
+                      <span className="sk-bone is-circle" style={{width: 34, height: 34}} />
+                      <span className="sk-bone" style={{flex: 1, height: 16}} />
+                      <span className="sk-bone is-pill is-accent" style={{width: 54, height: 28}} />
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="friends-empty">届いている申請はありません。</p>)
               : <ul>{data.incoming.map(person => (
                 <li className="friends-person" key={person.id}>
                   <span className="friends-avatar friends-avatar-pink" aria-hidden="true">{person.nickname.slice(0, 1)}</span>
@@ -262,7 +272,17 @@ export function FriendsClient({
               {data.outgoing.length > 0 && <span className="friends-count friends-count-green">{data.outgoing.length}</span>}
             </div>
             {data.outgoing.length === 0
-              ? <p className="friends-empty">{loading ? "読み込み中…" : "送っている申請はありません。"}</p>
+              ? (loading ? (
+                <ul className="sk-inline-list" role="status" aria-label="送った申請を読み込み中">
+                  {[0, 1].map(idx => (
+                    <li key={idx} className="sk-inline-person" aria-hidden="true">
+                      <span className="sk-bone is-circle" style={{width: 34, height: 34}} />
+                      <span className="sk-bone" style={{flex: 1, height: 16}} />
+                      <span className="sk-bone is-pill" style={{width: 68, height: 28}} />
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="friends-empty">送っている申請はありません。</p>)
               : <ul>{data.outgoing.map(person => (
                 <li className="friends-person" key={person.id}>
                   <span className="friends-avatar friends-avatar-green" aria-hidden="true">{person.nickname.slice(0, 1)}</span>
@@ -279,7 +299,17 @@ export function FriendsClient({
               <span className="friends-count">{data.friends.length}</span>
             </div>
             {data.friends.length === 0
-              ? <p className="friends-empty">{loading ? "読み込み中…" : "まだフレンドはいません。ニックネームで探してみましょう。"}</p>
+              ? (loading ? (
+                <ul className="sk-inline-list" role="status" aria-label="フレンドを読み込み中">
+                  {[0, 1, 2].map(idx => (
+                    <li key={idx} className="sk-inline-person" aria-hidden="true">
+                      <span className="sk-bone is-circle" style={{width: 34, height: 34}} />
+                      <span className="sk-bone" style={{flex: 1, height: 16}} />
+                      <span className="sk-bone is-pill" style={{width: 78, height: 28}} />
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="friends-empty">まだフレンドはいません。ニックネームで探してみましょう。</p>)
               : <ul>{data.friends.map(person => (
                 <li className="friends-person" key={person.id}>
                   <span className="friends-avatar" aria-hidden="true">{person.nickname.slice(0, 1)}</span>

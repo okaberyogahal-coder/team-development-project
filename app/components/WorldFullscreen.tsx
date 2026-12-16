@@ -37,6 +37,7 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
  const [hudState,setHudState]=useState<PlazaHostHudState|null>(null);
+ const [worldLoading,setWorldLoading]=useState(false);
  const [photoMode,setPhotoMode]=useState(false);
  const [photoHideLabels,setPhotoHideLabels]=useState(true);
  const [photoCapturing,setPhotoCapturing]=useState(false);
@@ -138,9 +139,13 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
    if(event.origin!==window.location.origin||event.source!==getFrame()?.contentWindow)return;
    const data=event.data;
    if(data?.type==='melife:ready'){connect();return;}
+   if(data?.type==='melife:world-loading'&&typeof data.loading==='boolean'){
+    setWorldLoading(data.loading);
+    return;
+   }
    if(data?.type==='melife:hud-state'){
     const parsed=normalizePlazaHostHudState(data.state);
-    if(parsed)setHudState(parsed);
+    if(parsed){setHudState(parsed);setWorldLoading(false);}
     return;
    }
    if(data?.type==='melife:photo-captured'&&typeof data.dataUrl==='string'&&data.dataUrl.startsWith('data:image/png;base64,')){
@@ -191,6 +196,11 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
   syncOcclusion();
   return()=>observer.disconnect();
  },[getFrame]);
+ useEffect(()=>{
+  if(worldLoading)document.documentElement.dataset.plazaLoading='1';
+  else delete document.documentElement.dataset.plazaLoading;
+  return()=>{delete document.documentElement.dataset.plazaLoading;};
+ },[worldLoading]);
  useEffect(()=>{
   if(photoMode)document.documentElement.dataset.plazaPhoto='1';
   else delete document.documentElement.dataset.plazaPhoto;
@@ -257,8 +267,18 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
    <h1 className="sr-only">ミライフ ワールド</h1>
    <Logo priority/>
    <div className="world-session-name" role="status" title={session.status}>
-    {session.avatarId&&<Image src={`/images/icons/${session.avatarId}.svg`} alt="" width={24} height={24} unoptimized/>}
-    <span>{session.status}</span>
+    {session.state==='loading' ? (
+     <span className="sk-session-bar-pill" aria-busy="true">
+      <span className="sr-only">{session.status}</span>
+      <span className="sk-bone is-circle" style={{width: 22, height: 22}} aria-hidden="true" />
+      <span className="sk-bone is-pill" style={{width: 112, height: 15}} aria-hidden="true" />
+     </span>
+    ) : (
+     <>
+      {session.avatarId&&<Image src={`/images/icons/${session.avatarId}.svg`} alt="" width={24} height={24} unoptimized/>}
+      <span>{session.status}</span>
+     </>
+    )}
    </div>
    <nav aria-label="ワールドの操作">
     {session.authenticated&&<button type="button" className="world-header-control" disabled={session.busy} onClick={()=>sessionCommand('logout')}>{session.busy?'ログアウト中…':'ログアウト'}</button>}
@@ -293,7 +313,7 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
     {world.canReconnect && <button type="button" onClick={()=>{world.reconnect();focusCanvasIfWorldActive();}}>{world.reconnectLabel}</button>}
    </div>
   )}
-  {session.ownerId&&world&&hudState?.panel!=='Intro'&&(
+  {session.ownerId&&world&&!worldLoading&&hudState?.panel!=='Intro'&&(
    <PlazaSpeechBar
     currentRoomId={world.currentRoomId}
     speechLog={world.speechLog}
@@ -323,6 +343,6 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
     onFocusCanvas={focusCanvas}
    />
   )}
-  {session.ownerId&&<PlazaPeople key={session.ownerId} ownerId={session.ownerId} liveIds={world?.ids} kicked={world?.kicked} selection={world?.selection} highFive={world?.highFive} inRoom={Boolean(world?.currentRoomId)} onFocusCanvas={focusCanvasIfWorldActive}/>}
+  {session.ownerId&&!worldLoading&&<PlazaPeople key={session.ownerId} ownerId={session.ownerId} liveIds={world?.ids} kicked={world?.kicked} selection={world?.selection} highFive={world?.highFive} inRoom={Boolean(world?.currentRoomId)} onFocusCanvas={focusCanvasIfWorldActive}/>}
  </div>;
 }

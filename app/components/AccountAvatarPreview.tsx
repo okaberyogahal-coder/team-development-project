@@ -147,11 +147,18 @@ export function AccountAvatarPreview({ownerId,nickname,gender,accountAvatar}:{ow
     : <span className="account-avatar-empty" aria-hidden="true">3D</span>}
    <button type="button" className="account-avatar-load-3d" onClick={()=>{readyKeyRef.current=null;setLoad3d(true);}}>3Dで表示する</button>
   </div>}
-  {state==='loading'&&<div className="account-avatar-placeholder" role="status">
-   {poster && <Image className="account-avatar-poster account-avatar-poster-loading" src={poster} alt="" width={256} height={256} sizes="(min-width: 1024px) 260px, 200px" priority aria-hidden="true" />}
-   <div className="account-avatar-loading-pill">
-    <span className="account-avatar-loader" aria-hidden="true"/>
-    <span>{progress !== null && progress > 0 && progress < 100 ? `3D読み込み中… ${progress}%` : '3Dアバターを準備中…'}</span>
+  {state==='loading'&&<div className="sk-avatar-inline" role="status" aria-busy="true">
+   <span className="sr-only">3Dアバターを読み込んでいます…</span>
+   {poster ? <Image className="account-avatar-poster account-avatar-poster-loading" src={poster} alt="" width={256} height={256} sizes="(min-width: 1024px) 260px, 200px" priority aria-hidden="true" /> : <>
+    <span className="sk-bone sk-silhouette-head" aria-hidden="true" />
+    <span className="sk-bone sk-silhouette-body" aria-hidden="true" />
+    <span className="sk-bone sk-silhouette-pedestal" aria-hidden="true" />
+   </>}
+   <div className="sk-avatar-inline-progress" aria-hidden="true">
+    <div className="sk-avatar-progress-track">
+     <div className="sk-avatar-progress-fill" style={{width: `${progress !== null && progress > 0 ? Math.min(100, progress) : 28}%`}} />
+    </div>
+    {progress !== null && progress > 0 && progress < 100 && <span className="sk-avatar-inline-caption">{progress}%</span>}
    </div>
   </div>}
   {state==='missing'&&<div className="account-avatar-placeholder"><span className="account-avatar-empty" aria-hidden="true">＋</span><strong>あなたらしい姿を、ここに。</strong><p>このブラウザには、設定済みの<br/>アバターがありません。</p><Link href="/avatar">アバターを作成する →</Link></div>}

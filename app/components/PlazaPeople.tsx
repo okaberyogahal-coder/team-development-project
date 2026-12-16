@@ -307,7 +307,22 @@ export function PlazaPeople({ownerId, liveIds, kicked = false, selection, highFi
                   </div>
                 </section>
               ) : waitingForProfile ? (
-                <p className="world-people-empty" role="status">プロフィールを読み込み中…</p>
+                <div className="sk-inline-profile" role="status" aria-busy="true">
+                  <span className="sr-only">プロフィールを読み込み中…</span>
+                  <div className="sk-row" aria-hidden="true">
+                    <span className="sk-bone is-circle" style={{width: 44, height: 44}} />
+                    <div className="sk-col" style={{gap: 6}}>
+                      <span className="sk-bone" style={{width: 120, height: 18}} />
+                      <span className="sk-bone is-pill" style={{width: 74, height: 14}} />
+                    </div>
+                  </div>
+                  <div className="sk-chips" aria-hidden="true">
+                    <span className="sk-bone is-pill" style={{width: 68, height: 26}} />
+                    <span className="sk-bone is-pill" style={{width: 84, height: 26}} />
+                    <span className="sk-bone is-pill" style={{width: 72, height: 26}} />
+                  </div>
+                  <span className="sk-bone is-accent" style={{width: '100%', height: 40}} aria-hidden="true" />
+                </div>
               ) : (
                 <p className="world-people-empty" role="status">この利用者は広場から退出しました。</p>
               )}
@@ -322,7 +337,18 @@ export function PlazaPeople({ownerId, liveIds, kicked = false, selection, highFi
             </>
           ) : (
             <>
-              {!people && !presenceError && <p className="world-people-empty" role="status">読み込み中…</p>}
+              {!people && !presenceError && (
+                <ul className="sk-inline-list" role="status" aria-busy="true">
+                  <span className="sr-only">広場の参加者を読み込み中…</span>
+                  {[0, 1, 2].map(idx => (
+                    <li key={idx} className="sk-inline-person" aria-hidden="true">
+                      <span className="sk-bone is-circle" style={{width: 32, height: 32}} />
+                      <span className="sk-bone" style={{flex: 1, height: 16}} />
+                      <span className="sk-bone is-pill" style={{width: 24, height: 16}} />
+                    </li>
+                  ))}
+                </ul>
+              )}
               {available?.length === 0 && !presenceError && (
                 <p className="world-people-empty">いまはほかの利用者がいません。</p>
               )}

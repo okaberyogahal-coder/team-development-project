@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { BIZ_UDPGothic, Zen_Maru_Gothic } from "next/font/google";
 import "./globals.css";
+import "./components/skeleton.css";
 import "./components/cinematic/cinematic.css";
 import "./components/tutorial/tutorial.css";
 import { resolveJstSkyMode, SKY_STORAGE_KEY } from "../shared/sky-theme";
