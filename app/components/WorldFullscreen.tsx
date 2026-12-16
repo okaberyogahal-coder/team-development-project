@@ -7,6 +7,7 @@ import {PlazaCallDock} from "./PlazaCallDock";
 import {PlazaSpeechBar} from "./PlazaSpeechBar";
 import {PlazaWorldHud} from "./PlazaWorldHud";
 import {PlazaPhotoOverlay, PlazaQuickTools} from "./PlazaEmotePhoto";
+import {useOptionalTutorial} from "./tutorial/TutorialProvider";
 import {usePlazaWorld} from './usePlazaWorld';
 import {usePlazaCall} from './usePlazaCall';
 import {useCallback,useEffect,useRef,useState,type ReactNode} from 'react';
@@ -47,6 +48,13 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
   return {...initialSession,avatarId:initialSession.avatarId&&avatars.includes(initialSession.avatarId)?initialSession.avatarId:null};
  });
  const world = usePlazaWorld(session.ownerId, viewer);
+ const tutorial = useOptionalTutorial();
+ const reportTutorialEvent = tutorial?.reportEvent;
+ const handleSendSpeech = useCallback((text: string) => {
+  const result = world?.sendSpeech(text) ?? {ok: false, error: '広場に接続していません。'};
+  if (result.ok) reportTutorialEvent?.('plaza-action');
+  return result;
+ }, [world, reportTutorialEvent]);
  const handleRetryCall = useCallback(() => {
   world?.retryCall();
  }, [world]);
@@ -85,7 +93,8 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
  const playEmote=useCallback((emote:PlazaEmoteId)=>{
   getFrame()?.contentWindow?.postMessage({type:'melife:play-emote',emote},window.location.origin);
   world?.sendEmote(emote);
- },[getFrame,world]);
+  reportTutorialEvent?.('plaza-action');
+ },[getFrame,world,reportTutorialEvent]);
  const openPhotoMode=useCallback(()=>{
   setCapturedPhotoUrl(null);
   setPhotoCapturing(false);
@@ -138,6 +147,7 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
     if(captureTimeoutRef.current!==undefined){window.clearTimeout(captureTimeoutRef.current);captureTimeoutRef.current=undefined;}
     setPhotoCapturing(false);
     setCapturedPhotoUrl(data.dataUrl);
+    reportTutorialEvent?.('plaza-connect');
     return;
    }
    if(data?.type!=='melife:session-header'||typeof data.authenticated!=='boolean'||typeof data.status!=='string'||data.status.length>80||typeof data.busy!=='boolean'||typeof data.canRetry!=='boolean'||typeof data.error!=='string'||data.error.length>200||!['loading','authenticated','guest','unavailable'].includes(data.state))return;
@@ -160,7 +170,12 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
   root?.addEventListener('load',loaded,true);
   connect();
   return()=>{window.removeEventListener('message',receive);root?.removeEventListener('load',loaded,true);};
- },[getFrame]);
+ },[getFrame,reportTutorialEvent]);
+ useEffect(()=>{
+  if(world?.currentRoomId||hudState?.roomId){
+   reportTutorialEvent?.('plaza-connect');
+  }
+ },[world?.currentRoomId,hudState?.roomId,reportTutorialEvent]);
  useEffect(()=>{
   const root=viewer.current;
   if(!root||typeof MutationObserver==='undefined')return;
@@ -282,7 +297,7 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
    <PlazaSpeechBar
     currentRoomId={world.currentRoomId}
     speechLog={world.speechLog}
-    sendSpeech={world.sendSpeech}
+    sendSpeech={handleSendSpeech}
     focusCanvas={focusCanvas}
    />
   )}

@@ -3,6 +3,7 @@ import {Logo} from './Logo';
 import {LogoutButton} from './LogoutButton';
 import {AccountAvatarPreview} from './AccountAvatarPreview';
 import {CelebrationBurst} from './cinematic/CelebrationBurst';
+import {TutorialTriggerButton} from './tutorial/TutorialTriggerButton';
 import {accountAvatarForProfile} from '../../server/account/avatar-store';
 import {ageBadge} from '../../shared/profile-demographics';
 import {accountDestinationHref} from '../../shared/account-navigation';
@@ -48,7 +49,7 @@ export function AccountOverview({user,updated=false,avatarUpdated=false,incoming
  const hasAvatar = Boolean(accountAvatar.appearance);
  return <main className="account-page">
   {(updated || avatarUpdated) && <CelebrationBurst trigger={updated ? 1 : 2} />}
-  <header className="account-header"><Logo priority/><span className="account-header-caption">世代をこえて、学び合う未来へ。</span><Link className="account-home-link" href="/" aria-label="トップページへ">← トップページへ</Link></header>
+  <header className="account-header"><Logo priority/><span className="account-header-caption">世代をこえて、学び合う未来へ。</span><TutorialTriggerButton label="体験ガイド" className="tutorial-account-header-btn"/><Link className="account-home-link" href="/" aria-label="トップページへ">← トップページへ</Link></header>
   <div className="account-page-body">
    <div className="account-page-heading">
     <div>

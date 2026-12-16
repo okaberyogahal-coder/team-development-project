@@ -2,11 +2,14 @@ import type { Metadata } from "next";
 import { BIZ_UDPGothic, Zen_Maru_Gothic } from "next/font/google";
 import "./globals.css";
 import "./components/cinematic/cinematic.css";
+import "./components/tutorial/tutorial.css";
 import { resolveJstSkyMode, SKY_STORAGE_KEY } from "../shared/sky-theme";
 import { SkyProvider } from "./components/cinematic/SkyProvider";
 import { AmbientSkyCanvas } from "./components/cinematic/AmbientSkyCanvas";
 import { FloatingSkyDock } from "./components/cinematic/FloatingSkyDock";
 import { TransitionVeil } from "./components/cinematic/TransitionVeil";
+import { TutorialProvider } from "./components/tutorial/TutorialProvider";
+import { TutorialGuide } from "./components/tutorial/TutorialGuide";
 
 const zenMaru = Zen_Maru_Gothic({
   weight: ["500", "700", "900"],
@@ -49,10 +52,13 @@ export default function RootLayout({
       </head>
       <body>
         <SkyProvider initialSky={initialSky}>
-          <AmbientSkyCanvas />
-          <TransitionVeil />
-          {children}
-          <FloatingSkyDock />
+          <TutorialProvider>
+            <AmbientSkyCanvas />
+            <TransitionVeil />
+            {children}
+            <FloatingSkyDock />
+            <TutorialGuide />
+          </TutorialProvider>
         </SkyProvider>
       </body>
     </html>
