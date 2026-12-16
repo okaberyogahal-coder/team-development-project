@@ -292,6 +292,34 @@
 }
 .world-ws-toast button:hover { background: #0645a7; }
 
+.world-high-five-action { margin-top: 12px; }
+.world-high-five-action p { margin: 10px 0 0; font-size: 14px; line-height: 1.6; }
+.world-high-five {
+  top: 114px;
+  width: max-content;
+  max-width: min(560px, calc(100% - 24px));
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 12px 16px;
+  border-radius: 18px;
+  font-size: 15px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  z-index: 6;
+}
+.world-high-five-with-call { top: 174px; }
+.world-high-five span { text-align: center; }
+.world-high-five button { min-height: 44px; font-size: 14px; }
+.world-high-five .high-five-cancel { background: white; color: #153b78; }
+.world-high-five .high-five-cancel:hover { background: #e8f3ff; }
+.world-people-dialog .world-high-five {
+  position: static;
+  transform: none;
+  margin: 10px auto;
+  flex: none;
+  box-shadow: none;
+}
+
 @media (max-width: 700px) {
   .world-page .world-viewer-toolbar { gap: 8px; padding: 5px 10px; }
   .world-viewer-toolbar .home-brand-logo { width: 84px; flex-basis: 84px; }
@@ -1577,4 +1605,27 @@ html[data-sky="night"] .world-call-drawer-empty {
 
 html[data-sky="night"] .world-call-btn:focus-visible {
   outline-color: #7ccbff;
+}
+
+html[data-sky="sunset"] .world-high-five {
+  background: rgba(44, 26, 64, 0.94);
+  border-color: rgba(255, 196, 150, 0.56);
+  color: #fff5ea;
+}
+html[data-sky="sunset"] .world-high-five .high-five-cancel {
+  background: rgba(255, 246, 238, 0.14);
+  border-color: rgba(255, 198, 152, 0.48);
+  color: #fff6ec;
+}
+html[data-sky="sunset"] .world-high-five .high-five-cancel:hover {
+  background: rgba(255, 204, 148, 0.28);
+}
+
+html[data-sky="night"] .world-high-five .high-five-cancel {
+  background: rgba(26, 40, 72, 0.9);
+  border-color: rgba(148, 178, 224, 0.34);
+  color: #e8f0fc;
+}
+html[data-sky="night"] .world-high-five .high-five-cancel:hover {
+  background: rgba(36, 56, 96, 0.96);
 }

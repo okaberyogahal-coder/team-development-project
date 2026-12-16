@@ -45,6 +45,14 @@ export type PlazaCallCredentials = {
 
 export type PlazaCallUnavailableReason = 'not_configured' | 'token_error';
 
+export type HighFiveCommand =
+  | {type: 'high-five-invite'; targetId: string}
+  | {type: 'high-five-reply'; inviteId: string; accept: boolean};
+
+export type HighFiveNotice =
+  | {type: 'high-five-pending'; inviteId: string; incoming: boolean; nickname: string}
+  | {type: 'high-five-end'; reason: 'unavailable' | 'busy' | 'distance' | 'moving' | 'expired' | 'cancelled'};
+
 export type ClientWorldMessage =
   | {type: 'pose'; pose: WorldPose}
   | {type: 'enterRoom'; roomId: PlazaRoomId; requestId: string}
@@ -52,6 +60,8 @@ export type ClientWorldMessage =
   | {type: 'requestCallToken'; requestId: string};
 
 export type WorldMessage =
+  | HighFiveNotice
+  | {type: 'high-five'; fromId: string; toId: string}
   | {type: 'snapshot'; peers: WorldPeer[]; roomCounts?: PlazaRoomCounts; currentRoomId?: PlazaRoomId | null}
   | {type: 'joined'; peer: WorldPeer}
   | {type: 'pose'; id: string; pose: WorldPose}
@@ -63,6 +73,23 @@ export type WorldMessage =
   | {type: 'roomError'; requestId: string; code: PlazaRoomErrorCode; message: string; roomId: PlazaRoomId | null; counts: PlazaRoomCounts}
   | ({type: 'callCredentials'; requestId: string} & PlazaCallCredentials)
   | {type: 'callUnavailable'; requestId: string; roomId: PlazaRoomId; reason: PlazaCallUnavailableReason; message: string};
+
+export function highFiveObstacle(a: WorldPose, b: WorldPose) {
+  if (a.action || b.action || a.speed > 0.05 || b.speed > 0.05) return 'moving';
+  const distance = Math.hypot(a.x - b.x, a.z - b.z);
+  if (distance < 0.5 || distance > 1.6 || Math.abs(a.y - b.y) > 0.2) return 'distance';
+  return null;
+}
+
+export function readHighFiveCommand(value: unknown): HighFiveCommand | null {
+  if (!value || typeof value !== 'object') return null;
+  const {type, targetId, inviteId, accept} = value as Record<string, unknown>;
+  if (type === 'high-five-invite' && typeof targetId === 'string' && targetId.length > 0 && targetId.length <= 128)
+    return {type, targetId};
+  if (type === 'high-five-reply' && typeof inviteId === 'string' && typeof accept === 'boolean')
+    return {type, inviteId, accept};
+  return null;
+}
 
 export function readWorldPose(value: unknown): WorldPose | null {
   if (!value || typeof value !== 'object') return null;

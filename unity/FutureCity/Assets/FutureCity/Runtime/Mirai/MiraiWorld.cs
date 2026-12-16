@@ -293,6 +293,7 @@ namespace FutureCity
 
         void OnDestroy()
         {
+            StopHighFives();
             if (instance == this) { instance = null; UIOpen = false; PointerOverUI = false; PromptVisible = false; }
             DisposeAvatarTheme();
             foreach (var tex in solid.Values)
@@ -318,6 +319,7 @@ namespace FutureCity
         // ================================================================== 更新
         void Update()
         {
+            RestoreHighFivePoses();
             float uiS = UiScale();
             Vector2 mp = InputBridge.MousePosition;
             var gp = new Vector2(mp.x / uiS, (Screen.height - mp.y) / uiS);
