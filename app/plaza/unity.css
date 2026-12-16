@@ -1629,3 +1629,406 @@ html[data-sky="night"] .world-high-five .high-five-cancel {
 html[data-sky="night"] .world-high-five .high-five-cancel:hover {
   background: rgba(36, 56, 96, 0.96);
 }
+
+/* ==========================================================================
+   Plaza Overhead Speech Bubble Composer (Bottom-Left)
+   ========================================================================== */
+.world-speech-dock {
+  position: absolute;
+  bottom: 18px;
+  left: 16px;
+  z-index: 4;
+  max-width: min(368px, calc(100% - 32px));
+}
+
+.world-speech-dock.is-open {
+  bottom: 96px;
+}
+
+.world-speech-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1.5px solid #214e8a;
+  border-radius: 999px;
+  background: rgba(255, 254, 249, 0.96);
+  color: #153b78;
+  box-shadow: 2px 3px 0 rgba(21, 59, 120, 0.16);
+  backdrop-filter: blur(8px);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 140ms ease, transform 140ms ease;
+}
+
+.world-speech-trigger:hover {
+  background: #eef6ff;
+  transform: translateY(-1px);
+}
+
+.world-speech-trigger:focus-visible,
+.world-speech-card button:focus-visible,
+.world-speech-input:focus-visible {
+  outline: 3px solid #0755cf;
+  outline-offset: 2px;
+}
+
+.world-speech-unread {
+  display: inline-grid;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  place-items: center;
+  border-radius: 999px;
+  background: #0755cf;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.world-speech-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(360px, calc(100vw - 32px));
+  padding: 11px 12px 12px;
+  border: 1.5px solid #214e8a;
+  border-radius: 18px;
+  background: rgba(255, 254, 249, 0.97);
+  color: #153b78;
+  box-shadow: 0 12px 30px rgba(16, 39, 65, 0.22);
+  backdrop-filter: blur(10px);
+}
+
+.world-speech-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.world-speech-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 900;
+  min-width: 0;
+}
+
+.world-speech-scope {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #e8f2ff;
+  color: #1d4ed8;
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.world-speech-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+}
+
+.world-speech-mini-btn {
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid #b5cee2;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #153b78;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.world-speech-mini-btn:hover,
+.world-speech-mini-btn.is-active {
+  background: #eef6ff;
+  border-color: #6ea2d4;
+}
+
+.world-speech-log {
+  max-height: 128px;
+  overflow-y: auto;
+  padding: 8px 9px;
+  border: 1px solid #d6e6f2;
+  border-radius: 11px;
+  background: #f5f9fd;
+  font-size: 12px;
+}
+
+.world-speech-log-empty {
+  margin: 0;
+  color: #546e8a;
+  font-size: 11.5px;
+}
+
+.world-speech-log ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.world-speech-log li {
+  display: flex;
+  gap: 6px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.world-speech-log li strong {
+  flex: none;
+  color: #1d4ed8;
+  font-size: 11.5px;
+}
+
+.world-speech-log li.is-self strong {
+  color: #15803d;
+}
+
+.world-speech-quick {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 5px;
+  overflow-x: auto;
+}
+
+.world-speech-chip {
+  flex: none;
+  height: 27px;
+  padding: 0 8.5px;
+  border: 1px solid #bfd5e8;
+  border-radius: 999px;
+  background: #f6faff;
+  color: #153b78;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.world-speech-chip:hover {
+  background: #e4f0ff;
+  border-color: #79ace0;
+}
+
+.world-speech-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.world-speech-input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 11px;
+  border: 1.5px solid #adc8db;
+  border-radius: 11px;
+  background: #ffffff;
+  color: #153b78;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.world-speech-input::placeholder {
+  color: #6b84a1;
+  font-weight: 600;
+}
+
+.world-speech-count {
+  flex: none;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #546e8a;
+  font-variant-numeric: tabular-nums;
+}
+
+.world-speech-send {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  height: 36px;
+  padding: 0 12px;
+  border: 1.5px solid #143e85;
+  border-radius: 11px;
+  background: #0755cf;
+  color: #ffffff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.world-speech-send:hover:not(:disabled) {
+  background: #0645a7;
+}
+
+.world-speech-send:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.world-speech-error {
+  margin: 0;
+  color: #b91c1c;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+/* Sunset theme for speech bar */
+html[data-sky="sunset"] .world-speech-trigger,
+html[data-sky="sunset"] .world-speech-card {
+  background: rgba(44, 26, 64, 0.94);
+  border-color: rgba(255, 196, 150, 0.56);
+  color: #fff5ea;
+  box-shadow: 0 10px 26px rgba(30, 12, 44, 0.45);
+}
+
+html[data-sky="sunset"] .world-speech-trigger:hover {
+  background: rgba(66, 38, 92, 0.96);
+}
+
+html[data-sky="sunset"] .world-speech-scope {
+  background: rgba(255, 204, 148, 0.22);
+  color: #ffe2bd;
+}
+
+html[data-sky="sunset"] .world-speech-mini-btn,
+html[data-sky="sunset"] .world-speech-chip {
+  background: rgba(255, 246, 238, 0.12);
+  border-color: rgba(255, 198, 152, 0.42);
+  color: #fff5ea;
+}
+
+html[data-sky="sunset"] .world-speech-mini-btn:hover,
+html[data-sky="sunset"] .world-speech-chip:hover {
+  background: rgba(255, 204, 148, 0.26);
+}
+
+html[data-sky="sunset"] .world-speech-log {
+  background: rgba(28, 16, 44, 0.72);
+  border-color: rgba(255, 196, 150, 0.28);
+  color: #fff3e6;
+}
+
+html[data-sky="sunset"] .world-speech-log li strong {
+  color: #ffd399;
+}
+
+html[data-sky="sunset"] .world-speech-input {
+  background: rgba(26, 15, 40, 0.82);
+  border-color: rgba(255, 196, 150, 0.44);
+  color: #fff5ea;
+}
+
+html[data-sky="sunset"] .world-speech-input::placeholder {
+  color: rgba(255, 224, 198, 0.65);
+}
+
+html[data-sky="sunset"] .world-speech-send {
+  background: linear-gradient(135deg, #c9444c 0%, #e46c49 100%);
+  border-color: #3b1e48;
+}
+
+/* Night theme for speech bar (calm midnight slate) */
+html[data-sky="night"] .world-speech-trigger,
+html[data-sky="night"] .world-speech-card {
+  background: rgba(15, 25, 48, 0.94);
+  border-color: rgba(148, 178, 224, 0.32);
+  color: #edf3fc;
+  box-shadow: 0 12px 28px rgba(2, 8, 24, 0.56);
+}
+
+html[data-sky="night"] .world-speech-trigger:hover {
+  background: rgba(24, 38, 68, 0.96);
+  border-color: rgba(168, 198, 240, 0.5);
+}
+
+html[data-sky="night"] .world-speech-unread {
+  background: #2563eb;
+}
+
+html[data-sky="night"] .world-speech-scope {
+  background: rgba(37, 99, 235, 0.34);
+  color: #bfdbfe;
+}
+
+html[data-sky="night"] .world-speech-mini-btn,
+html[data-sky="night"] .world-speech-chip {
+  background: rgba(26, 40, 72, 0.88);
+  border-color: rgba(148, 178, 224, 0.28);
+  color: #e8f0fc;
+}
+
+html[data-sky="night"] .world-speech-mini-btn:hover,
+html[data-sky="night"] .world-speech-mini-btn.is-active,
+html[data-sky="night"] .world-speech-chip:hover {
+  background: rgba(36, 56, 96, 0.96);
+  border-color: rgba(168, 198, 240, 0.48);
+}
+
+html[data-sky="night"] .world-speech-log {
+  background: rgba(10, 18, 36, 0.82);
+  border-color: rgba(148, 178, 224, 0.24);
+  color: #e2ecfa;
+}
+
+html[data-sky="night"] .world-speech-log-empty,
+html[data-sky="night"] .world-speech-count {
+  color: #9bb1d0;
+}
+
+html[data-sky="night"] .world-speech-log li strong {
+  color: #93c5fd;
+}
+
+html[data-sky="night"] .world-speech-log li.is-self strong {
+  color: #86efac;
+}
+
+html[data-sky="night"] .world-speech-input {
+  background: rgba(10, 18, 36, 0.88);
+  border-color: rgba(148, 178, 224, 0.32);
+  color: #f1f6fe;
+}
+
+html[data-sky="night"] .world-speech-input::placeholder {
+  color: #859ec2;
+}
+
+html[data-sky="night"] .world-speech-send {
+  background: #2563eb;
+  border-color: rgba(147, 197, 253, 0.36);
+}
+
+html[data-sky="night"] .world-speech-send:hover:not(:disabled) {
+  background: #1d56d8;
+}
+
+html[data-sky="night"] .world-speech-error {
+  color: #fca5a5;
+}
+
+html[data-sky="night"] .world-speech-trigger:focus-visible,
+html[data-sky="night"] .world-speech-card button:focus-visible,
+html[data-sky="night"] .world-speech-input:focus-visible {
+  outline-color: #7ccbff;
+}

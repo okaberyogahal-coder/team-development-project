@@ -2,6 +2,8 @@ import type {AvatarAppearance} from './demo-profile';
 import {isPlazaRoomId, type PlazaRoomCounts, type PlazaRoomId} from './plaza-rooms';
 
 export const plazaWorldPath = '/api/plaza/world';
+export const PLAZA_SPEECH_MAX_LENGTH = 60;
+export const PLAZA_SPEECH_DURATION_MS = 6500;
 
 export type WorldPose = {
   x: number;
@@ -57,11 +59,13 @@ export type ClientWorldMessage =
   | {type: 'pose'; pose: WorldPose}
   | {type: 'enterRoom'; roomId: PlazaRoomId; requestId: string}
   | {type: 'leaveRoom'; requestId: string}
-  | {type: 'requestCallToken'; requestId: string};
+  | {type: 'requestCallToken'; requestId: string}
+  | {type: 'speech'; text: string};
 
 export type WorldMessage =
   | HighFiveNotice
   | {type: 'high-five'; fromId: string; toId: string}
+  | {type: 'speech'; id: string; text: string; nickname?: string; sentAt: number}
   | {type: 'snapshot'; peers: WorldPeer[]; roomCounts?: PlazaRoomCounts; currentRoomId?: PlazaRoomId | null}
   | {type: 'joined'; peer: WorldPeer}
   | {type: 'pose'; id: string; pose: WorldPose}
@@ -107,6 +111,18 @@ function validRequestId(value: unknown): value is string {
   return typeof value === 'string' && value.length >= 1 && value.length <= 64 && /^[a-zA-Z0-9._-]+$/.test(value);
 }
 
+export function sanitizePlazaSpeech(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const cleaned = value
+    .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned) return null;
+  const chars = Array.from(cleaned);
+  if (chars.length > PLAZA_SPEECH_MAX_LENGTH) return null;
+  return cleaned;
+}
+
 export function readClientWorldMessage(value: unknown): ClientWorldMessage | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const record = value as Record<string, unknown>;
@@ -130,6 +146,10 @@ export function readClientWorldMessage(value: unknown): ClientWorldMessage | nul
     case 'requestCallToken': {
       if (!validRequestId(record.requestId)) return null;
       return {type: 'requestCallToken', requestId: record.requestId};
+    }
+    case 'speech': {
+      const text = sanitizePlazaSpeech(record.text);
+      return text ? {type: 'speech', text} : null;
     }
     default:
       return null;

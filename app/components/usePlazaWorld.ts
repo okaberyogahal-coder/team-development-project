@@ -11,6 +11,7 @@ import {
   highFiveObstacle,
   plazaWorldPath,
   readWorldPose,
+  sanitizePlazaSpeech,
   type ClientWorldMessage,
   type HighFiveCommand,
   type HighFiveNotice,
@@ -31,6 +32,19 @@ export type HighFiveControls = {
   send: (command: HighFiveCommand) => void;
 };
 
+export type PlazaSpeechEntry = {
+  key: string;
+  id: string;
+  nickname: string;
+  text: string;
+  sentAt: number;
+  isSelf: boolean;
+};
+
+export type PlazaSpeechSendResult =
+  | {ok: true}
+  | {ok: false; error: string};
+
 type WorldState = {
   ownerId: string;
   ids: ReadonlySet<string> | null;
@@ -49,6 +63,9 @@ type WorldState = {
   leaveRoom: () => void;
   retryCall: () => void;
   publishSpeakers: (ids: string[]) => void;
+  speechLog: readonly PlazaSpeechEntry[];
+  sendSpeech: (text: string) => PlazaSpeechSendResult;
+  focusCanvas: () => void;
 };
 
 function normalizeUnityPose(raw: unknown): WorldPose | null {
@@ -68,6 +85,11 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
   const leaveRoomRef = useRef<() => void>(() => {});
   const retryCallRef = useRef<() => void>(() => {});
   const publishSpeakersRef = useRef<(ids: string[]) => void>(() => {});
+  const sendSpeechRef = useRef<(text: string) => PlazaSpeechSendResult>(() => ({
+    ok: false,
+    error: '広場の通信に接続中です。少し待ってからお試しください。',
+  }));
+  const focusCanvasRef = useRef<() => void>(() => {});
 
   // Always capture Unity's latest pose (even before ownerId resolves or across account switches)
   // so stationary players connect to WebSocket immediately when authenticated.
@@ -117,6 +139,9 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
     let callCredentials: PlazaCallCredentials | null = null;
     let callUnavailable: PlazaCallUnavailable | null = null;
     let clientRequestSeq = 0;
+    let speechLog: PlazaSpeechEntry[] = [];
+    let speechSeq = 0;
+    let lastSpeechSentAt = 0;
 
     let cachedFrame: HTMLIFrameElement | null = null;
     const frame = () => {
@@ -153,11 +178,33 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
       poses.clear();
       nearby.clear();
       notice = null;
+      speechLog = [];
       window.clearTimeout(noticeTimer);
     }
 
     function sendHighFive(command: HighFiveCommand) {
       if (socket?.readyState === WebSocket.OPEN && rosterReady) socket.send(JSON.stringify(command));
+    }
+
+    function sendSpeech(rawText: string): PlazaSpeechSendResult {
+      const cleaned = sanitizePlazaSpeech(rawText);
+      if (!cleaned) {
+        return {ok: false, error: '1〜60文字で入力してください。'};
+      }
+      if (socket?.readyState !== WebSocket.OPEN || !rosterReady) {
+        return {ok: false, error: '広場の通信に接続中です。少し待ってからお試しください。'};
+      }
+      const now = Date.now();
+      if (now - lastSpeechSentAt < 1000) {
+        return {ok: false, error: '少し待ってから送信してください。'};
+      }
+      lastSpeechSentAt = now;
+      socket.send(JSON.stringify({type: 'speech', text: cleaned} satisfies ClientWorldMessage));
+      return {ok: true};
+    }
+
+    function focusCanvas() {
+      frame()?.contentWindow?.postMessage({type: 'melife:focus-canvas'}, window.location.origin);
     }
 
     function publish() {
@@ -179,6 +226,9 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
         leaveRoom: () => leaveRoomRef.current(),
         retryCall: () => retryCallRef.current(),
         publishSpeakers: speakerIds => publishSpeakersRef.current(speakerIds),
+        speechLog,
+        sendSpeech: text => sendSpeechRef.current(text),
+        focusCanvas: () => focusCanvasRef.current(),
       });
     }
 
@@ -227,6 +277,8 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
     leaveRoomRef.current = leaveRoomFromHost;
     retryCallRef.current = retryCallToken;
     publishSpeakersRef.current = publishSpeakers;
+    sendSpeechRef.current = sendSpeech;
+    focusCanvasRef.current = focusCanvas;
 
     function notifyWsConnected(connected: boolean, kicked = false) {
       frame()?.contentWindow?.postMessage({type: 'melife:ws-connected', connected, kicked}, window.location.origin);
@@ -292,6 +344,20 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
             }
             render(message);
             return;
+          case 'speech': {
+            const entry: PlazaSpeechEntry = {
+              key: `${message.id}-${message.sentAt}-${++speechSeq}`,
+              id: message.id,
+              nickname: message.nickname || (message.id === ownerId ? 'あなた' : '参加者'),
+              text: message.text,
+              sentAt: message.sentAt,
+              isSelf: message.id === ownerId,
+            };
+            speechLog = [...speechLog.slice(-11), entry];
+            render(message);
+            publish();
+            return;
+          }
           case 'snapshot':
             clearPeers();
             for (const peer of message.peers) {
@@ -347,6 +413,7 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
             if (currentRoomId === null || changed) {
               callCredentials = null;
               callUnavailable = null;
+              speechLog = [];
               publishSpeakers([]);
             }
             render(message);

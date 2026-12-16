@@ -294,6 +294,7 @@ namespace FutureCity
         void OnDestroy()
         {
             StopHighFives();
+            DisposeSpeechBubbleAssets();
             if (instance == this) { instance = null; UIOpen = false; PointerOverUI = false; PromptVisible = false; }
             DisposeAvatarTheme();
             foreach (var tex in solid.Values)
@@ -1024,6 +1025,8 @@ namespace FutureCity
                 var pr = c.profile;
                 TagAt(p, $"<b>{pr.name}さん</b> <size=16><color=#456381>{AgeBadgeLabel(pr.age)}・デモ</color></size>");
             }
+
+            DrawSpeechBubbles(s);
         }
 
         // ---- 左上：現在地と参加人数

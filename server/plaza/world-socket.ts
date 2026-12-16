@@ -21,6 +21,7 @@ const maxPending = 20;
 const maxHeartbeatErrors = 3;
 const roomControlWindowMs = 5_000;
 const maxRoomControlsPerWindow = 12;
+const speechCooldownMs = 1_000;
 
 type Connection = {
   ws: WebSocket;
@@ -284,6 +285,7 @@ export function createWorldSocket(options?: {callService?: PlazaCallService}) {
         connections.set(id, connection);
         ensureHeartbeat();
         let lastPoseAt = 0;
+        let lastSpeechAt = 0;
         let stationarySettled = false;
         let controlWindowStart = 0;
         let controlCount = 0;
@@ -302,6 +304,26 @@ export function createWorldSocket(options?: {callService?: PlazaCallService}) {
             }
             const parsed = readClientWorldMessage(value);
             if (!parsed) { connection.stop(1008); return; }
+
+            if (parsed.type === 'speech') {
+              if (!connection.peer) return;
+              if (now - lastSpeechAt < speechCooldownMs) return;
+              lastSpeechAt = now;
+              const senderRoomId = roomCoordinator.getRoomId(id);
+              const payload = JSON.stringify({
+                type: 'speech',
+                id,
+                text: parsed.text,
+                nickname: connection.peer.nickname || '',
+                sentAt: now,
+              } satisfies WorldMessage);
+              for (const other of connections.values()) {
+                if (!other.peer || other.stopping) continue;
+                if (roomCoordinator.getRoomId(other.id) !== senderRoomId) continue;
+                sendSerialized(other.ws, payload);
+              }
+              return;
+            }
 
             if (parsed.type !== 'pose') {
               if (!connection.peer) return;
