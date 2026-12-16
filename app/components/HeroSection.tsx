@@ -1,5 +1,6 @@
 import { Icon } from "./Icon";
 import { HeroSkyMoodPill } from "./cinematic/HeroSkyMoodPill";
+import { TutorialTriggerButton } from "./tutorial/TutorialTriggerButton";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -25,6 +26,9 @@ export function HeroSection({authenticated}: {authenticated: boolean}) {
           <div className="home-hero-actions">
             <Link className="home-button home-button-blue" href={authenticated ? "/plaza" : "/signup"}>{authenticated ? "広場に入る" : "アカウントを作成"}</Link>
             <Link className="home-hero-more" href={authenticated ? "/account" : "/plaza"}>{authenticated ? "マイページへ" : "広場を体験"} <span aria-hidden="true">→</span></Link>
+          </div>
+          <div className="tutorial-hero-row">
+            <TutorialTriggerButton label="Bさんの物語で体験（全6ステップ）" />
           </div>
           <p className="home-fine-print">18歳以上の方が対象です · PCブラウザー推奨</p>
         </div>

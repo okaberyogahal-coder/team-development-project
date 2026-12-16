@@ -10,7 +10,21 @@ import {MaterialEntry} from './MaterialEntry';
 import type {MaterialSource} from '../../shared/materials';
 import {ThoughtConstellation} from '../components/cinematic/ThoughtConstellation';
 import {melifeSound} from '../components/cinematic/MelifeSound';
+import {useOptionalTutorial} from '../components/tutorial/TutorialProvider';
+import {TUTORIAL_NAVI_MOCK_SUGGESTIONS} from '../../shared/tutorial-story';
 import './navi.css';
+
+const tutorialMockSuggestions: Suggestion[] = TUTORIAL_NAVI_MOCK_SUGGESTIONS.map((item, idx) => ({
+  theme: item.theme,
+  reason: item.reason,
+  firstStep: item.firstStep,
+  basis: item.basis,
+  evidenceIds: item.evidenceLabels.map((_, eIdx) => `tutorial-${idx}-${eIdx}`),
+  relatedMaterialIds: [],
+}));
+const tutorialMockEvidence = new Map<string, readonly string[]>(
+  TUTORIAL_NAVI_MOCK_SUGGESTIONS.map(item => [item.theme, item.evidenceLabels]),
+);
 
 const dateFormat = new Intl.DateTimeFormat('ja-JP', {timeZone: 'Asia/Tokyo', dateStyle: 'medium'});
 const basisLabels = {
@@ -24,7 +38,7 @@ const thinkingSteps = [
   {label: '一歩を整理', message: '身近なもので試せる最初の一歩をまとめています…'},
 ] as const;
 
-function Results({data, suggestions, loginHref, from, layout, activeIndex, onFocusIndex}: {
+function Results({data, suggestions, loginHref, from, layout, activeIndex, onFocusIndex, customEvidence}: {
   data: NaviDataResponse;
   suggestions: Suggestion[];
   loginHref: string;
@@ -32,6 +46,7 @@ function Results({data, suggestions, loginHref, from, layout, activeIndex, onFoc
   layout: 'page' | 'panel';
   activeIndex: number | null;
   onFocusIndex: (index: number | null) => void;
+  customEvidence?: Map<string, readonly string[]> | null;
 }) {
   if (!suggestions.length) return <div className="navi-stage-empty">
     <p>今回は提案できるテーマが見つかりませんでした。</p>
@@ -79,7 +94,11 @@ function Results({data, suggestions, loginHref, from, layout, activeIndex, onFoc
       </div>
       <details className="navi-evidence">
         <summary>提案の根拠を確認する</summary>
-        <ul>{item.evidenceIds.map(id => <li key={id}>{evidence[item.basis].get(id)}</li>)}</ul>
+        <ul>
+          {customEvidence?.has(item.theme)
+            ? customEvidence.get(item.theme)!.map((label, eIdx) => <li key={eIdx}>{label}</li>)
+            : item.evidenceIds.map(id => <li key={id}>{evidence[item.basis].get(id)}</li>)}
+        </ul>
       </details>
       {item.relatedMaterialIds.length > 0 && <div className="navi-related-group">
         {item.relatedMaterialIds.map(id => {
@@ -105,20 +124,24 @@ export function NaviContent({loginDestination = 'ai-navi', initialData = null, l
   const [pending, setPending] = useState(false);
   const [thinkingStep, setThinkingStep] = useState(0);
   const [question, setQuestion] = useState<NaviQuestion>('discover');
+  const tutorial = useOptionalTutorial();
+  const tutorialMockMode = Boolean(tutorial?.isRunning);
   const [error, setError] = useState('');
   const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null);
+  const [usingTutorialMock, setUsingTutorialMock] = useState(false);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const generation = useRef<AbortController | null>(null);
+  const mockTimer = useRef<number | null>(null);
 
   useEffect(() => {
     if (!pending) return;
-    const t1 = window.setTimeout(() => setThinkingStep(1), 1000);
-    const t2 = window.setTimeout(() => setThinkingStep(2), 2400);
+    const t1 = window.setTimeout(() => setThinkingStep(1), tutorialMockMode ? 480 : 1000);
+    const t2 = window.setTimeout(() => setThinkingStep(2), tutorialMockMode ? 960 : 2400);
     return () => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
     };
-  }, [pending]);
+  }, [pending, tutorialMockMode]);
 
   useEffect(() => {
     let controller = new AbortController();
@@ -168,13 +191,36 @@ export function NaviContent({loginDestination = 'ai-navi', initialData = null, l
       controller.abort();
       generation.current?.abort();
       generation.current = null;
+      if (mockTimer.current !== null) {
+        window.clearTimeout(mockTimer.current);
+        mockTimer.current = null;
+      }
       window.removeEventListener('pageshow', restored);
       channel?.close();
     };
   }, [initialData, reload]);
 
   async function propose(selected: NaviQuestion) {
+    if (tutorialMockMode) {
+      if (mockTimer.current !== null || generation.current) return;
+      setPending(true);
+      setThinkingStep(0);
+      setError('');
+      setSuggestions(null);
+      setUsingTutorialMock(true);
+      mockTimer.current = window.setTimeout(() => {
+        mockTimer.current = null;
+        setSuggestions(tutorialMockSuggestions);
+        setActiveIndex(null);
+        setPending(false);
+        setThinkingStep(0);
+        melifeSound.playStamp();
+        tutorial?.reportEvent('navi');
+      }, 1450);
+      return;
+    }
     if (!data?.configured || generation.current || !hasNaviEvidence(selected, data)) return;
+    setUsingTutorialMock(false);
     const controller = new AbortController();
     generation.current = controller;
     setPending(true);
@@ -237,10 +283,17 @@ export function NaviContent({loginDestination = 'ai-navi', initialData = null, l
   </div>;
 
   const hasEvidence = hasNaviEvidence('discover', data);
-  const selected = hasNaviEvidence(question, data) ? question : 'discover';
+  const canSubmit = tutorialMockMode || (data.configured && hasEvidence);
+  const selected = (tutorialMockMode || hasNaviEvidence(question, data)) ? question : 'discover';
   const DataHeading = layout === 'page' ? 'h2' : 'h3';
   const controls = <div className="navi-controls">
     <section className="navi-card" aria-label="質問を選ぶ">
+      {tutorialMockMode && (
+        <p className="tutorial-navi-banner">
+          <span className="tutorial-navi-banner-tag">体験ガイド</span>
+          <span>Bさんのストーリー連動モード（押すとサンプル提案が届きます）</span>
+        </p>
+      )}
       {layout === 'page' && <div className="navi-section-heading">
         <span className="navi-section-number" aria-hidden="true">01</span>
         <div>
@@ -255,7 +308,7 @@ export function NaviContent({loginDestination = 'ai-navi', initialData = null, l
       <fieldset className="navi-questions" disabled={pending}>
         <legend className={layout === 'page' ? 'sr-only' : undefined}>どんなことを聞きたいですか？</legend>
         {naviQuestionIds.map(id => {
-          const available = hasNaviEvidence(id, data);
+          const available = tutorialMockMode ? (id === 'discover' || hasNaviEvidence(id, data)) : hasNaviEvidence(id, data);
           return <label key={id} className="navi-question">
             <input type="radio" name="navi-question" value={id} checked={available && selected === id}
               disabled={!available} aria-labelledby={`navi-question-${id}-label`}
@@ -272,11 +325,20 @@ export function NaviContent({loginDestination = 'ai-navi', initialData = null, l
         })}
       </fieldset>
       <div className="navi-submit-box">
-        {data.configured && hasEvidence ? <>
+        {canSubmit ? <>
           <p id="navi-send-description" className="navi-consent-note">
-            実行すると、選んだ質問に必要なデータと公開教材を{data.provider === 'gemini' ? 'Google Gemini' : 'OpenAI'}へ送ります。
+            {tutorialMockMode
+              ? '体験ガイド中：Bさんの興味（自然・旅行・DIY）と学びに合わせたストーリー提案を表示します。'
+              : `実行すると、選んだ質問に必要なデータと公開教材を${data.provider === 'gemini' ? 'Google Gemini' : 'OpenAI'}へ送ります。`}
           </p>
-          <button className="navi-action" type="button" onClick={() => propose(selected)} disabled={pending} aria-describedby="navi-send-description">
+          <button
+            className="navi-action"
+            type="button"
+            data-tutorial-spot="navi-submit"
+            onClick={() => propose(selected)}
+            disabled={pending}
+            aria-describedby="navi-send-description"
+          >
             <span>{pending ? '提案を考えています…' : '同意してナビに聞く'}</span>
             <span aria-hidden="true">→</span>
           </button>
@@ -347,7 +409,7 @@ export function NaviContent({loginDestination = 'ai-navi', initialData = null, l
         </ol>
       </div>
     </div>}
-    {!pending && suggestions && <Results data={data} suggestions={suggestions} loginHref={loginHref} from={from} layout={layout} activeIndex={activeIndex} onFocusIndex={setActiveIndex} />}
+    {!pending && suggestions && <Results data={data} suggestions={suggestions} loginHref={loginHref} from={from} layout={layout} activeIndex={activeIndex} onFocusIndex={setActiveIndex} customEvidence={usingTutorialMock ? tutorialMockEvidence : null} />}
     {!pending && !suggestions && layout === 'page' && <section className="navi-card navi-placeholder-card" aria-label="提案の見方">
       <div className="navi-section-heading">
         <span className="navi-section-number navi-number-pink" aria-hidden="true">02</span>
