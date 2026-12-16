@@ -4,6 +4,7 @@ import Image from "next/image";
 import {Logo} from "./Logo";
 import {PlazaPeople} from "./PlazaPeople";
 import {PlazaCallDock} from "./PlazaCallDock";
+import {PlazaSpeechBar} from "./PlazaSpeechBar";
 import {usePlazaWorld} from './usePlazaWorld';
 import {usePlazaCall} from './usePlazaCall';
 import {useCallback,useEffect,useRef,useState,type ReactNode} from 'react';
@@ -161,6 +162,14 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
     <span>{world.status}</span>
     {world.canReconnect && <button type="button" onClick={world.reconnect}>{world.reconnectLabel}</button>}
    </div>
+  )}
+  {session.ownerId&&world&&(
+   <PlazaSpeechBar
+    currentRoomId={world.currentRoomId}
+    speechLog={world.speechLog}
+    sendSpeech={world.sendSpeech}
+    focusCanvas={world.focusCanvas}
+   />
   )}
   {session.ownerId&&<PlazaPeople key={session.ownerId} ownerId={session.ownerId} liveIds={world?.ids} kicked={world?.kicked} selection={world?.selection} highFive={world?.highFive} inRoom={Boolean(world?.currentRoomId)}/>}
  </div>;

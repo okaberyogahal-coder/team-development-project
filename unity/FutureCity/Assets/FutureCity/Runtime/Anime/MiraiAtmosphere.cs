@@ -308,6 +308,8 @@ namespace FutureCity
             ApplyLightingSettings(null);
         }
 
+        public string CurrentMode => currentMode;
+
         public void SetTimeOfDay(string mode, bool instant = false)
         {
             if (mode != "morning" && mode != "day" && mode != "sunset" && mode != "night") return;

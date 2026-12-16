@@ -49,7 +49,7 @@ namespace FutureCity
         [Serializable]
         sealed class PlazaUpdate
         {
-            public string type, id, fromId, toId, roomId, requestId, code, message;
+            public string type, id, fromId, toId, roomId, requestId, code, message, text;
             public PlazaPeer[] peers;
             public PlazaPeer peer;
             public PlazaPose pose;
@@ -283,6 +283,7 @@ namespace FutureCity
             switch (update.type)
             {
                 case "high-five": StartHighFive(update.fromId, update.toId); break;
+                case "speech": ShowSpeechBubble(update.id, update.text); break;
                 case "snapshot":
                     ClearPlazaAvatars();
                     if (update.peers != null)
@@ -413,6 +414,7 @@ namespace FutureCity
         {
             if (id == null || !plazaAvatars.Remove(id, out var avatar)) return;
             StopHighFives(id);
+            RemoveSpeechBubble(id);
             DestroyPlazaAvatar(avatar);
             plazaHitboxes.Remove(avatar.hitbox);
         }
@@ -426,6 +428,7 @@ namespace FutureCity
         void ClearPlazaAvatars()
         {
             StopHighFives();
+            ClearSpeechBubbles();
             foreach (var avatar in plazaAvatars.Values) DestroyPlazaAvatar(avatar);
             plazaAvatars.Clear();
             plazaHitboxes.Clear();
