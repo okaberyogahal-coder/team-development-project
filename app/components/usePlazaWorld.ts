@@ -1,12 +1,19 @@
 'use client';
 
 import {useEffect, useRef, useState, type RefObject} from 'react';
-import {plazaWorldPath, readWorldPose, type WorldMessage, type WorldPose} from '../../shared/plaza-world';
+import {highFiveObstacle, plazaWorldPath, readWorldPose, type HighFiveCommand, type HighFiveNotice, type WorldMessage, type WorldPose} from '../../shared/plaza-world';
+
+export type HighFiveControls = {
+  notice: HighFiveNotice | null;
+  nearby: ReadonlySet<string>;
+  send: (command: HighFiveCommand) => void;
+};
 
 type WorldState = {
   ownerId: string;
   ids: ReadonlySet<string> | null;
   selection: {id: string} | null;
+  highFive: HighFiveControls;
   status: string;
   statusTone: 'info' | 'warning' | 'error';
   kicked: boolean;
@@ -57,6 +64,10 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
     const root = viewer.current;
     if (!root) return;
     const ids = new Set<string>();
+    const poses = new Map<string, WorldPose>();
+    const nearby = new Set<string>();
+    let notice: HighFiveNotice | null = null;
+    let noticeTimer: number | undefined;
     let rosterReady = false;
     let selection: WorldState['selection'] = null;
     let status = '';
@@ -90,11 +101,30 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
       connect();
     }
     reconnectRef.current = reconnectNow;
+    function updateRange(id: string, other: WorldPose) {
+      poses.set(id, other);
+      const ready = !!pose && !highFiveObstacle(pose, other);
+      if (ready === nearby.has(id)) return false;
+      if (ready) nearby.add(id);
+      else nearby.delete(id);
+      return true;
+    }
+    function clearPeers() {
+      ids.clear();
+      poses.clear();
+      nearby.clear();
+      notice = null;
+      window.clearTimeout(noticeTimer);
+    }
+    function sendHighFive(command: HighFiveCommand) {
+      if (socket?.readyState === WebSocket.OPEN && rosterReady) socket.send(JSON.stringify(command));
+    }
     function publish() {
       setState({
         ownerId: ownerId!,
         ids: rosterReady ? new Set(ids) : null,
         selection,
+        highFive: {notice, nearby: new Set(nearby), send: sendHighFive},
         status,
         statusTone,
         kicked: blockedReason === 'kicked',
@@ -149,23 +179,53 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
         } catch {
           return;
         }
+        let rangeChanged = false;
         switch (message.type) {
+          case 'high-five-pending':
+          case 'high-five-end':
+            window.clearTimeout(noticeTimer);
+            notice = message;
+            if (message.type === 'high-five-end') {
+              noticeTimer = window.setTimeout(() => { notice = null; publish(); }, 3500);
+            }
+            publish();
+            return;
+          case 'high-five':
+            if (message.fromId === ownerId || message.toId === ownerId) {
+              window.clearTimeout(noticeTimer);
+              notice = null;
+              publish();
+            }
+            render(message);
+            return;
           case 'snapshot':
-            ids.clear();
-            for (const peer of message.peers) ids.add(peer.id);
+            clearPeers();
+            for (const peer of message.peers) {
+              ids.add(peer.id);
+              updateRange(peer.id, peer.pose);
+            }
             delay = 500;
             status = '';
             statusTone = 'info';
             rosterReady = true;
             notifyWsConnected(true, false);
             break;
-          case 'joined': ids.add(message.peer.id); break;
-          case 'left': ids.delete(message.id); break;
-          case 'pose':
-          case 'poses': break;
+          case 'joined':
+            ids.add(message.peer.id);
+            updateRange(message.peer.id, message.peer.pose);
+            break;
+          case 'left':
+            ids.delete(message.id);
+            poses.delete(message.id);
+            nearby.delete(message.id);
+            break;
+          case 'pose': rangeChanged = updateRange(message.id, message.pose); break;
+          case 'poses':
+            for (const item of message.updates) if (updateRange(item.id, item.pose)) rangeChanged = true;
+            break;
         }
         render(message);
-        if (message.type !== 'pose' && message.type !== 'poses') publish();
+        if (rangeChanged || (message.type !== 'pose' && message.type !== 'poses')) publish();
       });
       current.addEventListener('close', ({code}) => {
         if (socket !== current) return;
@@ -173,7 +233,7 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
         sent = '';
         window.clearTimeout(bufferedRetry);
         bufferedRetry = undefined;
-        ids.clear();
+        clearPeers();
         rosterReady = false;
         selection = null;
         if (!opened && code === 1006) {
@@ -217,6 +277,9 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
         if (!nextPose) return;
         pose = nextPose;
         lastPoseRef.current = nextPose;
+        let changed = false;
+        for (const [id, other] of poses) if (updateRange(id, other)) changed = true;
+        if (changed) publish();
         connect();
         sendPose();
       }
@@ -241,7 +304,7 @@ export function usePlazaWorld(ownerId: string | null, viewer: RefObject<HTMLDivE
         lastPoseRef.current = null;
       }
       sent = '';
-      ids.clear();
+      clearPeers();
       selection = null;
       notifyWsConnected(false, false);
       render({type: 'snapshot', peers: []});

@@ -3,7 +3,8 @@ import type {Duplex} from 'node:stream';
 import {WebSocket, WebSocketServer} from 'ws';
 import {AUTH_AVATARS} from '../../shared/auth/validation';
 import {validAppearance} from '../../shared/demo-profile';
-import {readWorldPose, type WorldMessage, type WorldPeer, type WorldPose} from '../../shared/plaza-world';
+import {readHighFiveCommand, readWorldPose, type WorldMessage, type WorldPeer, type WorldPose} from '../../shared/plaza-world';
+import {createHighFives} from './high-five';
 import {worldProfileReady} from '../../shared/profile-demographics';
 import {authOrigins} from '../auth/config';
 import {readAccountWorldSession} from '../auth/session';
@@ -42,6 +43,23 @@ export function createWorldSocket() {
   let heartbeatFailures = 0;
   let lastPresenceTouchAt = 0;
   const getDatabase = () => getSharedDatabase();
+  const highFives = createHighFives(connections,
+    async (a, b) => Boolean(await getDatabase().friendConnection.findFirst({
+      where: {
+        status: 'ACCEPTED',
+        userAId: a < b ? a : b, userBId: a < b ? b : a,
+        userA: {deletedAt: null, status: {not: 'SUSPENDED'}},
+        userB: {deletedAt: null, status: {not: 'SUSPENDED'}},
+      },
+      select: {userAId: true},
+    })),
+    (player, notice) => send(player.ws, notice),
+    (fromId, toId) => {
+      flushPendingPoses();
+      const payload = JSON.stringify({type: 'high-five', fromId, toId} satisfies WorldMessage);
+      for (const player of connections.values()) if (player.peer) sendSerialized(player.ws, payload);
+    },
+  );
 
   function sendSerialized(ws: WebSocket, payload: string) {
     if (ws.readyState !== WebSocket.OPEN) return;
@@ -61,6 +79,7 @@ export function createWorldSocket() {
   }
 
   function flushPendingPoses() {
+    highFives.tick();
     if (pendingPoses.size === 0) return;
     const entries = Array.from(pendingPoses.entries());
     pendingPoses.clear();
@@ -103,6 +122,7 @@ export function createWorldSocket() {
   function remove(connection: Connection) {
     if (connections.get(connection.id) !== connection) return;
     connections.delete(connection.id);
+    highFives.remove(connection);
     pendingPoses.delete(connection.id);
     if (connection.peer) broadcast(connection, {type: 'left', id: connection.id});
     stopHeartbeatIfIdle();
@@ -233,7 +253,13 @@ export function createWorldSocket() {
           const now = Date.now();
           try {
             if (binary) { connection.stop(1003); return; }
-            const pose = readWorldPose(JSON.parse(data.toString()));
+            const value: unknown = JSON.parse(data.toString());
+            const command = readHighFiveCommand(value);
+            if (command) {
+              void highFives.handle(connection, command).catch(() => connection.stop(1011));
+              return;
+            }
+            const pose = readWorldPose(value);
             if (!pose) { connection.stop(1008); return; }
             if (connection.peer) {
               const isStop = pose.speed === 0 && connection.peer.pose.speed > 0;
@@ -284,6 +310,7 @@ export function createWorldSocket() {
     for (const connection of Array.from(connections.values())) {
       connection.stopping = true;
       connections.delete(connection.id);
+      highFives.remove(connection);
       if (connection.ws.readyState === WebSocket.OPEN || connection.ws.readyState === WebSocket.CONNECTING) {
         connection.ws.close(1001, 'Server shutting down');
       }

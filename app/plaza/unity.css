@@ -292,6 +292,32 @@
 }
 .world-ws-toast button:hover { background: #0645a7; }
 
+.world-high-five-action { margin-top: 12px; }
+.world-high-five-action p { margin: 10px 0 0; font-size: 14px; line-height: 1.6; }
+.world-high-five {
+  width: max-content;
+  max-width: min(560px, calc(100% - 24px));
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 12px 16px;
+  border-radius: 18px;
+  font-size: 15px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  z-index: 6;
+}
+.world-high-five span { text-align: center; }
+.world-high-five button { min-height: 44px; font-size: 14px; }
+.world-high-five .high-five-cancel { background: white; color: #153b78; }
+.world-high-five .high-five-cancel:hover { background: #e8f3ff; }
+.world-people-dialog .world-high-five {
+  position: static;
+  transform: none;
+  margin: 10px auto;
+  flex: none;
+  box-shadow: none;
+}
+
 @media (max-width: 700px) {
   .world-page .world-viewer-toolbar { gap: 8px; padding: 5px 10px; }
   .world-viewer-toolbar .home-brand-logo { width: 84px; flex-basis: 84px; }

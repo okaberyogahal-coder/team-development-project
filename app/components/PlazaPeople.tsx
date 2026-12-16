@@ -4,9 +4,20 @@ import Link from 'next/link';
 import {useCallback, useEffect, useId, useRef, useState} from 'react';
 import {plazaHeartbeatMs, type PlazaPerson} from '../../shared/plaza-people';
 import {accountDestinationHref} from '../../shared/account-navigation';
+import type {HighFiveControls} from './usePlazaWorld';
 
-export function PlazaPeople({ownerId, liveIds, kicked = false, selection}: {
+const highFiveFeedback = {
+  unavailable: '今はこの相手とハイタッチできません。',
+  busy: '少し待ってから誘ってください。',
+  distance: '同じ高さで、相手から一歩ほど離れてください。',
+  moving: '二人とも立ち止まってから誘ってください。',
+  expired: 'ハイタッチの招待が時間切れになりました。',
+  cancelled: 'ハイタッチの招待を取り消しました。',
+};
+
+export function PlazaPeople({ownerId, liveIds, kicked = false, selection, highFive}: {
   ownerId: string;
+  highFive?: HighFiveControls;
   liveIds?: ReadonlySet<string> | null;
   kicked?: boolean;
   selection?: {id: string} | null;
@@ -144,9 +155,30 @@ export function PlazaPeople({ownerId, liveIds, kicked = false, selection}: {
   }
 
   const onlineCount = available?.length ?? null;
+  const notice = highFive?.notice;
+  const pending = notice?.type === 'high-five-pending' ? notice : null;
+  const inRange = selected && highFive?.nearby.has(selected.id);
+  function reply(accept: boolean) {
+    if (!pending) return;
+    highFive?.send({type: 'high-five-reply', inviteId: pending.inviteId, accept});
+    if (accept) dialog.current?.close();
+  }
+  const prompt = notice && (
+    <div className="world-ws-toast world-ws-toast-info world-high-five" role="status">
+      {pending && <>
+        <span>{pending.nickname}さん{pending.incoming ? 'とハイタッチしますか？' : 'の返事を待っています…'}</span>
+        {pending.incoming && <button type="button" onClick={() => reply(true)}>ハイタッチする</button>}
+        <button type="button" className="high-five-cancel" onClick={() => reply(false)}>
+          {pending.incoming ? '今回はやめる' : '取り消す'}
+        </button>
+      </>}
+      {notice.type === 'high-five-end' && highFiveFeedback[notice.reason]}
+    </div>
+  );
 
   return (
     <>
+      {!dialogOpen && prompt}
       <button
         ref={trigger}
         className="world-people-trigger"
@@ -178,6 +210,7 @@ export function PlazaPeople({ownerId, liveIds, kicked = false, selection}: {
           <h2 id={titleId} ref={title} tabIndex={-1}>{selectedId ? 'プロフィール' : '広場にいる人'}</h2>
           <button type="button" className="world-dialog-close" onClick={() => dialog.current?.close()}>閉じる</button>
         </header>
+        {dialogOpen && prompt}
         <div className="world-people-body">
           {presenceError && (
             <p className="world-people-feedback world-people-feedback-error" role="alert">
@@ -228,7 +261,21 @@ export function PlazaPeople({ownerId, liveIds, kicked = false, selection}: {
                       </Link>
                     )}
                     {selected.connectionStatus === 'friend' && (
-                      <p className="world-people-badge world-people-badge-friend">フレンド</p>
+                      <>
+                        <p className="world-people-badge world-people-badge-friend">フレンド</p>
+                        {liveIds && highFive && !pending && (
+                          <div className="world-high-five-action">
+                            <button type="button" className="world-people-primary" disabled={!inRange}
+                              onClick={() => {
+                                highFive.send({type: 'high-five-invite', targetId: selected.id});
+                                dialog.current?.close();
+                              }}>
+                              ハイタッチに誘う
+                            </button>
+                            {!inRange && <p>二人とも立ったまま、0.5〜1.6mほどの距離で止まってください。</p>}
+                          </div>
+                        )}
+                      </>
                     )}
                   </div>
                 </section>
