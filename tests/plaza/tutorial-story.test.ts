@@ -2,10 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   isOnTutorialChapterRoute,
+  matchTutorialMockMaterials,
   normalizeTutorialState,
   routeAutoCompletesStep,
   TUTORIAL_CHAPTERS,
   TUTORIAL_NAVI_MOCK_SUGGESTIONS,
+  TUTORIAL_PERSONA,
 } from '../../shared/tutorial-story';
 
 test('normalizeTutorialState clamps invalid indices and filters unknown step IDs', () => {
@@ -52,7 +54,27 @@ test('isOnTutorialChapterRoute distinguishes /materials vs /materials/manage acc
   assert.equal(isOnTutorialChapterRoute(teach, '/materials'), false);
 });
 
-test('curated tutorial AI Navi mock starts with the birdwatching proposal from B-san story', () => {
+test('curated tutorial AI Navi mock uses Haru-san persona and matches related materials', () => {
+  assert.equal(TUTORIAL_PERSONA.name, 'はるさん');
   assert.ok(TUTORIAL_NAVI_MOCK_SUGGESTIONS.length >= 3);
   assert.match(TUTORIAL_NAVI_MOCK_SUGGESTIONS[0].theme, /野鳥観察/);
+
+  const catalog = [
+    {id: 'm1', title: 'はじめての野鳥観察入門：双眼鏡なしでも始める公園バードウォッチング'},
+    {id: 'm2', title: '身近な生き物の観察ノート：公園で見つかる野鳥と昆虫の特徴'},
+    {id: 'm3', title: '季節ごとの自然の変化を楽しむ：春夏秋冬の草花と木の芽の歩き方'},
+    {id: 'm4', title: '端材でつくる木工DIY：小さな小物入れと野鳥のえさ台アイデア'},
+  ];
+  assert.deepEqual(
+    matchTutorialMockMaterials(TUTORIAL_NAVI_MOCK_SUGGESTIONS[0].materialKeywords, catalog, 2),
+    ['m1', 'm2'],
+  );
+  assert.deepEqual(
+    matchTutorialMockMaterials(TUTORIAL_NAVI_MOCK_SUGGESTIONS[1].materialKeywords, catalog, 2),
+    ['m2', 'm3'],
+  );
+  assert.deepEqual(
+    matchTutorialMockMaterials(TUTORIAL_NAVI_MOCK_SUGGESTIONS[2].materialKeywords, catalog, 2),
+    ['m4'],
+  );
 });

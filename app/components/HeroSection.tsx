@@ -28,7 +28,7 @@ export function HeroSection({authenticated}: {authenticated: boolean}) {
             <Link className="home-hero-more" href={authenticated ? "/account" : "/plaza"}>{authenticated ? "マイページへ" : "広場を体験"} <span aria-hidden="true">→</span></Link>
           </div>
           <div className="tutorial-hero-row">
-            <TutorialTriggerButton label="Bさんの物語で体験（全6ステップ）" />
+            <TutorialTriggerButton label="はるさんの物語で体験（全6ステップ）" />
           </div>
           <p className="home-fine-print">18歳以上の方が対象です · PCブラウザー推奨</p>
         </div>

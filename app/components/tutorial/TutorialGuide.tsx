@@ -316,7 +316,7 @@ export function TutorialGuide() {
               ))}
             </div>
 
-            <section className="tutorial-persona-card" aria-label="Bさんのプロフィール">
+            <section className="tutorial-persona-card" aria-label="はるさんのプロフィール">
               <div className="tutorial-persona-row">
                 <span className="tutorial-persona-label">興味のあること</span>
                 <div className="tutorial-chips">
@@ -364,7 +364,7 @@ export function TutorialGuide() {
                   disabled={demoLoginBusy}
                   onClick={() => void startWithDemoLogin()}
                 >
-                  <span>{demoLoginBusy ? 'Bさんでログイン中…' : 'Bさんで体験をはじめる'}</span>
+                  <span>{demoLoginBusy ? 'はるさんでログイン中…' : 'はるさんで体験をはじめる'}</span>
                   <ArrowRightIcon />
                 </button>
               )}
@@ -409,7 +409,7 @@ export function TutorialGuide() {
 
           <div className="tutorial-modal-body">
             <div className="tutorial-intro-hero">
-              <h2 id="tutorial-finale-title">Bさんの新しい毎日が始まりました</h2>
+              <h2 id="tutorial-finale-title">はるさんの新しい毎日が始まりました</h2>
               <p className="tutorial-subtitle">学ぶ → 教える → AI未来ナビ → 3D広場の仲間づくりまで一通り体験できました</p>
             </div>
 
