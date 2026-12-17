@@ -24,17 +24,17 @@ export type TutorialChapter = {
 };
 
 export const TUTORIAL_PERSONA = {
-  name: 'Bさん',
+  name: 'はるさん',
   subtitle: '定年退職後、新しい楽しみを探し始めた方',
   interests: ['自然', '旅行', 'DIY'],
   wantsToLearn: ['身近な生き物の種類や特徴', '季節ごとの自然の変化'],
   teaches: ['DIY', '家具の修理', '工具の使い方'],
   introLines: [
-    '定年退職後、仕事に出かけることがなくなり、以前より外出する機会が少なくなったBさん。毎日同じような生活に少し物足りなさを感じ、何か新しい楽しみを見つけたいと思うようになりました。',
+    '定年退職後、仕事に出かけることがなくなり、以前より外出する機会が少なくなったはるさん。毎日同じような生活に少し物足りなさを感じ、何か新しい楽しみを見つけたいと思うようになりました。',
     'ミライフで「自然や生き物を学ぶ」こと、そして得意な「DIYを教える」ことから、新しい毎日が始まります。',
   ],
   finaleLines: [
-    'AI未来ナビの「野鳥観察を始めてみませんか？」という提案をきっかけに、近くの公園へ出かけたBさん。',
+    'AI未来ナビの「野鳥観察を始めてみませんか？」という提案をきっかけに、近くの公園へ出かけたはるさん。',
     '学び合いと広場での交流を通して、外出する楽しみと新しい仲間を見つけることができました。',
   ],
 } as const;
@@ -43,10 +43,10 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
   {
     id: 'profile',
     chapterLabel: 'STEP 1',
-    title: 'Bさんのプロフィールを見る',
+    title: 'はるさんのプロフィールを見る',
     route: '/account',
     routeLabel: 'マイページへ',
-    story: 'まずはマイページで、Bさんの興味（自然・旅行・DIY）、学びたいこと、教えられることと3Dアバターを確認しましょう。',
+    story: 'まずはマイページで、はるさんの興味（自然・旅行・DIY）、学びたいこと、教えられることと3Dアバターを確認しましょう。',
     actionHint: '登録されている「興味・学びたいこと・教えられること」を確認したら、次のステップへ進みます。',
     completedHint: 'プロフィールを確認しました！次は興味のある「自然や生き物」を学びに行きましょう。',
     nextCta: '次へ：自然の教材を探す',
@@ -59,7 +59,7 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
     route: '/materials',
     routeLabel: '教材を探すへ',
     story: '以前から少し興味のあった「自然や身近な生き物」について、みんなの教材から自分のペースで学び始めます。',
-    actionHint: '公開教材の一覧から、気になる教材を1つクリックして開いてみましょう。',
+    actionHint: '公開教材の一覧から、自然・生き物・季節の教材を1つクリックして開いてみましょう。',
     completedHint: '教材を開けました！内容を確認したら、次は得意な DIY を教える画面を見てみましょう。',
     nextCta: '次へ：教える画面へ',
     targetKey: 'materials-list',
@@ -71,8 +71,8 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
     route: '/materials/manage',
     routeLabel: '自分の教材へ',
     story: '長年の経験を活かして、得意な「DIY・家具の修理・工具の使い方」の知識をほかの利用者に届ける側にも挑戦します。',
-    actionHint: '登録済みの教材を開くか、「新しい教材をつくる」を押して作成画面を見てみましょう（保存は不要です）。',
-    completedHint: '教える画面を確認できました！学びと発信を続けたBさんに、AI未来ナビから新しい提案が届きます。',
+    actionHint: 'はるさんが公開しているDIY教材を開くか、「新しい教材をつくる」を押して作成画面を見てみましょう（保存は不要です）。',
+    completedHint: '教える画面を確認できました！学びと発信を続けたはるさんに、AI未来ナビから新しい提案が届きます。',
     nextCta: '次へ：AI未来ナビをひらく',
     targetKey: 'materials-manage',
   },
@@ -82,7 +82,7 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
     title: 'AI未来ナビで新しい一歩に出会う',
     route: '/ai-navi',
     routeLabel: 'AI未来ナビへ',
-    story: '学習を続けるうちに、AI未来ナビがBさんの関心と学びから、思いがけない新しい楽しみを提案してくれます。',
+    story: '学習を続けるうちに、AI未来ナビがはるさんの関心と学びから、思いがけない新しい楽しみを提案してくれます。',
     actionHint: '質問を選んで「同意してナビに聞く」を押してみましょう（チュートリアル専用のストーリー提案が届きます）。',
     completedHint: '「野鳥観察を始めてみませんか？」の提案が届きました！新しい趣味をきっかけに、3D広場へ出かけてみましょう。',
     nextCta: '次へ：3D広場へ出かける',
@@ -94,7 +94,7 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
     title: '3D広場でリアクションする',
     route: '/plaza',
     routeLabel: '3D広場へ',
-    story: '野鳥観察をきっかけに外出の楽しみが広がったBさん。3D広場へ出て、みんなと気軽に挨拶してみましょう。',
+    story: '野鳥観察をきっかけに外出の楽しみが広がったはるさん。3D広場へ出て、みんなと気軽に挨拶してみましょう。',
     actionHint: '左下の「アクション（手を振る・拍手など）」か「ひとこと」を押して、広場で挨拶してみましょう。',
     completedHint: 'ナイスリアクション！最後に、同じ趣味の仲間と話す交流室か、記念写真撮影を体験しましょう。',
     nextCta: '次へ：交流室＆記念写真へ',
@@ -108,7 +108,7 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
     routeLabel: '3D広場へ',
     story: '同じ趣味を持つ仲間との交流も生まれ、新しい毎日が始まりました。交流室に入ってみるか、広場で記念写真を1枚撮ってみましょう。',
     actionHint: '下の「3 つながる」から交流室に入るか、左下の「撮影」で記念写真を1枚撮るとストーリー完了です！',
-    completedHint: 'すべての体験を達成しました！Bさんのストーリーのまとめを見ましょう。',
+    completedHint: 'すべての体験を達成しました！はるさんのストーリーのまとめを見ましょう。',
     nextCta: 'エンディングを見る',
     targetKey: 'plaza-connect',
   },
@@ -120,6 +120,7 @@ export type TutorialNaviMockItem = {
   firstStep: string;
   basis: 'interest' | 'history';
   evidenceLabels: readonly string[];
+  materialKeywords: readonly string[];
 };
 
 export const TUTORIAL_NAVI_MOCK_SUGGESTIONS: readonly TutorialNaviMockItem[] = [
@@ -132,6 +133,7 @@ export const TUTORIAL_NAVI_MOCK_SUGGESTIONS: readonly TutorialNaviMockItem[] = [
       '登録した関心：自然・旅行',
       '学びたいこと：身近な生き物の種類や特徴・季節ごとの自然の変化',
     ],
+    materialKeywords: ['野鳥観察', '野鳥'],
   },
   {
     theme: '公園で見つけた生き物や季節の草花を記録してみる',
@@ -142,6 +144,7 @@ export const TUTORIAL_NAVI_MOCK_SUGGESTIONS: readonly TutorialNaviMockItem[] = [
       'これまでの学び：自然・身近な生き物の教材',
       '登録した関心：自然・旅行',
     ],
+    materialKeywords: ['身近な生き物', '季節ごとの自然'],
   },
   {
     theme: 'DIYで作る小さなバードフィーダー（野鳥のえさ台）',
@@ -152,8 +155,26 @@ export const TUTORIAL_NAVI_MOCK_SUGGESTIONS: readonly TutorialNaviMockItem[] = [
       '教えられること：DIY・家具の修理・工具の使い方',
       '登録した関心：自然・DIY',
     ],
+    materialKeywords: ['野鳥のえさ台', '木工DIY', '工具の使い方', '家具修理'],
   },
 ];
+
+export function matchTutorialMockMaterials(
+  keywords: readonly string[],
+  materials: readonly {id: string; title: string}[],
+  limit = 2,
+): string[] {
+  const matched: string[] = [];
+  for (const kw of keywords) {
+    for (const item of materials) {
+      if (matched.length >= limit) return matched;
+      if (!matched.includes(item.id) && item.title.includes(kw)) {
+        matched.push(item.id);
+      }
+    }
+  }
+  return matched;
+}
 
 export type PersistedTutorialState = {
   phase: TutorialPhase;

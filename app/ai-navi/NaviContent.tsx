@@ -11,17 +11,19 @@ import type {MaterialSource} from '../../shared/materials';
 import {ThoughtConstellation} from '../components/cinematic/ThoughtConstellation';
 import {melifeSound} from '../components/cinematic/MelifeSound';
 import {useOptionalTutorial} from '../components/tutorial/TutorialProvider';
-import {TUTORIAL_NAVI_MOCK_SUGGESTIONS} from '../../shared/tutorial-story';
+import {matchTutorialMockMaterials, TUTORIAL_NAVI_MOCK_SUGGESTIONS} from '../../shared/tutorial-story';
 import './navi.css';
 
-const tutorialMockSuggestions: Suggestion[] = TUTORIAL_NAVI_MOCK_SUGGESTIONS.map((item, idx) => ({
-  theme: item.theme,
-  reason: item.reason,
-  firstStep: item.firstStep,
-  basis: item.basis,
-  evidenceIds: item.evidenceLabels.map((_, eIdx) => `tutorial-${idx}-${eIdx}`),
-  relatedMaterialIds: [],
-}));
+function buildTutorialMockSuggestions(materials: readonly {id: string; title: string}[]): Suggestion[] {
+  return TUTORIAL_NAVI_MOCK_SUGGESTIONS.map((item, idx) => ({
+    theme: item.theme,
+    reason: item.reason,
+    firstStep: item.firstStep,
+    basis: item.basis,
+    evidenceIds: item.evidenceLabels.map((_, eIdx) => `tutorial-${idx}-${eIdx}`),
+    relatedMaterialIds: matchTutorialMockMaterials(item.materialKeywords, materials, 2),
+  }));
+}
 const tutorialMockEvidence = new Map<string, readonly string[]>(
   TUTORIAL_NAVI_MOCK_SUGGESTIONS.map(item => [item.theme, item.evidenceLabels]),
 );
@@ -210,7 +212,7 @@ export function NaviContent({loginDestination = 'ai-navi', initialData = null, l
       setUsingTutorialMock(true);
       mockTimer.current = window.setTimeout(() => {
         mockTimer.current = null;
-        setSuggestions(tutorialMockSuggestions);
+        setSuggestions(buildTutorialMockSuggestions(data?.materials ?? []));
         setActiveIndex(null);
         setPending(false);
         setThinkingStep(0);
@@ -317,7 +319,7 @@ export function NaviContent({loginDestination = 'ai-navi', initialData = null, l
       {tutorialMockMode && (
         <p className="tutorial-navi-banner">
           <span className="tutorial-navi-banner-tag">体験ガイド</span>
-          <span>Bさんのストーリー連動モード（押すとサンプル提案が届きます）</span>
+          <span>はるさんのストーリー連動モード（押すとサンプル提案が届きます）</span>
         </p>
       )}
       {layout === 'page' && <div className="navi-section-heading">
@@ -354,7 +356,7 @@ export function NaviContent({loginDestination = 'ai-navi', initialData = null, l
         {canSubmit ? <>
           <p id="navi-send-description" className="navi-consent-note">
             {tutorialMockMode
-              ? '体験ガイド中：Bさんの興味（自然・旅行・DIY）と学びに合わせたストーリー提案を表示します。'
+              ? '体験ガイド中：はるさんの興味（自然・旅行・DIY）と学びに合わせたストーリー提案を表示します。'
               : `実行すると、選んだ質問に必要なデータと公開教材を${data.provider === 'gemini' ? 'Google Gemini' : 'OpenAI'}へ送ります。`}
           </p>
           <button
