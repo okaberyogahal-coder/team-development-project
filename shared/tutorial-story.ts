@@ -5,6 +5,7 @@ export type TutorialStepId =
   | 'learn'
   | 'teach'
   | 'navi'
+  | 'birdwatch'
   | 'plaza-action'
   | 'plaza-connect';
 
@@ -84,13 +85,25 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
     routeLabel: 'AI未来ナビへ',
     story: '学習を続けるうちに、AI未来ナビがはるさんの関心と学びから、思いがけない新しい楽しみを提案してくれます。',
     actionHint: '質問を選んで「同意してナビに聞く」を押してみましょう（チュートリアル専用のストーリー提案が届きます）。',
-    completedHint: '「野鳥観察を始めてみませんか？」の提案が届きました！新しい趣味をきっかけに、3D広場へ出かけてみましょう。',
-    nextCta: '次へ：3D広場へ出かける',
+    completedHint: '「野鳥観察を始めてみませんか？」の提案が届きました！次は提案された野鳥観察の教材を開いて学んでみましょう。',
+    nextCta: '次へ：野鳥観察を学ぶ',
     targetKey: 'navi-submit',
   },
   {
-    id: 'plaza-action',
+    id: 'birdwatch',
     chapterLabel: 'STEP 5',
+    title: '提案された野鳥観察を学ぶ',
+    route: '/ai-navi',
+    routeLabel: 'AI未来ナビへ',
+    story: 'AI未来ナビの提案をきっかけに、はじめての野鳥観察に挑戦！まずは関連教材で公園での楽しみ方を学びます。',
+    actionHint: '#1「野鳥観察を始めてみませんか？」にある「はじめての野鳥観察入門」から「教材を開く →」を押してみましょう。',
+    completedHint: '野鳥観察の教材を開けました！PDF資料も確認したら、次は3D広場へ出て新しい仲間と交流しましょう。',
+    nextCta: '次へ：3D広場へ出かける',
+    targetKey: 'navi-birdwatch',
+  },
+  {
+    id: 'plaza-action',
+    chapterLabel: 'STEP 6',
     title: '3D広場でリアクションする',
     route: '/plaza',
     routeLabel: '3D広場へ',
@@ -102,7 +115,7 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
   },
   {
     id: 'plaza-connect',
-    chapterLabel: 'STEP 6',
+    chapterLabel: 'STEP 7',
     title: '交流室へ入るか、記念写真を撮る',
     route: '/plaza',
     routeLabel: '3D広場へ',
@@ -210,34 +223,55 @@ export function normalizeTutorialState(raw: unknown): PersistedTutorialState {
   return {phase, stepIndex, completedSteps, minimized};
 }
 
+export function isPublicMaterialDetailPath(pathname: string | null): boolean {
+  if (!pathname) return false;
+  return /^\/materials\/[^/]+$/.test(pathname) && pathname !== '/materials/manage';
+}
+
+export function isNaviMaterialSearch(search: string | null | undefined): boolean {
+  if (!search) return false;
+  const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+  const from = params.get('from');
+  return from === 'navi' || from === 'plaza';
+}
+
 export function isOnTutorialChapterRoute(chapter: TutorialChapter, pathname: string | null): boolean {
   if (!pathname) return false;
   switch (chapter.id) {
     case 'profile':
       return pathname === '/account' || pathname.startsWith('/account/');
     case 'learn':
-      return pathname === '/materials' || (pathname.startsWith('/materials/') && !pathname.startsWith('/materials/manage'));
+      return pathname === '/materials' || isPublicMaterialDetailPath(pathname);
     case 'teach':
       return pathname === '/materials/manage' || pathname.startsWith('/materials/manage/');
     case 'navi':
       return pathname === '/ai-navi' || pathname.startsWith('/plaza');
+    case 'birdwatch':
+      return pathname === '/ai-navi' || isPublicMaterialDetailPath(pathname);
     case 'plaza-action':
     case 'plaza-connect':
       return pathname === '/plaza' || pathname.startsWith('/plaza/');
   }
 }
 
-export function routeAutoCompletesStep(stepId: TutorialStepId, pathname: string | null): boolean {
+export function routeAutoCompletesStep(
+  stepId: TutorialStepId,
+  pathname: string | null,
+  search?: string | null,
+): boolean {
   if (!pathname) return false;
   switch (stepId) {
     case 'profile':
       return pathname === '/account';
     case 'learn':
       // Opened any specific public material detail page (/materials/<id>)
-      return /^\/materials\/[^/]+$/.test(pathname) && pathname !== '/materials/manage';
+      return isPublicMaterialDetailPath(pathname);
     case 'teach':
       // Opened new material form or an existing material editor (/materials/manage/<id|new>)
       return /^\/materials\/manage\/[^/]+$/.test(pathname);
+    case 'birdwatch':
+      // Opened a recommended material from AI Navi (/materials/<id>?from=navi|plaza)
+      return isPublicMaterialDetailPath(pathname) && isNaviMaterialSearch(search);
     default:
       return false;
   }

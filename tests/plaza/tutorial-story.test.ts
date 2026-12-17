@@ -28,7 +28,7 @@ test('normalizeTutorialState clamps invalid indices and filters unknown step IDs
   assert.deepEqual(invalid.completedSteps, []);
 });
 
-test('routeAutoCompletesStep matches public material details and manage subpages without false positives', () => {
+test('routeAutoCompletesStep matches public material details, manage subpages, and AI Navi birdwatching step', () => {
   assert.equal(routeAutoCompletesStep('profile', '/account'), true);
   assert.equal(routeAutoCompletesStep('profile', '/'), false);
 
@@ -39,11 +39,21 @@ test('routeAutoCompletesStep matches public material details and manage subpages
   assert.equal(routeAutoCompletesStep('teach', '/materials/manage'), false);
   assert.equal(routeAutoCompletesStep('teach', '/materials/manage/new'), true);
   assert.equal(routeAutoCompletesStep('teach', '/materials/manage/mat-1'), true);
+
+  assert.equal(routeAutoCompletesStep('birdwatch', '/ai-navi', ''), false);
+  assert.equal(routeAutoCompletesStep('birdwatch', '/materials/abc-123', ''), false);
+  assert.equal(routeAutoCompletesStep('birdwatch', '/materials/manage', '?from=navi'), false);
+  assert.equal(routeAutoCompletesStep('birdwatch', '/materials/abc-123', '?from=navi'), true);
+  assert.equal(routeAutoCompletesStep('birdwatch', '/materials/abc-123', '?from=plaza'), true);
 });
 
-test('isOnTutorialChapterRoute distinguishes /materials vs /materials/manage accurately', () => {
+test('isOnTutorialChapterRoute distinguishes /materials, /materials/manage, and birdwatch accurately', () => {
   const learn = TUTORIAL_CHAPTERS.find(c => c.id === 'learn')!;
   const teach = TUTORIAL_CHAPTERS.find(c => c.id === 'teach')!;
+  const birdwatch = TUTORIAL_CHAPTERS.find(c => c.id === 'birdwatch')!;
+
+  assert.equal(TUTORIAL_CHAPTERS.length, 7);
+  assert.equal(TUTORIAL_CHAPTERS[4].id, 'birdwatch');
 
   assert.equal(isOnTutorialChapterRoute(learn, '/materials'), true);
   assert.equal(isOnTutorialChapterRoute(learn, '/materials/abc'), true);
@@ -52,6 +62,11 @@ test('isOnTutorialChapterRoute distinguishes /materials vs /materials/manage acc
   assert.equal(isOnTutorialChapterRoute(teach, '/materials/manage'), true);
   assert.equal(isOnTutorialChapterRoute(teach, '/materials/manage/new'), true);
   assert.equal(isOnTutorialChapterRoute(teach, '/materials'), false);
+
+  assert.equal(isOnTutorialChapterRoute(birdwatch, '/ai-navi'), true);
+  assert.equal(isOnTutorialChapterRoute(birdwatch, '/materials/abc'), true);
+  assert.equal(isOnTutorialChapterRoute(birdwatch, '/materials'), false);
+  assert.equal(isOnTutorialChapterRoute(birdwatch, '/materials/manage'), false);
 });
 
 test('curated tutorial AI Navi mock uses Haru-san persona and matches related materials', () => {

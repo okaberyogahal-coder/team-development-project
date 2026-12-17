@@ -1,13 +1,18 @@
 'use client';
 
 import Link from 'next/link';
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import type {Material} from '../../server/ai-navi/types';
 import {materialHref, type MaterialSource} from '../../shared/materials';
 
 type MaterialDetail = {title: string; description: string; category: string; kind: 'VIDEO' | 'DOCUMENT'};
 
-function MaterialDetails({id, loginHref, from}: {id: string; loginHref: string; from: MaterialSource}) {
+function MaterialDetails({id, loginHref, from, tutorialSpot}: {
+  id: string;
+  loginHref: string;
+  from: MaterialSource;
+  tutorialSpot?: string;
+}) {
   const [detail, setDetail] = useState<MaterialDetail | null>(null);
   const [problem, setProblem] = useState<401 | 404 | 503 | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -39,7 +44,7 @@ function MaterialDetails({id, loginHref, from}: {id: string; loginHref: string; 
     <p role="alert">教材を読み込めませんでした。</p>
     <button type="button" className="navi-action" onClick={() => {setProblem(null); setAttempt(value => value + 1);}}>再試行</button>
   </div>;
-  if (!detail) return <p className="navi-material-status" role="status">教材を読み込んでいます…</p>;
+  if (!detail) return <p className="navi-material-status" role="status" data-tutorial-spot={tutorialSpot}>教材を読み込んでいます…</p>;
   return <div className="navi-material-detail">
     <div className="navi-material-badges">
       <span className="navi-material-category">{detail.category}</span>
@@ -47,14 +52,37 @@ function MaterialDetails({id, loginHref, from}: {id: string; loginHref: string; 
     </div>
     <p className="navi-material-title"><strong>{detail.title}</strong></p>
     <p className="navi-material-desc">{detail.description}</p>
-    <p className="navi-material-open"><Link className="navi-material-link" href={materialHref({id, from})}>教材を開く <span aria-hidden="true">→</span></Link></p>
+    <p className="navi-material-open">
+      <Link className="navi-material-link" href={materialHref({id, from})} data-tutorial-spot={tutorialSpot}>
+        教材を開く <span aria-hidden="true">→</span>
+      </Link>
+    </p>
   </div>;
 }
 
-export function MaterialEntry({material, loginHref, from = 'navi'}: {material: Pick<Material, 'id' | 'title'>; loginHref: string; from?: MaterialSource}) {
-  const [hasOpened, setHasOpened] = useState(false);
-  return <details className="navi-related" onToggle={event => { if (event.currentTarget.open) setHasOpened(true); }}>
+export function MaterialEntry({material, loginHref, from = 'navi', autoOpen = false, tutorialSpot}: {
+  material: Pick<Material, 'id' | 'title'>;
+  loginHref: string;
+  from?: MaterialSource;
+  autoOpen?: boolean;
+  tutorialSpot?: string;
+}) {
+  const [openedByUser, setOpenedByUser] = useState(false);
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  const hasOpened = openedByUser || autoOpen;
+
+  useEffect(() => {
+    if (autoOpen && detailsRef.current && !detailsRef.current.open) {
+      detailsRef.current.open = true;
+    }
+  }, [autoOpen]);
+
+  return <details
+    ref={detailsRef}
+    className="navi-related"
+    onToggle={event => { if (event.currentTarget.open) setOpenedByUser(true); }}
+  >
     <summary>{material.title}の詳細</summary>
-    {hasOpened && <MaterialDetails id={material.id} loginHref={loginHref} from={from}/>}
+    {hasOpened && <MaterialDetails id={material.id} loginHref={loginHref} from={from} tutorialSpot={tutorialSpot} />}
   </details>;
 }

@@ -297,7 +297,7 @@ export function TutorialGuide() {
           <header className="tutorial-modal-head">
             <div className="tutorial-modal-eyebrow-wrap">
               <span className="tutorial-pill">STORY TUTORIAL</span>
-              <span className="tutorial-kicker">体験ガイド（全6ステップ）</span>
+              <span className="tutorial-kicker">体験ガイド（全{TUTORIAL_CHAPTERS.length}ステップ）</span>
             </div>
             <button type="button" className="tutorial-icon-btn" onClick={handleExit} aria-label="閉じる">
               <CloseIcon />
@@ -410,7 +410,7 @@ export function TutorialGuide() {
           <div className="tutorial-modal-body">
             <div className="tutorial-intro-hero">
               <h2 id="tutorial-finale-title">はるさんの新しい毎日が始まりました</h2>
-              <p className="tutorial-subtitle">学ぶ → 教える → AI未来ナビ → 3D広場の仲間づくりまで一通り体験できました</p>
+              <p className="tutorial-subtitle">学ぶ → 教える → AI未来ナビで野鳥観察へ → 3D広場の仲間づくりまで一通り体験できました</p>
             </div>
 
             <div className="tutorial-story-box is-finale">
