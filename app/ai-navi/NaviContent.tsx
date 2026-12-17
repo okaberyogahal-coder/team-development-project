@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import {hasNaviEvidence, naviQuestionIds, naviQuestions, type NaviQuestion} from '../../shared/ai-navi-questions';
 import type {NaviDataResponse, Suggestion} from '../../server/ai-navi/types';
 import {accountFlowHref, profileEditHref} from '../../shared/account-navigation';
@@ -40,7 +40,7 @@ const thinkingSteps = [
   {label: '一歩を整理', message: '身近なもので試せる最初の一歩をまとめています…'},
 ] as const;
 
-function Results({data, suggestions, loginHref, from, layout, activeIndex, onFocusIndex, customEvidence}: {
+function Results({data, suggestions, loginHref, from, layout, activeIndex, onFocusIndex, customEvidence, highlightFirstMaterial}: {
   data: NaviDataResponse;
   suggestions: Suggestion[];
   loginHref: string;
@@ -49,6 +49,7 @@ function Results({data, suggestions, loginHref, from, layout, activeIndex, onFoc
   activeIndex: number | null;
   onFocusIndex: (index: number | null) => void;
   customEvidence?: Map<string, readonly string[]> | null;
+  highlightFirstMaterial?: boolean;
 }) {
   if (!suggestions.length) return <div className="navi-stage-empty">
     <p>今回は提案できるテーマが見つかりませんでした。</p>
@@ -103,9 +104,17 @@ function Results({data, suggestions, loginHref, from, layout, activeIndex, onFoc
         </ul>
       </details>
       {item.relatedMaterialIds.length > 0 && <div className="navi-related-group">
-        {item.relatedMaterialIds.map(id => {
+        {item.relatedMaterialIds.map((id, matIndex) => {
           const material = materials.get(id);
-          return material && <MaterialEntry key={id} material={material} loginHref={loginHref} from={from}/>;
+          const isPrimaryTutorialMaterial = Boolean(highlightFirstMaterial && index === 0 && matIndex === 0);
+          return material && <MaterialEntry
+            key={id}
+            material={material}
+            loginHref={loginHref}
+            from={from}
+            autoOpen={isPrimaryTutorialMaterial}
+            tutorialSpot={isPrimaryTutorialMaterial ? 'navi-birdwatch' : undefined}
+          />;
         })}
       </div>}
     </article>)}
@@ -128,12 +137,31 @@ export function NaviContent({loginDestination = 'ai-navi', initialData = null, l
   const [question, setQuestion] = useState<NaviQuestion>('discover');
   const tutorial = useOptionalTutorial();
   const tutorialMockMode = Boolean(tutorial?.isRunning);
+  const isBirdwatchStep = Boolean(tutorial?.isRunning && tutorial.currentChapter.id === 'birdwatch');
   const [error, setError] = useState('');
   const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null);
   const [usingTutorialMock, setUsingTutorialMock] = useState(false);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const generation = useRef<AbortController | null>(null);
   const mockTimer = useRef<number | null>(null);
+
+  const autoBirdwatchSuggestions = useMemo(
+    () => (isBirdwatchStep && !pending && !suggestions && data ? buildTutorialMockSuggestions(data.materials) : null),
+    [isBirdwatchStep, pending, suggestions, data],
+  );
+  const visibleSuggestions = suggestions ?? autoBirdwatchSuggestions;
+  const showTutorialEvidence = usingTutorialMock || Boolean(autoBirdwatchSuggestions);
+
+  useEffect(() => {
+    if (!isBirdwatchStep || !visibleSuggestions?.length) return;
+    const rafId = window.requestAnimationFrame(() => {
+      document.querySelector('[data-tutorial-spot="navi-birdwatch"]')?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [isBirdwatchStep, visibleSuggestions]);
 
   useEffect(() => {
     if (!pending) return;
@@ -404,7 +432,7 @@ export function NaviContent({loginDestination = 'ai-navi', initialData = null, l
 
   const stage = <div className="navi-stage">
     <p className="sr-only" role="status" aria-live="polite">
-      {pending ? 'テーマを考えています…' : suggestions ? `${suggestions.length}件のテーマ提案が届きました。` : ''}
+      {pending ? 'テーマを考えています…' : visibleSuggestions ? `${visibleSuggestions.length}件のテーマ提案が届きました。` : ''}
     </p>
     <ThoughtConstellation
       historyCount={data.history.length}
@@ -412,7 +440,7 @@ export function NaviContent({loginDestination = 'ai-navi', initialData = null, l
       materialCount={data.materials.length}
       pending={pending}
       thinkingStep={thinkingStep}
-      suggestions={suggestions}
+      suggestions={visibleSuggestions}
       activeIndex={activeIndex}
       onSelectSuggestion={handleSelectConstellation}
       compact={layout === 'panel'}
@@ -456,8 +484,18 @@ export function NaviContent({loginDestination = 'ai-navi', initialData = null, l
         ))}
       </div>
     </>}
-    {!pending && suggestions && <Results data={data} suggestions={suggestions} loginHref={loginHref} from={from} layout={layout} activeIndex={activeIndex} onFocusIndex={setActiveIndex} customEvidence={usingTutorialMock ? tutorialMockEvidence : null} />}
-    {!pending && !suggestions && layout === 'page' && <section className="navi-card navi-placeholder-card" aria-label="提案の見方">
+    {!pending && visibleSuggestions && <Results
+      data={data}
+      suggestions={visibleSuggestions}
+      loginHref={loginHref}
+      from={from}
+      layout={layout}
+      activeIndex={activeIndex}
+      onFocusIndex={setActiveIndex}
+      customEvidence={showTutorialEvidence ? tutorialMockEvidence : null}
+      highlightFirstMaterial={tutorialMockMode && showTutorialEvidence}
+    />}
+    {!pending && !visibleSuggestions && layout === 'page' && <section className="navi-card navi-placeholder-card" aria-label="提案の見方">
       <div className="navi-section-heading">
         <span className="navi-section-number navi-number-pink" aria-hidden="true">02</span>
         <div>

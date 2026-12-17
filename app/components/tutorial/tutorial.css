@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Story Tutorial Mode (Cross-page B-san Guide, 4-Sky Adaptive)
+   Story Tutorial Mode (Cross-page Haru-san Guide, 4-Sky Adaptive)
    ========================================================================== */
 .tutorial-scrim,
 .tutorial-card,
@@ -478,6 +478,11 @@ html[data-sky="sunset"] .tutorial-chip-teach { background: rgba(180, 68, 42, 0.4
   flex: none;
 }
 
+.tutorial-roadmap li:last-child:nth-child(odd),
+.tutorial-finale-checks li:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
 .tutorial-finale-checks {
   margin: 0;
   padding: 0;
@@ -717,12 +722,13 @@ html[data-sky="night"] .tutorial-step-tag { color: #93c5fd; }
 }
 
 .tutorial-dots {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  display: flex;
   gap: 5px;
 }
 
 .tutorial-dot {
+  flex: 1;
+  min-width: 0;
   height: 6px;
   padding: 0;
   border: 0;
@@ -859,6 +865,7 @@ html[data-tutorial-target="plaza-quick-tools"] .world-quick-tools .world-quick-p
 html[data-tutorial-target="plaza-connect"] .world-quick-tools .world-quick-pill:last-child,
 html[data-tutorial-target="plaza-connect"] .plaza-hud-dock-btn:nth-child(3),
 html[data-tutorial-target="navi-submit"] [data-tutorial-spot="navi-submit"],
+html[data-tutorial-target="navi-birdwatch"] [data-tutorial-spot="navi-birdwatch"],
 html[data-tutorial-target="materials-list"] .materials-catalog-card:first-child,
 html[data-tutorial-target="materials-manage"] .materials-page-head .materials-button {
   animation: tutorial-spotlight-pulse 1.8s ease-in-out infinite;
@@ -870,7 +877,12 @@ html[data-tutorial-target="materials-manage"] .materials-page-head .materials-bu
     gap: 4px;
   }
   .tutorial-roadmap,
-  .tutorial-finale-checks {
+  .tutorial-roadmap li:last-child:nth-child(odd),
+.tutorial-finale-checks li:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.tutorial-finale-checks {
     grid-template-columns: 1fr;
   }
 }

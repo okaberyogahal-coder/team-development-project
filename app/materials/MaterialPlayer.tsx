@@ -1,7 +1,8 @@
 'use client';
 
-import {useRef, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {materialFileHref, type MaterialKind} from '../../shared/materials';
+import {useOptionalTutorial} from '../components/tutorial/TutorialProvider';
 
 type ResumeState = {time: number; paused: boolean; rate: number};
 
@@ -89,6 +90,15 @@ function VideoPlayer({file, title}: {file: string; title: string}) {
 
 export function MaterialPlayer({id, mediaId, kind, title}: {id: string; mediaId: string; kind: MaterialKind; title: string}) {
   const file = materialFileHref(id, mediaId);
+  const tutorial = useOptionalTutorial();
+  const reportTutorialEvent = tutorial?.reportEvent;
+
+  useEffect(() => {
+    if (title.includes('野鳥')) {
+      reportTutorialEvent?.('birdwatch');
+    }
+  }, [reportTutorialEvent, title]);
+
   if (kind === 'VIDEO') return <VideoPlayer key={file} file={file} title={title} />;
   return <a className="materials-button materials-pdf" href={file} target="_blank" rel="noopener noreferrer">PDFを開く（別のタブ）</a>;
 }

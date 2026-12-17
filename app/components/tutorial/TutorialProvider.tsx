@@ -15,6 +15,7 @@ import {notifyAuthChanged} from '../../../shared/auth/events';
 import {
   INITIAL_TUTORIAL_STATE,
   isOnTutorialChapterRoute,
+  isPublicMaterialDetailPath,
   normalizeTutorialState,
   routeAutoCompletesStep,
   TUTORIAL_CHAPTERS,
@@ -118,7 +119,9 @@ export function TutorialProvider({children}: {children: ReactNode}) {
   const isRunning = state.phase === 'running';
   const isActive = state.phase !== 'idle';
   const currentStepCompleted = state.completedSteps.includes(currentChapter.id);
-  const onTargetRoute = isOnTutorialChapterRoute(currentChapter, pathname);
+  const onTargetRoute = currentChapter.id === 'birdwatch'
+    ? pathname === '/ai-navi' || (currentStepCompleted && isPublicMaterialDetailPath(pathname))
+    : isOnTutorialChapterRoute(currentChapter, pathname);
 
   // Support bookmarkable ?tutorial=1 query trigger on any page.
   useEffect(() => {
@@ -147,10 +150,32 @@ export function TutorialProvider({children}: {children: ReactNode}) {
     };
   }, [state.phase, demoLoginAvailable]);
 
-  // Auto-complete route-driven steps (Ch.1 /account, Ch.2 /materials/[id], Ch.3 /materials/manage/[id|new]).
+  // Auto-complete route-driven steps (Ch.1 /account, Ch.2 /materials/[id], Ch.3 /materials/manage/[id|new], Ch.5 /materials/[id]?from=navi).
   useEffect(() => {
     if (state.phase !== 'running') return;
-    if (!routeAutoCompletesStep(currentChapter.id, pathname)) return;
+    const search = typeof window !== 'undefined' ? window.location.search : '';
+
+    // If user clicked the recommended birdwatching material directly after finishing STEP 4 (navi),
+    // seamlessly advance into STEP 5 (birdwatch) and mark it completed.
+    if (
+      currentChapter.id === 'navi'
+      && state.completedSteps.includes('navi')
+      && routeAutoCompletesStep('birdwatch', pathname, search)
+    ) {
+      const birdwatchIndex = TUTORIAL_CHAPTERS.findIndex(ch => ch.id === 'birdwatch');
+      if (birdwatchIndex >= 0) {
+        updateStore(prev => {
+          if (prev.phase !== 'running') return prev;
+          const nextCompleted: TutorialStepId[] = prev.completedSteps.includes('birdwatch')
+            ? prev.completedSteps
+            : [...prev.completedSteps, 'birdwatch'];
+          return {...prev, stepIndex: birdwatchIndex, completedSteps: nextCompleted};
+        });
+      }
+      return;
+    }
+
+    if (!routeAutoCompletesStep(currentChapter.id, pathname, search)) return;
     if (state.completedSteps.includes(currentChapter.id)) return;
     updateStore(prev => {
       if (prev.phase !== 'running' || prev.completedSteps.includes(currentChapter.id)) return prev;
@@ -218,13 +243,17 @@ export function TutorialProvider({children}: {children: ReactNode}) {
   const goToStep = useCallback((index: number) => {
     const safeIndex = Math.min(TUTORIAL_CHAPTERS.length - 1, Math.max(0, index));
     const target = TUTORIAL_CHAPTERS[safeIndex];
-    updateStore(prev => ({
-      ...prev,
+    const prev = loadFromSession();
+    updateStore(cur => ({
+      ...cur,
       phase: 'running',
       stepIndex: safeIndex,
       minimized: false,
     }));
-    if (!isOnTutorialChapterRoute(target, pathname)) {
+    const needsAiNavi = target.id === 'birdwatch'
+      && !prev.completedSteps.includes('birdwatch')
+      && pathname !== '/ai-navi';
+    if (needsAiNavi || !isOnTutorialChapterRoute(target, pathname)) {
       router.push(target.route);
     }
   }, [pathname, router]);
