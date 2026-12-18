@@ -182,18 +182,6 @@ html[data-sky="night"] .melife-ambient-sky-canvas {
   transform: translateX(-50%);
 }
 
-.melife-sky-dock.is-plaza.is-portaled {
-  position: static;
-  top: auto;
-  bottom: auto;
-  left: auto;
-  right: auto;
-  transform: none;
-  z-index: 6;
-  pointer-events: auto;
-  max-width: 100%;
-}
-
 .melife-sky-dock.is-collapsed {
   padding: 3px;
 }
@@ -461,28 +449,16 @@ html[data-sky="night"] .melife-ambient-sky-canvas {
   100% { opacity: 0; }
 }
 
-@media (max-width: 820px) {
+@media (max-width: 640px) {
   .melife-sky-dock {
-    padding: 3px;
-    gap: 3px;
+    right: 12px;
+    bottom: 12px;
+    padding: 4px;
+    gap: 4px;
   }
   .melife-sky-btn {
-    min-height: 28px;
-    padding: 0 7px;
+    padding: 0 8px;
     font-size: 11px;
-  }
-}
-
-@media (max-width: 640px) {
-  .melife-sky-dock:not(.is-portaled) {
-    right: 10px;
-    bottom: 10px;
-  }
-  .melife-sky-dock:not(.is-rail) .melife-sky-btn {
-    padding: 0 6px;
-  }
-  .melife-sky-dock:not(.is-rail) .melife-sky-btn span {
-    display: none;
   }
 }
 

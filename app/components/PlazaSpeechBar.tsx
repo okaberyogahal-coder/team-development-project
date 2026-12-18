@@ -95,7 +95,23 @@ export function PlazaSpeechBar({
 
   return (
     <section className={`world-speech-dock${open ? ' is-open' : ''}`} aria-label="頭上テキストバブル">
-      {open && (
+      {!open ? (
+        <button
+          type="button"
+          className="world-speech-trigger"
+          onClick={openBar}
+          aria-expanded={false}
+          title="アバターの頭上にふきだしを表示してひとこと話す"
+        >
+          <BubbleIcon />
+          <span>ひとこと</span>
+          {unreadCount > 0 && (
+            <span className="world-speech-unread" aria-label={`新着${unreadCount}件`}>
+              {unreadCount > 9 ? '9+' : unreadCount}
+            </span>
+          )}
+        </button>
+      ) : (
         <div className="world-speech-card">
           <div className="world-speech-head">
             <span className="world-speech-title">
@@ -200,21 +216,6 @@ export function PlazaSpeechBar({
           )}
         </div>
       )}
-      <button
-        type="button"
-        className={`world-speech-trigger${open ? ' is-open' : ''}`}
-        onClick={open ? closeBar : openBar}
-        aria-expanded={open}
-        title="アバターの頭上にふきだしを表示してひとこと話す"
-      >
-        <BubbleIcon />
-        <span>ひとこと</span>
-        {unreadCount > 0 && (
-          <span className="world-speech-unread" aria-label={`新着${unreadCount}件`}>
-            {unreadCount > 9 ? '9+' : unreadCount}
-          </span>
-        )}
-      </button>
     </section>
   );
 }

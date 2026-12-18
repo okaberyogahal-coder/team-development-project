@@ -1,14 +1,8 @@
 'use client';
 
-import { useEffect, useState, useSyncExternalStore, type MouseEvent } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useState, type MouseEvent } from 'react';
 import { usePathname } from 'next/navigation';
 import { SKY_META, SKY_MODES, type SkyMode } from '../../../shared/sky-theme';
-import {
-  getNullPlazaSlot,
-  getPlazaSkySlot,
-  subscribePlazaHudSlots,
-} from '../plaza-hud-slots';
 import { useSky } from './SkyProvider';
 
 const DOCK_COLLAPSED_KEY = 'melife_sky_dock_collapsed';
@@ -104,12 +98,6 @@ export function FloatingSkyDock() {
   const isPlaza = pathname?.startsWith('/plaza') ?? false;
   const isCompactRoute = isCompactDefaultRoute(pathname);
   const isRail = isCompactRoute;
-  const plazaSkySlot = useSyncExternalStore(
-    subscribePlazaHudSlots,
-    getPlazaSkySlot,
-    getNullPlazaSlot,
-  );
-  const isPortaledPlaza = isPlaza && Boolean(plazaSkySlot);
 
   const [collapsed, setCollapsed] = useState<boolean>(isCompactRoute);
 
@@ -171,27 +159,31 @@ export function FloatingSkyDock() {
     }
   };
 
-  const dockNode = collapsed ? (
-    <aside
-      className={`melife-sky-dock is-collapsed${isPlaza ? ' is-plaza' : ''}${isPortaledPlaza ? ' is-portaled' : ''}`}
-      aria-label="空の時間帯と効果音の設定"
-      onClick={returnPlazaFocus}
-    >
-      <button
-        type="button"
-        className={`melife-sky-orb-btn is-${sky}`}
-        aria-expanded="false"
-        aria-label={`空と音の設定を開く（現在: ${activeMeta.label}）`}
-        title={`${activeMeta.title} · クリックで切替バーを開く（Alt+1〜4）`}
-        onClick={toggleCollapsed}
+  if (collapsed) {
+    return (
+      <aside
+        className={`melife-sky-dock is-collapsed${isPlaza ? ' is-plaza' : ''}`}
+        aria-label="空の時間帯と効果音の設定"
+        onClick={returnPlazaFocus}
       >
-        <SkyIcon mode={sky} size={17} />
-        {muted && <span className="melife-sky-orb-muted" aria-hidden="true" />}
-      </button>
-    </aside>
-  ) : (
+        <button
+          type="button"
+          className={`melife-sky-orb-btn is-${sky}`}
+          aria-expanded="false"
+          aria-label={`空と音の設定を開く（現在: ${activeMeta.label}）`}
+          title={`${activeMeta.title} · クリックで切替バーを開く（Alt+1〜4）`}
+          onClick={toggleCollapsed}
+        >
+          <SkyIcon mode={sky} size={17} />
+          {muted && <span className="melife-sky-orb-muted" aria-hidden="true" />}
+        </button>
+      </aside>
+    );
+  }
+
+  return (
     <aside
-      className={`melife-sky-dock${isPlaza ? ' is-plaza' : ''}${isPortaledPlaza ? ' is-portaled' : ''}${isRail ? ' is-rail' : ''}`}
+      className={`melife-sky-dock${isPlaza ? ' is-plaza' : ''}${isRail ? ' is-rail' : ''}`}
       aria-label="空の時間帯と効果音の設定"
       onClick={returnPlazaFocus}
     >
@@ -254,9 +246,4 @@ export function FloatingSkyDock() {
       </button>
     </aside>
   );
-
-  if (isPortaledPlaza && plazaSkySlot) {
-    return createPortal(dockNode, plazaSkySlot);
-  }
-  return dockNode;
 }
