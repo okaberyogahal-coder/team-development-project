@@ -7,7 +7,6 @@ import {PlazaCallDock} from "./PlazaCallDock";
 import {PlazaSpeechBar} from "./PlazaSpeechBar";
 import {PlazaWorldHud} from "./PlazaWorldHud";
 import {PlazaPhotoOverlay, PlazaQuickTools} from "./PlazaEmotePhoto";
-import {setPlazaSkySlot, setPlazaTopCenterNoticeSlot} from "./plaza-hud-slots";
 import {useOptionalTutorial} from "./tutorial/TutorialProvider";
 import {usePlazaWorld} from './usePlazaWorld';
 import {usePlazaCall} from './usePlazaCall';
@@ -28,12 +27,8 @@ function sameSessionHeader(a:SessionHeader,b:SessionHeader){
  return a.authenticated===b.authenticated&&a.ownerId===b.ownerId&&a.state===b.state&&a.status===b.status&&a.avatarId===b.avatarId&&a.busy===b.busy&&a.canRetry===b.canRetry&&a.error===b.error;
 }
 
-export function WorldFullscreen({children,initialSession,navi}:{children:ReactNode;initialSession?:SessionHeader;navi?:ReactNode}) {
+export function WorldFullscreen({children,initialSession}:{children:ReactNode;initialSession?:SessionHeader}) {
  const viewer=useRef<HTMLDivElement>(null);
- const stageRef=useRef<HTMLDivElement>(null);
- const topHudRef=useRef<HTMLDivElement>(null);
- const topRightRef=useRef<HTMLDivElement>(null);
- const bottomHudRef=useRef<HTMLDivElement>(null);
  const cachedFrame=useRef<HTMLIFrameElement|null>(null);
  const button=useRef<HTMLButtonElement>(null);
  const wasFullscreen=useRef(false);
@@ -250,68 +245,6 @@ export function WorldFullscreen({children,initialSession,navi}:{children:ReactNo
   document.addEventListener('fullscreenchange',changed);
   return()=>document.removeEventListener('fullscreenchange',changed);
  },[]);
- useEffect(()=>{
-  const stage=stageRef.current;
-  if(!stage)return;
-  const syncTutorialBounds=()=>{
-   const stageRect=stage.getBoundingClientRect();
-   const topEl=topHudRef.current;
-   const topRect=topEl?.getBoundingClientRect();
-   const topRightRect=topRightRef.current?.getBoundingClientRect();
-   const bottomRect=bottomHudRef.current?.getBoundingClientRect();
-   const cardReserve=stageRect.width<=1180 ? 282 : 318;
-   const cardLeft=stageRect.right-cardReserve;
-   const centerEl=topEl?.querySelector('.world-hud-top-center');
-   let centerCollidesRight=false;
-   if(centerEl){
-    for(const child of Array.from(centerEl.querySelectorAll('.melife-sky-dock, .world-call-bar, .plaza-hud-guide, .world-ws-toast'))){
-     const r=child.getBoundingClientRect();
-     if(r.width>0 && r.height>0 && r.right+10>cardLeft){
-      centerCollidesRight=true;
-      break;
-     }
-    }
-   }
-   const safeAnchorBottom=!centerCollidesRight && stageRect.width>=1020
-    ? Math.max(stageRect.top+10, topRightRect?.bottom ?? stageRect.top+10)
-    : Math.max(stageRect.top+10, topRect?.bottom ?? stageRect.top+10);
-   const tutorialTop=Math.round(safeAnchorBottom+8);
-   const naviRect=bottomHudRef.current?.querySelector('.world-navi-trigger')?.getBoundingClientRect();
-   const dockRect=bottomHudRef.current?.querySelector('.plaza-hud-dock')?.getBoundingClientRect();
-   const bottomCeiling=bottomRect ? bottomRect.top : stageRect.bottom;
-   let tutorialRight=Math.round(Math.min(16, Math.max(10, stageRect.width*0.014)));
-   let effectiveCeiling=bottomCeiling;
-   if(naviRect && bottomCeiling-tutorialTop<112){
-    tutorialRight=Math.round(stageRect.right-naviRect.left+10);
-    effectiveCeiling=dockRect ? dockRect.top : stageRect.bottom-10;
-   }
-   const maxHeight=Math.max(48, Math.round(effectiveCeiling-tutorialTop-8));
-   document.documentElement.style.setProperty('--plaza-tutorial-top', `${tutorialTop}px`);
-   document.documentElement.style.setProperty('--plaza-tutorial-right', `${tutorialRight}px`);
-   document.documentElement.style.setProperty('--plaza-tutorial-max-h', `${maxHeight}px`);
-  };
-  syncTutorialBounds();
-  const observer=typeof ResizeObserver!=='undefined' ? new ResizeObserver(syncTutorialBounds) : null;
-  observer?.observe(stage);
-  if(topHudRef.current)observer?.observe(topHudRef.current);
-  if(topRightRef.current)observer?.observe(topRightRef.current);
-  if(bottomHudRef.current)observer?.observe(bottomHudRef.current);
-  const mut=typeof MutationObserver!=='undefined' && topHudRef.current
-   ? new MutationObserver(syncTutorialBounds)
-   : null;
-  if(topHudRef.current)mut?.observe(topHudRef.current,{childList:true,subtree:true});
-  window.addEventListener('resize',syncTutorialBounds);
-  window.visualViewport?.addEventListener('resize',syncTutorialBounds);
-  return()=>{
-   observer?.disconnect();
-   mut?.disconnect();
-   window.removeEventListener('resize',syncTutorialBounds);
-   window.visualViewport?.removeEventListener('resize',syncTutorialBounds);
-   document.documentElement.style.removeProperty('--plaza-tutorial-top');
-   document.documentElement.style.removeProperty('--plaza-tutorial-right');
-   document.documentElement.style.removeProperty('--plaza-tutorial-max-h');
-  };
- },[worldLoading, hudState?.panel, hudState?.guide.active, world?.currentRoomId, world?.status]);
  async function toggle(){
   if(pending.current||!viewer.current)return;
   setError('');
@@ -358,86 +291,58 @@ export function WorldFullscreen({children,initialSession,navi}:{children:ReactNo
   </header>
   {session.error&&<div className="world-session-error"><p role="alert">{session.error}</p>{session.canRetry&&<button type="button" onClick={()=>sessionCommand('retry')}>再確認</button>}</div>}
   {error&&<p className="unity-error" role="alert">{error}</p>}
-  <div ref={stageRef} className="world-stage">
-   {children}
-   <PlazaWorldHud
-    state={hudState}
-    inRoom={Boolean(world?.currentRoomId)}
-    onAction={sendHudAction}
-    onFocusCanvas={focusCanvas}
-    topHudRef={topHudRef}
-    topRightRef={topRightRef}
-    bottomHudRef={bottomHudRef}
-    topCenterExtras={
-     <>
-      <div ref={setPlazaSkySlot} className="world-hud-sky-slot" />
-      {world?.currentRoomId && (
-       <PlazaCallDock
-        roomId={world.currentRoomId}
-        roomCount={world.roomCounts[world.currentRoomId] ?? 1}
-        call={call}
-        onLeaveRoom={world.leaveRoom}
-        onFocusCanvas={focusCanvasIfWorldActive}
-       />
-      )}
-      {world?.status && (
-       <div className={`world-ws-toast world-ws-toast-${world.statusTone}`} role="status">
-        <span>{world.status}</span>
-        {world.canReconnect && <button type="button" onClick={()=>{world.reconnect();focusCanvasIfWorldActive();}}>{world.reconnectLabel}</button>}
-       </div>
-      )}
-      <div ref={setPlazaTopCenterNoticeSlot} className="world-hud-notice-slot" />
-     </>
-    }
-    topRightSlot={
-     session.ownerId&&!worldLoading ? (
-      <PlazaPeople
-       key={session.ownerId}
-       ownerId={session.ownerId}
-       liveIds={world?.ids}
-       kicked={world?.kicked}
-       selection={world?.selection}
-       highFive={world?.highFive}
-       inRoom={Boolean(world?.currentRoomId)}
-       onFocusCanvas={focusCanvasIfWorldActive}
-      />
-     ) : null
-    }
-    bottomLeftSlot={
-     <>
-      {session.ownerId&&world&&!worldLoading&&hudState?.panel!=='Intro'&&(
-       <PlazaSpeechBar
-        currentRoomId={world.currentRoomId}
-        speechLog={world.speechLog}
-        sendSpeech={handleSendSpeech}
-        focusCanvas={focusCanvas}
-       />
-      )}
-      {hudState?.panel==='None'&&!photoMode&&(
-       <PlazaQuickTools
-        onEmote={playEmote}
-        onOpenPhotoMode={openPhotoMode}
-        onFocusCanvas={focusCanvas}
-       />
-      )}
-     </>
-    }
-    bottomRightSlot={navi}
+  {children}
+  <PlazaWorldHud
+   state={hudState}
+   inRoom={Boolean(world?.currentRoomId)}
+   onAction={sendHudAction}
+   onFocusCanvas={focusCanvas}
+  />
+  {world?.currentRoomId && (
+   <PlazaCallDock
+    roomId={world.currentRoomId}
+    roomCount={world.roomCounts[world.currentRoomId] ?? 1}
+    call={call}
+    onLeaveRoom={world.leaveRoom}
+    onFocusCanvas={focusCanvasIfWorldActive}
    />
-   {photoMode&&(
-    <PlazaPhotoOverlay
-     hideWorldLabels={photoHideLabels}
-     capturing={photoCapturing}
-     flashSeq={photoFlashSeq}
-     capturedUrl={capturedPhotoUrl}
-     onToggleLabels={()=>setPhotoHideLabels(prev=>!prev)}
-     onEmote={playEmote}
-     onCapture={capturePhoto}
-     onClearCapture={()=>setCapturedPhotoUrl(null)}
-     onExit={exitPhotoMode}
-     onFocusCanvas={focusCanvas}
-    />
-   )}
-  </div>
+  )}
+  {world?.status && (
+   <div className={`world-ws-toast world-ws-toast-${world.statusTone}${world.currentRoomId ? ' world-ws-toast-with-call' : ''}`} role="status">
+    <span>{world.status}</span>
+    {world.canReconnect && <button type="button" onClick={()=>{world.reconnect();focusCanvasIfWorldActive();}}>{world.reconnectLabel}</button>}
+   </div>
+  )}
+  {session.ownerId&&world&&!worldLoading&&hudState?.panel!=='Intro'&&(
+   <PlazaSpeechBar
+    currentRoomId={world.currentRoomId}
+    speechLog={world.speechLog}
+    sendSpeech={handleSendSpeech}
+    focusCanvas={focusCanvas}
+   />
+  )}
+  {hudState?.panel==='None'&&!photoMode&&(
+   <PlazaQuickTools
+    hasSpeechBar={Boolean(session.ownerId&&world)}
+    onEmote={playEmote}
+    onOpenPhotoMode={openPhotoMode}
+    onFocusCanvas={focusCanvas}
+   />
+  )}
+  {photoMode&&(
+   <PlazaPhotoOverlay
+    hideWorldLabels={photoHideLabels}
+    capturing={photoCapturing}
+    flashSeq={photoFlashSeq}
+    capturedUrl={capturedPhotoUrl}
+    onToggleLabels={()=>setPhotoHideLabels(prev=>!prev)}
+    onEmote={playEmote}
+    onCapture={capturePhoto}
+    onClearCapture={()=>setCapturedPhotoUrl(null)}
+    onExit={exitPhotoMode}
+    onFocusCanvas={focusCanvas}
+   />
+  )}
+  {session.ownerId&&!worldLoading&&<PlazaPeople key={session.ownerId} ownerId={session.ownerId} liveIds={world?.ids} kicked={world?.kicked} selection={world?.selection} highFive={world?.highFive} inRoom={Boolean(world?.currentRoomId)} onFocusCanvas={focusCanvasIfWorldActive}/>}
  </div>;
 }

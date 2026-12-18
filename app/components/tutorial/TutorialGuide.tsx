@@ -206,11 +206,7 @@ export function TutorialGuide() {
       });
     }
     window.addEventListener('resize', onResize);
-    window.visualViewport?.addEventListener('resize', onResize);
-    return () => {
-      window.removeEventListener('resize', onResize);
-      window.visualViewport?.removeEventListener('resize', onResize);
-    };
+    return () => window.removeEventListener('resize', onResize);
   }, [scope]);
 
   const handleDragPointerDown = (event: ReactPointerEvent<HTMLElement>, allowFromButton = false) => {
