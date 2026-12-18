@@ -421,7 +421,7 @@ namespace FutureCity
                 var ray = cam.ScreenPointToRay(new Vector3(aim.x, aim.y, 0f));
                 bool hitWorld = Physics.Raycast(ray, out RaycastHit hit, 250f, ~0, QueryTriggerInteraction.Ignore);
                 if (TrySelectPlazaAvatar(ray, hitWorld ? hit.distance : 250f)) return;
-                if (Time.unscaledTime - focusRegainedAt < 0.25f) return;
+                if (!InputBridge.LastPointerWasTouch && Time.unscaledTime - focusRegainedAt < 0.25f) return;
                 if (hitWorld)
                 {
                     var ct = hit.collider.GetComponentInParent<Citizen>();

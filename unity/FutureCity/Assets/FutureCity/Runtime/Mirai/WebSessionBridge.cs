@@ -41,6 +41,7 @@ namespace FutureCity
     {
         MiraiWorld world;
         int revision = -1;
+        bool hasKeyboardFocus;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")] static extern void MelifeBridgeReady();
@@ -65,9 +66,11 @@ namespace FutureCity
         public void SetKeyboardFocus(string focused)
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
-            bool hasFocus = focused == "1";
-            WebGLInput.captureAllKeyboardInput = hasFocus;
-            if (world != null) world.OnKeyboardFocusChanged(hasFocus);
+            bool nextFocus = focused == "1";
+            WebGLInput.captureAllKeyboardInput = nextFocus;
+            bool changed = nextFocus != hasKeyboardFocus;
+            hasKeyboardFocus = nextFocus;
+            if (changed && world != null) world.OnKeyboardFocusChanged(nextFocus);
 #endif
         }
 
