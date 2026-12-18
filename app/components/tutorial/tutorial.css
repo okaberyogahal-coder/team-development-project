@@ -264,6 +264,25 @@ html[data-sky="night"] .tutorial-navi-banner-tag {
   }
 }
 
+@media (max-width: 1180px), (max-height: 700px) {
+  .tutorial-card.is-plaza {
+    width: min(264px, calc(100vw - var(--plaza-tutorial-right, 16px) - 12px));
+    padding: 9px 11px 10px;
+    gap: 6px;
+  }
+  .tutorial-card.is-plaza .tutorial-card-title {
+    font-size: 13.5px;
+  }
+  .tutorial-card.is-plaza .tutorial-card-story,
+  .tutorial-card.is-plaza .tutorial-card-hint {
+    font-size: 11.5px;
+    line-height: 1.45;
+  }
+  .tutorial-card.is-plaza .tutorial-card-hint {
+    padding: 6px 8px;
+  }
+}
+
 @media (max-width: 640px) {
   .tutorial-header-btn {
     display: none;
@@ -624,6 +643,8 @@ html[data-sky="sunset"] .tutorial-chip-teach { background: rgba(180, 68, 42, 0.4
   bottom: 74px;
   z-index: 65;
   width: min(332px, calc(100vw - 36px));
+  max-height: calc(100dvh - 104px);
+  overflow-y: auto;
   padding: 11px 13px 12px;
   border: 1.5px solid var(--tut-border-strong);
   border-radius: 18px;
@@ -653,9 +674,11 @@ html[data-sky="sunset"] .tutorial-chip-teach { background: rgba(180, 68, 42, 0.4
 .tutorial-card.is-plaza {
   left: auto;
   bottom: auto;
-  top: 122px;
-  right: 16px;
-  width: min(304px, calc(100vw - 32px));
+  top: var(--plaza-tutorial-top, 118px);
+  right: var(--plaza-tutorial-right, clamp(10px, 1.4vw, 16px));
+  width: min(300px, calc(100vw - var(--plaza-tutorial-right, 16px) - 12px));
+  max-height: var(--plaza-tutorial-max-h, calc(100dvh - 200px));
+  overflow-y: auto;
 }
 
 .tutorial-grip {
@@ -806,8 +829,8 @@ html[data-sky="sunset"] .tutorial-dot.is-current { background: #fb923c; }
 .tutorial-mini-pill.is-plaza {
   left: auto;
   bottom: auto;
-  top: 122px;
-  right: 16px;
+  top: var(--plaza-tutorial-top, 118px);
+  right: var(--plaza-tutorial-right, clamp(10px, 1.4vw, 16px));
 }
 
 .tutorial-mini-btn {
@@ -869,6 +892,25 @@ html[data-tutorial-target="navi-birdwatch"] [data-tutorial-spot="navi-birdwatch"
 html[data-tutorial-target="materials-list"] .materials-catalog-card:first-child,
 html[data-tutorial-target="materials-manage"] .materials-page-head .materials-button {
   animation: tutorial-spotlight-pulse 1.8s ease-in-out infinite;
+}
+
+@media (max-width: 1180px), (max-height: 700px) {
+  .tutorial-card.is-plaza {
+    width: min(264px, calc(100vw - var(--plaza-tutorial-right, 16px) - 12px));
+    padding: 9px 11px 10px;
+    gap: 6px;
+  }
+  .tutorial-card.is-plaza .tutorial-card-title {
+    font-size: 13.5px;
+  }
+  .tutorial-card.is-plaza .tutorial-card-story,
+  .tutorial-card.is-plaza .tutorial-card-hint {
+    font-size: 11.5px;
+    line-height: 1.45;
+  }
+  .tutorial-card.is-plaza .tutorial-card-hint {
+    padding: 6px 8px;
+  }
 }
 
 @media (max-width: 640px) {

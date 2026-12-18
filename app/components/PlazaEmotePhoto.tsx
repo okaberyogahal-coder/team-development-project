@@ -97,12 +97,10 @@ function buildPhotoFilename(): string {
 }
 
 export function PlazaQuickTools({
-  hasSpeechBar,
   onEmote,
   onOpenPhotoMode,
   onFocusCanvas,
 }: {
-  hasSpeechBar: boolean;
   onEmote: (emote: PlazaEmoteId) => void;
   onOpenPhotoMode: () => void;
   onFocusCanvas: () => void;
@@ -138,7 +136,7 @@ export function PlazaQuickTools({
 
   return (
     <div
-      className={`world-quick-tools${hasSpeechBar ? ' is-after-speech' : ''}`}
+      className="world-quick-tools"
       role="region"
       aria-label="アクションと写真撮影"
     >

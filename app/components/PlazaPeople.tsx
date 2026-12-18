@@ -1,9 +1,15 @@
 "use client";
 
 import Link from 'next/link';
-import {useCallback, useEffect, useId, useRef, useState} from 'react';
+import {useCallback, useEffect, useId, useRef, useState, useSyncExternalStore} from 'react';
+import {createPortal} from 'react-dom';
 import {plazaHeartbeatMs, type PlazaPerson} from '../../shared/plaza-people';
 import {accountDestinationHref} from '../../shared/account-navigation';
+import {
+  getNullPlazaSlot,
+  getPlazaTopCenterNoticeSlot,
+  subscribePlazaHudSlots,
+} from './plaza-hud-slots';
 import type {HighFiveControls} from './usePlazaWorld';
 
 const highFiveFeedback = {
@@ -37,6 +43,11 @@ export function PlazaPeople({ownerId, liveIds, kicked = false, selection, highFi
   const [presenceError, setPresenceError] = useState('');
   const [requestMessage, setRequestMessage] = useState<{text: string; failed: boolean} | null>(null);
   const [sending, setSending] = useState(false);
+  const noticeSlot = useSyncExternalStore(
+    subscribePlazaHudSlots,
+    getPlazaTopCenterNoticeSlot,
+    getNullPlazaSlot,
+  );
   const wsPresenceActive = liveIds != null;
   const available = liveIds ? people?.filter(person => liveIds.has(person.id)) : people;
   const selected = available?.find(person => person.id === selectedId);
@@ -186,7 +197,7 @@ export function PlazaPeople({ownerId, liveIds, kicked = false, selection, highFi
 
   return (
     <>
-      {!dialogOpen && prompt}
+      {!dialogOpen && prompt && (noticeSlot ? createPortal(prompt, noticeSlot) : prompt)}
       <button
         ref={trigger}
         className="world-people-trigger"

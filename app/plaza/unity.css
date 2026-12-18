@@ -151,7 +151,17 @@
 /* Keep the world in the available viewport; avatar setup has its own layout. */
 .world-page { height: 100dvh; min-height: 0; overflow: hidden; }
 .world-page .world-viewer { height: 100%; overflow: hidden; }
-.world-page .unity-frame { height: 0; min-height: 0; flex: 1; }
+.world-stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  container-type: size;
+  container-name: world-stage;
+}
+.world-page .unity-frame { position: relative; z-index: 0; width: 100%; height: 0; min-height: 0; flex: 1; touch-action: none; }
 .world-page .world-viewer-toolbar { flex: none; min-height: 44px; padding: 5px 16px; }
 .world-system-name { margin: 0; font-size: 15px; font-weight: 800; color: #153b78; }
 .world-viewer-toolbar nav { display: flex; align-items: center; gap: 12px; }
@@ -162,45 +172,49 @@
 .world-page .world-viewer-toolbar {
   display: flex;
   flex-wrap: nowrap;
-  gap: 12px;
-  min-height: 54px;
-  padding: 6px 18px;
+  align-items: center;
+  gap: clamp(6px, 0.9vw, 12px);
+  min-height: clamp(46px, 6.2vh, 54px);
+  padding: 5px clamp(10px, 1.4vw, 18px);
   overflow-x: auto;
+  scrollbar-width: none;
   border-bottom: 1.5px solid #cde4ee;
 }
-.world-viewer-toolbar .home-brand-logo { display: block; width: 108px; flex: 0 0 108px; }
+.world-viewer-toolbar .home-brand-logo { display: block; width: clamp(78px, 8.4vw, 108px); flex: 0 0 auto; }
 .world-viewer-toolbar .home-brand-logo-image { display: block; width: 100%; height: auto; }
 .world-session-name {
   display: flex;
   align-items: center;
-  gap: 7px;
-  flex: 1;
-  min-width: 90px;
+  gap: 6px;
+  flex: 1 1 72px;
+  min-width: 0;
   max-width: none;
+  overflow: hidden;
   color: #153b78;
-  font-size: 12px;
+  font-size: clamp(11px, 0.95vw, 12px);
   font-weight: 700;
   white-space: nowrap;
 }
 .world-session-name span { overflow: hidden; text-overflow: ellipsis; }
 .world-session-name img { flex: none; }
-.world-page .world-viewer-toolbar nav { display: flex; flex: none; align-items: center; gap: 8px; margin-left: auto; }
+.world-page .world-viewer-toolbar nav { display: flex; flex: 0 0 auto; align-items: center; gap: clamp(4px, 0.6vw, 8px); margin-left: auto; }
 
 .world-page .world-viewer-toolbar .world-header-control {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  width: 100px;
-  height: 36px;
-  flex: 0 0 100px;
+  width: auto;
+  min-width: clamp(54px, 6.6vw, 96px);
+  height: clamp(32px, 4.2vh, 36px);
+  flex: 0 0 auto;
   margin: 0;
-  padding: 0 6px;
+  padding: 0 clamp(8px, 0.9vw, 12px);
   border: 1.5px solid #adc8db;
   border-radius: 10px;
   background: #ffffff;
   color: #153b78;
-  font-size: 12px;
+  font-size: clamp(11px, 0.95vw, 12px);
   font-weight: 800;
   line-height: 1.2;
   text-decoration: none;
@@ -244,24 +258,25 @@
 }
 .world-session-error button:hover { background: #ffece9; }
 
-/* Non-layout-shifting floating WebSocket status pill */
+/* Non-layout-shifting floating WebSocket status pill (auto-stacked inside top-center slot) */
 .world-ws-toast {
-  position: absolute;
-  top: 114px;
-  left: 50%;
-  transform: translateX(-50%);
+  position: static;
   z-index: 3;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  max-width: min(520px, calc(100% - 32px));
-  padding: 8px 14px;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  max-width: min(520px, 100%);
+  padding: 7px 14px;
   border: 1.5px solid;
   border-radius: 999px;
   box-shadow: 0 6px 20px rgba(16, 39, 65, 0.18);
   font-size: 12px;
   font-weight: 800;
-  white-space: nowrap;
+  white-space: normal;
+  text-align: center;
+  pointer-events: auto;
 }
 .world-ws-toast-info {
   border-color: #8ebce0;
@@ -295,21 +310,19 @@
 .world-high-five-action { margin-top: 12px; }
 .world-high-five-action p { margin: 10px 0 0; font-size: 14px; line-height: 1.6; }
 .world-high-five {
-  top: 114px;
-  width: max-content;
-  max-width: min(560px, calc(100% - 24px));
+  width: fit-content;
+  max-width: min(560px, 100%);
   flex-wrap: wrap;
   justify-content: center;
-  padding: 12px 16px;
+  padding: 10px 15px;
   border-radius: 18px;
-  font-size: 15px;
+  font-size: 14px;
   white-space: normal;
   overflow-wrap: anywhere;
   z-index: 6;
 }
-.world-high-five-with-call { top: 174px; }
 .world-high-five span { text-align: center; }
-.world-high-five button { min-height: 44px; font-size: 14px; }
+.world-high-five button { min-height: 38px; font-size: 13px; }
 .world-high-five .high-five-cancel { background: white; color: #153b78; }
 .world-high-five .high-five-cancel:hover { background: #e8f3ff; }
 .world-people-dialog .world-high-five {
@@ -321,24 +334,22 @@
 }
 
 @media (max-width: 700px) {
-  .world-page .world-viewer-toolbar { gap: 8px; padding: 5px 10px; }
-  .world-viewer-toolbar .home-brand-logo { width: 84px; flex-basis: 84px; }
-  .world-session-name { min-width: 70px; }
-  .world-page .world-viewer-toolbar nav { gap: 6px; }
-  .world-page .world-viewer-toolbar .world-header-control { width: 92px; flex-basis: 92px; }
+  .world-page .world-viewer-toolbar { flex-wrap: wrap; gap: 6px 8px; padding: 6px 10px; }
+  .world-viewer-toolbar .home-brand-logo { width: 82px; }
+  .world-session-name { flex: 1 1 120px; }
+  .world-page .world-viewer-toolbar nav { width: 100%; justify-content: flex-end; flex-wrap: wrap; gap: 5px; }
+  .world-page .world-viewer-toolbar .world-header-control { min-width: auto; padding: 0 9px; height: 32px; }
 }
 
 /* Plaza People Floating Trigger & Modal */
 .world-people-trigger {
-  position: absolute;
-  top: 66px;
-  right: 16px;
+  position: static;
   z-index: 2;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 44px;
-  padding: 8px 14px;
+  min-height: 42px;
+  padding: 7px 14px;
   border: 1.5px solid #214e8a;
   border-radius: 999px;
   background: #fffef9;
@@ -347,6 +358,8 @@
   font: inherit;
   font-size: 13px;
   font-weight: 800;
+  white-space: nowrap;
+  pointer-events: auto;
   cursor: pointer;
   transition: background-color 140ms ease, transform 140ms ease;
 }
@@ -390,6 +403,7 @@
   background: #fffef9;
   color: #153b78;
   box-shadow: 0 18px 44px rgba(16, 39, 65, 0.3);
+  pointer-events: auto;
 }
 
 .world-people-dialog[open] {
@@ -699,9 +713,7 @@
 
 /* Plaza AI Navi Floating Trigger & Modal */
 .world-navi-trigger {
-  position: absolute;
-  right: max(16px, env(safe-area-inset-right));
-  bottom: max(16px, env(safe-area-inset-bottom));
+  position: static;
   z-index: 2;
   display: grid;
   justify-items: center;
@@ -710,13 +722,14 @@
   border: 0;
   border-radius: 18px;
   background: transparent;
+  pointer-events: auto;
   cursor: pointer;
 }
 
 .world-navi-mascot {
   display: block;
   width: auto;
-  height: clamp(68px, 10vw, 84px);
+  height: clamp(46px, min(7.2cqw, 10.5cqh), 82px);
   filter: drop-shadow(0 3px 3px #142b4966);
   transform-origin: 50% 85%;
 }
@@ -753,6 +766,7 @@
   color: #153b78;
   background: #eff8fc;
   box-shadow: 0 18px 44px rgba(16, 39, 65, 0.32);
+  pointer-events: auto;
 }
 
 .world-navi-panel[open] {
@@ -1078,21 +1092,14 @@ html[data-sky="night"] .world-page .world-viewer-toolbar .world-header-control:f
 /* ==========================================================================
    Plaza Room Voice Call Dock (LiveKit Audio)
    ========================================================================== */
-.world-ws-toast-with-call {
-  top: 172px;
-}
-
 .world-call-dock {
-  position: absolute;
-  top: 114px;
-  left: 50%;
-  transform: translateX(-50%);
+  position: static;
   z-index: 10;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  max-width: min(560px, calc(100% - 32px));
+  max-width: min(560px, 100%);
   pointer-events: none;
 }
 
@@ -1105,8 +1112,10 @@ html[data-sky="night"] .world-page .world-viewer-toolbar .world-header-control:f
 .world-call-bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  max-width: 100%;
   padding: 6px 10px 6px 14px;
   border: 1.5px solid #214e8a;
   border-radius: 999px;
@@ -1631,26 +1640,21 @@ html[data-sky="night"] .world-high-five .high-five-cancel:hover {
 }
 
 /* ==========================================================================
-   Plaza Overhead Speech Bubble Composer (Bottom-Left)
+   Plaza Overhead Speech Bubble Composer (Bottom-Left Auto-Layout Slot)
    ========================================================================== */
 .world-speech-dock {
-  position: absolute;
-  bottom: 18px;
-  left: 16px;
-  z-index: 4;
-  max-width: min(368px, calc(100% - 32px));
-}
-
-.world-speech-dock.is-open {
-  bottom: 96px;
+  position: relative;
+  z-index: 5;
+  flex: none;
+  pointer-events: auto;
 }
 
 .world-speech-trigger {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 8px 16px;
+  gap: 7px;
+  min-height: 42px;
+  padding: 7px 14px;
   border: 1.5px solid #214e8a;
   border-radius: 999px;
   background: rgba(255, 254, 249, 0.96);
@@ -1660,11 +1664,13 @@ html[data-sky="night"] .world-high-five .high-five-cancel:hover {
   font: inherit;
   font-size: 13px;
   font-weight: 800;
+  white-space: nowrap;
   cursor: pointer;
   transition: background-color 140ms ease, transform 140ms ease;
 }
 
-.world-speech-trigger:hover {
+.world-speech-trigger:hover,
+.world-speech-trigger.is-open {
   background: #eef6ff;
   transform: translateY(-1px);
 }
@@ -1691,10 +1697,16 @@ html[data-sky="night"] .world-high-five .high-five-cancel:hover {
 }
 
 .world-speech-card {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 10px);
+  z-index: 14;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  width: min(360px, calc(100vw - 32px));
+  width: min(360px, calc(100cqw - 24px));
+  max-height: max(180px, calc(100cqh - 150px));
+  overflow-y: auto;
   padding: 11px 12px 12px;
   border: 1.5px solid #214e8a;
   border-radius: 18px;
@@ -1702,6 +1714,7 @@ html[data-sky="night"] .world-high-five .high-five-cancel:hover {
   color: #153b78;
   box-shadow: 0 12px 30px rgba(16, 39, 65, 0.22);
   backdrop-filter: blur(10px);
+  animation: plaza-hud-rise 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .world-speech-head {
@@ -1902,7 +1915,8 @@ html[data-sky="sunset"] .world-speech-card {
   box-shadow: 0 10px 26px rgba(30, 12, 44, 0.45);
 }
 
-html[data-sky="sunset"] .world-speech-trigger:hover {
+html[data-sky="sunset"] .world-speech-trigger:hover,
+html[data-sky="sunset"] .world-speech-trigger.is-open {
   background: rgba(66, 38, 92, 0.96);
 }
 
@@ -1957,7 +1971,8 @@ html[data-sky="night"] .world-speech-card {
   box-shadow: 0 12px 28px rgba(2, 8, 24, 0.56);
 }
 
-html[data-sky="night"] .world-speech-trigger:hover {
+html[data-sky="night"] .world-speech-trigger:hover,
+html[data-sky="night"] .world-speech-trigger.is-open {
   background: rgba(24, 38, 68, 0.96);
   border-color: rgba(168, 198, 240, 0.5);
 }
@@ -2156,14 +2171,124 @@ html[data-sky="night"] .plaza-hud-root {
   --hud-focus: #7ccbff;
 }
 
+/* ==========================================================================
+   Plaza Auto-Layout HUD Grid (Container-Query Safe Slots — Zero Overlap)
+   ========================================================================== */
+.world-hud-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: clamp(6px, 1cqh, 12px);
+  padding: clamp(10px, 1.4cqh, 16px) clamp(10px, 1.4cqw, 16px);
+  pointer-events: none;
+}
+
+.world-hud-layer dialog {
+  pointer-events: auto;
+}
+
+.world-hud-top {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "left center right";
+  align-items: start;
+  gap: clamp(6px, 1cqh, 10px) clamp(8px, 1.2cqw, 14px);
+  min-width: 0;
+}
+
+.world-hud-top-left {
+  grid-area: left;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.world-hud-top-center {
+  grid-area: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.world-hud-top-right {
+  grid-area: right;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 7px;
+  min-width: 0;
+}
+
+.world-hud-sky-slot,
+.world-hud-notice-slot {
+  display: contents;
+}
+
+.world-hud-bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: clamp(6px, 1cqh, 10px);
+  min-width: 0;
+}
+
+.world-hud-bottom-aux {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.world-hud-bottom-bar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "left center right";
+  align-items: end;
+  gap: clamp(6px, 1cqh, 10px) clamp(8px, 1.2cqw, 14px);
+  min-width: 0;
+}
+
+.world-hud-bottom-left {
+  grid-area: left;
+  position: relative;
+  z-index: 6;
+  display: inline-flex;
+  align-items: flex-end;
+  flex-wrap: nowrap;
+  gap: clamp(5px, 0.7cqw, 8px);
+  min-width: 0;
+}
+
+.world-hud-bottom-center {
+  grid-area: center;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  min-width: 0;
+}
+
+.world-hud-bottom-right {
+  grid-area: right;
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-end;
+  min-width: 0;
+}
+
 /* ---- Top-Left Status Card ---- */
 .plaza-hud-status {
-  position: absolute;
-  top: 66px;
-  left: 16px;
+  position: static;
   z-index: 3;
-  width: 232px;
-  padding: 11px 13px;
+  width: clamp(174px, 18cqw, 232px);
+  max-width: 100%;
+  padding: 10px 12px;
   border: 1.5px solid var(--hud-border-strong);
   border-radius: 16px;
   background: var(--hud-surface);
@@ -2272,15 +2397,14 @@ html[data-sky="night"] .plaza-hud-root {
 
 /* ---- Top-Center Guide Pill ---- */
 .plaza-hud-guide {
-  position: absolute;
-  top: 114px;
-  left: 50%;
-  transform: translateX(-50%);
+  position: static;
   z-index: 4;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  max-width: min(520px, calc(100% - 32px));
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  max-width: min(520px, 100%);
   padding: 6px 8px 6px 13px;
   border: 1.5px solid var(--hud-border-strong);
   border-radius: 999px;
@@ -2291,11 +2415,6 @@ html[data-sky="night"] .plaza-hud-root {
   pointer-events: auto;
   font-size: calc(12.5px * var(--hud-fs));
   font-weight: 700;
-  white-space: nowrap;
-}
-
-.plaza-hud-guide.is-below-call {
-  top: 172px;
 }
 
 .plaza-hud-guide-label strong {
@@ -2339,16 +2458,13 @@ html[data-sky="night"] .plaza-hud-root {
 
 /* ---- Bottom-Center Context Prompt ---- */
 .plaza-hud-prompt {
-  position: absolute;
-  bottom: 78px;
-  left: 50%;
-  transform: translateX(-50%);
+  position: static;
   z-index: 4;
   display: flex;
   align-items: center;
   gap: 12px;
-  width: max-content;
-  max-width: min(560px, calc(100% - 32px));
+  width: fit-content;
+  max-width: min(560px, 100%);
   padding: 10px 12px 10px 14px;
   border: 1.5px solid var(--hud-border-strong);
   border-radius: 16px;
@@ -2436,15 +2552,13 @@ html[data-sky="night"] .plaza-hud-root {
 
 /* ---- Bottom-Center 6-Button Action Dock ---- */
 .plaza-hud-dock {
-  position: absolute;
-  bottom: 16px;
-  left: 50%;
-  transform: translateX(-50%);
+  position: static;
   z-index: 3;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
-  padding: 6px;
+  padding: 5px 6px;
   border: 1.5px solid var(--hud-border-strong);
   border-radius: 18px;
   background: var(--hud-surface);
@@ -2452,7 +2566,7 @@ html[data-sky="night"] .plaza-hud-root {
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   pointer-events: auto;
-  max-width: calc(100% - 260px);
+  max-width: 100%;
 }
 
 .plaza-hud-dock-btn {
@@ -2512,29 +2626,12 @@ html[data-sky="sunset"] .plaza-hud-dock-btn[style*="#7c3aed"] .plaza-hud-dock-ic
   line-height: 1;
 }
 
-@media (max-width: 1080px) {
-  .plaza-hud-dock {
-    max-width: calc(100% - 210px);
-    gap: 3px;
-    padding: 5px;
-  }
-  .plaza-hud-dock-btn {
-    padding: 0 8px;
-  }
-  .plaza-hud-dock-icon {
-    display: none;
-  }
-}
-
 /* ---- Toast Notification Pill ---- */
 .plaza-hud-toast {
-  position: absolute;
-  bottom: 78px;
-  left: 50%;
-  transform: translateX(-50%);
+  position: static;
   z-index: 9;
-  max-width: min(600px, calc(100% - 40px));
-  padding: 9px 18px;
+  max-width: min(600px, 100%);
+  padding: 8px 16px;
   border: 1.5px solid var(--hud-border-strong);
   border-radius: 999px;
   background: var(--hud-surface-strong);
@@ -2549,17 +2646,12 @@ html[data-sky="sunset"] .plaza-hud-dock-btn[style*="#7c3aed"] .plaza-hud-dock-ic
   animation: plaza-hud-toast-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.plaza-hud-toast.is-above-prompt {
-  bottom: 152px;
-}
-
 .plaza-hud-toast.is-modal-toast {
-  top: 64px;
-  right: 18px;
-  left: auto;
-  bottom: auto;
-  transform: none;
-  max-width: min(380px, calc(50% - 175px));
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  z-index: 11;
+  max-width: min(380px, calc(100% - 32px));
   padding: 8px 14px;
   border-radius: 14px;
   font-size: calc(12px * var(--hud-fs));
@@ -2570,23 +2662,23 @@ html[data-sky="sunset"] .plaza-hud-dock-btn[style*="#7c3aed"] .plaza-hud-dock-ic
 @keyframes plaza-hud-toast-in {
   from {
     opacity: 0;
-    transform: translate(-50%, 8px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
-    transform: translate(-50%, 0);
+    transform: translateY(0);
   }
 }
 
 /* ---- Modal Backdrop & Shell ---- */
 .plaza-hud-scrim {
   position: absolute;
-  inset: 54px 0 0 0;
+  inset: 0;
   z-index: 8;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 58px 20px 22px;
+  padding: clamp(50px, 8cqh, 64px) clamp(12px, 2cqw, 20px) clamp(14px, 2.5cqh, 22px);
   background: var(--hud-scrim);
   backdrop-filter: blur(5px);
   -webkit-backdrop-filter: blur(5px);
@@ -2595,7 +2687,7 @@ html[data-sky="sunset"] .plaza-hud-dock-btn[style*="#7c3aed"] .plaza-hud-dock-ic
 }
 
 .plaza-hud-scrim.is-with-call {
-  padding-top: 118px;
+  padding-top: clamp(96px, 16cqh, 126px);
 }
 
 .plaza-hud-scrim-intro {
@@ -3376,27 +3468,22 @@ html[data-sky="night"] .plaza-hud-pillar[style*="#7c3aed"] .plaza-hud-pillar-ico
 }
 
 /* ==========================================================================
-   Plaza Quick Tools (Emotes & Photo Mode Entry, Bottom-Left)
+   Plaza Quick Tools (Emotes & Photo Mode Entry, Bottom-Left Auto-Layout Slot)
    ========================================================================== */
 .world-quick-tools {
-  position: absolute;
-  bottom: 18px;
-  left: 16px;
-  z-index: 4;
+  position: relative;
+  z-index: 5;
+  flex: none;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
-}
-
-.world-quick-tools.is-after-speech {
-  left: 126px;
+  pointer-events: auto;
 }
 
 .world-quick-tools-row {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: clamp(5px, 0.7cqw, 7px);
 }
 
 .world-quick-pill {
@@ -3404,8 +3491,8 @@ html[data-sky="night"] .plaza-hud-pillar[style*="#7c3aed"] .plaza-hud-pillar-ico
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 44px;
-  padding: 8px 14px;
+  min-height: 42px;
+  padding: 7px 13px;
   border: 1.5px solid #214e8a;
   border-radius: 999px;
   background: rgba(255, 254, 249, 0.96);
@@ -3435,6 +3522,12 @@ html[data-sky="night"] .plaza-hud-pillar[style*="#7c3aed"] .plaza-hud-pillar-ico
 }
 
 .world-emote-popover {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 10px);
+  z-index: 14;
+  width: max-content;
+  max-width: calc(100cqw - 24px);
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
@@ -3619,6 +3712,7 @@ html[data-plaza-photo="1"] .melife-sky-dock {
   top: 20px;
   left: 50%;
   transform: translateX(-50%);
+  max-width: calc(100% - 32px);
   padding: 6px 16px;
   border-radius: 999px;
   background: rgba(12, 20, 38, 0.68);
@@ -3627,7 +3721,8 @@ html[data-plaza-photo="1"] .melife-sky-dock {
   -webkit-backdrop-filter: blur(8px);
   font-size: 12px;
   font-weight: 700;
-  white-space: nowrap;
+  text-align: center;
+  white-space: normal;
   pointer-events: none;
 }
 
@@ -3776,10 +3871,162 @@ html[data-plaza-photo="1"] .melife-sky-dock {
   gap: 10px;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 960px) {
   .plaza-photo-bar {
     flex-wrap: wrap;
     justify-content: center;
     border-radius: 20px;
+  }
+  .plaza-photo-poses {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .plaza-photo-divider {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   Plaza Stage Container Queries — Adaptive Auto-Layout for Any Zoom / Viewport
+   ========================================================================== */
+
+/* Slightly tighter horizontal fit (e.g. 1280px at 110% or 1080px window) */
+@container world-stage (max-width: 1240px) {
+  .plaza-hud-dock {
+    gap: 3px;
+    padding: 5px;
+  }
+  .plaza-hud-dock-btn {
+    padding: 0 8px;
+    gap: 4px;
+  }
+  .plaza-hud-dock-icon {
+    display: none;
+  }
+  .world-speech-trigger,
+  .world-quick-pill {
+    min-height: 38px;
+    padding: 6px 11px;
+    font-size: 12px;
+  }
+  /* When user chose extra-large font scale, transition bottom bar to 2-row earlier */
+  .plaza-hud-root[data-hud-scale="xlarge"] .world-hud-bottom-bar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "left right"
+      "center center";
+    gap: 7px 10px;
+  }
+}
+
+/* Zoom 125%–150% on laptop (~980px–1060px): stack bottom dock cleanly below tools + mascot */
+@container world-stage (max-width: 1000px) {
+  .world-hud-bottom-bar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "left right"
+      "center center";
+    gap: 7px 10px;
+  }
+  .plaza-hud-dock {
+    flex-wrap: wrap;
+    justify-content: center;
+    border-radius: 16px;
+  }
+  .plaza-hud-root[data-hud-scale="xlarge"] .world-hud-top {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "left right"
+      "center center";
+  }
+}
+
+/* Zoom 140%–200% or compact window (<= 920px): stack top center (sky + voice call + alerts) cleanly below corners */
+@container world-stage (max-width: 920px) {
+  .world-hud-top {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "left right"
+      "center center";
+    gap: 7px 10px;
+  }
+  .plaza-hud-status {
+    width: min(210px, 100%);
+    padding: 8px 11px;
+    gap: 4px;
+  }
+  .world-people-trigger {
+    min-height: 38px;
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+  .world-call-bar {
+    border-radius: 18px;
+    padding: 6px 10px;
+  }
+}
+
+/* High zoom (175%–200%) or narrow tablet/mobile (<= 680px) */
+@container world-stage (max-width: 680px) {
+  .world-hud-layer {
+    padding: 8px;
+    gap: 6px;
+  }
+  .world-hud-bottom-left {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .world-speech-trigger,
+  .world-quick-pill {
+    min-height: 35px;
+    padding: 5px 10px;
+    font-size: 11.5px;
+  }
+  .plaza-hud-key {
+    display: none;
+  }
+  .plaza-hud-dock-btn {
+    height: 33px;
+    padding: 0 8px;
+    font-size: calc(11.5px * var(--hud-fs));
+  }
+  .world-navi-label {
+    padding: 2px 8px;
+    font-size: 10.5px;
+  }
+  .plaza-hud-prompt {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 10px;
+  }
+}
+
+/* Short viewports (e.g. 1280x600 or high zoom vertical squeeze) */
+@container world-stage (max-height: 540px) {
+  .world-hud-layer {
+    padding: 8px 10px;
+    gap: 5px;
+  }
+  .plaza-hud-status {
+    padding: 7px 10px;
+    gap: 3px;
+  }
+  .plaza-hud-status-btn {
+    height: 29px;
+  }
+  .world-navi-mascot {
+    height: 44px;
+  }
+  .world-navi-label {
+    padding: 2px 8px;
+    font-size: 10.5px;
+  }
+  .world-speech-trigger,
+  .world-quick-pill {
+    min-height: 34px;
+    padding: 5px 10px;
+  }
+  .plaza-hud-dock-btn {
+    height: 32px;
   }
 }

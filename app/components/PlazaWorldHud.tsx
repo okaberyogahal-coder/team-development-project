@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect, type CSSProperties} from 'react';
+import {useEffect, type CSSProperties, type ReactNode, type RefObject} from 'react';
 import type {PlazaHostHudAction, PlazaHostHudState} from '../../shared/plaza-hud';
 import {findPlazaRoom, PLAZA_ROOM_CAPACITY, PLAZA_ROOMS} from '../../shared/plaza-rooms';
 
@@ -47,10 +47,10 @@ const SCALE_OPTIONS = [
 ] as const;
 
 const HELP_CONTROLS = [
-  {label: 'まわりを見る', detail: '左右どちらかのドラッグ、または Q / E キー。ホイールでズーム、V キーでマウス固定。'},
-  {label: '歩く・ジャンプ', detail: 'W A S D または矢印キー（Shift で速く、Space でジャンプ）。地面クリックで自動移動。'},
+  {label: 'まわりを見る', detail: '左右どちらかのドラッグ・1本指スワイプ、または Q / E キー。ホイール・2本指ピンチでズーム、V キーでマウス固定。'},
+  {label: '歩く・ジャンプ', detail: 'W A S D または矢印キー（Shift で速く、Space でジャンプ）。地面クリック・タップで自動移動。'},
   {label: 'メニューを開く', detail: '1 学ぶ / 2 教える / 3 つながる / 4 未来ナビ / 5 プロフィール / 6 ヘルプ。'},
-  {label: '交流・着席・入室', detail: 'ベンチ・入口・人に近づいて E（または Enter）キー。参加者クリックでプロフィール表示。'},
+  {label: '交流・着席・入室', detail: 'ベンチ・入口・人に近づいて E（または Enter）キー。参加者クリック・タップでプロフィール表示。'},
   {label: '視点をもどす', detail: 'R キー、または下の「視点をもどす」ボタン。'},
   {label: '画面を閉じる', detail: '右上の「閉じる」ボタン、または Esc キー。パネルを開いている間は歩きません。'},
 ] as const;
@@ -161,11 +161,25 @@ export function PlazaWorldHud({
   inRoom,
   onAction,
   onFocusCanvas,
+  topCenterExtras,
+  topRightSlot,
+  bottomLeftSlot,
+  bottomRightSlot,
+  topHudRef,
+  topRightRef,
+  bottomHudRef,
 }: {
   state: PlazaHostHudState | null;
   inRoom: boolean;
   onAction: (action: PlazaHostHudAction) => void;
   onFocusCanvas: () => void;
+  topCenterExtras?: ReactNode;
+  topRightSlot?: ReactNode;
+  bottomLeftSlot?: ReactNode;
+  bottomRightSlot?: ReactNode;
+  topHudRef?: RefObject<HTMLDivElement | null>;
+  topRightRef?: RefObject<HTMLDivElement | null>;
+  bottomHudRef?: RefObject<HTMLDivElement | null>;
 }) {
   useEffect(() => {
     if (!state) return;
@@ -210,13 +224,11 @@ export function PlazaWorldHud({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [state, onAction, onFocusCanvas]);
 
-  if (!state) return null;
-
-  const activeRoom = state.roomId ? findPlazaRoom(state.roomId) : null;
-  const showHudChrome = state.panel !== 'Intro';
-  const showBottomDock = state.panel === 'None';
-  const showPrompt = state.panel === 'None' && Boolean(state.prompt.kind);
-  const hasModal = state.panel !== 'None';
+  const activeRoom = state?.roomId ? findPlazaRoom(state.roomId) : null;
+  const showHudChrome = Boolean(state && state.panel !== 'Intro');
+  const showBottomDock = Boolean(state && state.panel === 'None');
+  const showPrompt = Boolean(state && state.panel === 'None' && state.prompt.kind);
+  const hasModal = Boolean(state && state.panel !== 'None');
   const roomAccent = activeRoom?.accent ?? '#2563eb';
 
   function actAndFocus(action: PlazaHostHudAction) {
@@ -818,127 +830,165 @@ export function PlazaWorldHud({
     return null;
   }
 
+  const showBottomAux = showPrompt || Boolean(state?.toastText && !hasModal);
+
   return (
-    <div className="plaza-hud-root" data-hud-scale={scaleKey(state.userScale)}>
-      {showHudChrome && (
-        <aside className="plaza-hud-status" aria-label="現在地と参加状況">
-          <div className="plaza-hud-status-loc">
-            <span
-              className="plaza-hud-status-dot"
-              style={{backgroundColor: activeRoom ? roomAccent : '#0d9488'}}
-              aria-hidden="true"
-            />
-            <span className="plaza-hud-status-name">
-              {activeRoom ? activeRoom.name : 'ロビー・庭'}
-            </span>
-            {activeRoom && (
-              <span className="plaza-hud-status-cap">
-                {state.roomCount}/{PLAZA_ROOM_CAPACITY}人
-              </span>
+    <div className="plaza-hud-root" data-hud-scale={scaleKey(state?.userScale ?? 1)}>
+      <div className="world-hud-layer">
+        <div ref={topHudRef} className="world-hud-top">
+          <div className="world-hud-top-left">
+            {showHudChrome && state && (
+              <aside className="plaza-hud-status" aria-label="現在地と参加状況">
+                <div className="plaza-hud-status-loc">
+                  <span
+                    className="plaza-hud-status-dot"
+                    style={{backgroundColor: activeRoom ? roomAccent : '#0d9488'}}
+                    aria-hidden="true"
+                  />
+                  <span className="plaza-hud-status-name">
+                    {activeRoom ? activeRoom.name : 'ロビー・庭'}
+                  </span>
+                  {activeRoom && (
+                    <span className="plaza-hud-status-cap">
+                      {state.roomCount}/{PLAZA_ROOM_CAPACITY}人
+                    </span>
+                  )}
+                </div>
+                <div className="plaza-hud-status-meta">
+                  <UsersSmallIcon />
+                  <span>
+                    広場の参加者 <strong>{state.participantCount}</strong>/50人
+                  </span>
+                </div>
+                {activeRoom && (
+                  <div className="plaza-hud-status-actions">
+                    <button
+                      type="button"
+                      className="plaza-hud-status-btn"
+                      onClick={() => actAndFocus({action: 'leaveRoom'})}
+                    >
+                      ロビーへ戻る
+                    </button>
+                  </div>
+                )}
+              </aside>
             )}
           </div>
-          <div className="plaza-hud-status-meta">
-            <UsersSmallIcon />
-            <span>
-              広場の参加者 <strong>{state.participantCount}</strong>/50人
-            </span>
-          </div>
-          {activeRoom && (
-            <div className="plaza-hud-status-actions">
-              <button
-                type="button"
-                className="plaza-hud-status-btn"
-                onClick={() => actAndFocus({action: 'leaveRoom'})}
+
+          <div className="world-hud-top-center">
+            {topCenterExtras}
+            {showHudChrome && state?.guide.active && (
+              <div
+                className="plaza-hud-guide"
+                role="status"
+                aria-live="polite"
               >
-                ロビーへ戻る
-              </button>
+                <CompassSmallIcon />
+                <span className="plaza-hud-guide-label">
+                  案内中 <strong>{state.guide.label}</strong>
+                </span>
+                <span className="plaza-hud-guide-arrow" aria-hidden="true">
+                  {state.guide.arrow}
+                </span>
+                <span className="plaza-hud-guide-dist">あと{state.guide.distance}m</span>
+                <button
+                  type="button"
+                  className="plaza-hud-guide-stop"
+                  onClick={() => actAndFocus({action: 'stopGuide'})}
+                >
+                  案内をやめる
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div ref={topRightRef} className="world-hud-top-right">
+            {topRightSlot}
+          </div>
+        </div>
+
+        <div ref={bottomHudRef} className="world-hud-bottom">
+          {showBottomAux && (
+            <div className="world-hud-bottom-aux">
+              {state?.toastText && !hasModal && (
+                <div
+                  key={state.toastSeq}
+                  className="plaza-hud-toast"
+                  role="status"
+                  aria-live="polite"
+                >
+                  {state.toastText}
+                </div>
+              )}
+
+              {showPrompt && state && (
+                <div
+                  className="plaza-hud-prompt"
+                  style={{'--prompt-accent': state.prompt.accent} as CSSProperties}
+                  role="region"
+                  aria-label="近くのものへの操作"
+                >
+                  <span className="plaza-hud-prompt-bar" aria-hidden="true" />
+                  <div className="plaza-hud-prompt-copy">
+                    <strong>{state.prompt.title}</strong>
+                    <span>{state.prompt.sub}</span>
+                  </div>
+                  <div className="plaza-hud-prompt-actions">
+                    <button
+                      type="button"
+                      className="plaza-hud-prompt-btn"
+                      onClick={() => actAndFocus({action: 'activatePrompt'})}
+                    >
+                      {state.prompt.button}
+                    </button>
+                    {state.prompt.dismissible && (
+                      <button
+                        type="button"
+                        className="plaza-hud-prompt-dismiss"
+                        aria-label="案内を閉じる"
+                        onClick={() => actAndFocus({action: 'dismissPrompt'})}
+                      >
+                        <CloseIcon />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           )}
-        </aside>
-      )}
 
-      {showHudChrome && state.guide.active && (
-        <div
-          className={`plaza-hud-guide${inRoom ? ' is-below-call' : ''}`}
-          role="status"
-          aria-live="polite"
-        >
-          <CompassSmallIcon />
-          <span className="plaza-hud-guide-label">
-            案内中 <strong>{state.guide.label}</strong>
-          </span>
-          <span className="plaza-hud-guide-arrow" aria-hidden="true">
-            {state.guide.arrow}
-          </span>
-          <span className="plaza-hud-guide-dist">あと{state.guide.distance}m</span>
-          <button
-            type="button"
-            className="plaza-hud-guide-stop"
-            onClick={() => actAndFocus({action: 'stopGuide'})}
-          >
-            案内をやめる
-          </button>
-        </div>
-      )}
-
-      {showPrompt && (
-        <div
-          className="plaza-hud-prompt"
-          style={{'--prompt-accent': state.prompt.accent} as CSSProperties}
-          role="region"
-          aria-label="近くのものへの操作"
-        >
-          <span className="plaza-hud-prompt-bar" aria-hidden="true" />
-          <div className="plaza-hud-prompt-copy">
-            <strong>{state.prompt.title}</strong>
-            <span>{state.prompt.sub}</span>
-          </div>
-          <div className="plaza-hud-prompt-actions">
-            <button
-              type="button"
-              className="plaza-hud-prompt-btn"
-              onClick={() => actAndFocus({action: 'activatePrompt'})}
-            >
-              {state.prompt.button}
-            </button>
-            {state.prompt.dismissible && (
-              <button
-                type="button"
-                className="plaza-hud-prompt-dismiss"
-                aria-label="案内を閉じる"
-                onClick={() => actAndFocus({action: 'dismissPrompt'})}
-              >
-                <CloseIcon />
-              </button>
-            )}
+          <div className="world-hud-bottom-bar">
+            <div className="world-hud-bottom-left">{bottomLeftSlot}</div>
+            <div className="world-hud-bottom-center">
+              {showBottomDock && (
+                <nav className="plaza-hud-dock" aria-label="広場のメニュー">
+                  {DOCK_ITEMS.map(item => (
+                    <button
+                      key={item.index}
+                      type="button"
+                      className="plaza-hud-dock-btn"
+                      style={item.accent ? ({'--dock-accent': item.accent} as CSSProperties) : undefined}
+                      onClick={() => onAction({action: 'openMenu', index: item.index})}
+                    >
+                      <kbd className="plaza-hud-key">{item.key}</kbd>
+                      <span className="plaza-hud-dock-icon">
+                        <DockIcon index={item.index} />
+                      </span>
+                      <span className="plaza-hud-dock-label">{item.label}</span>
+                    </button>
+                  ))}
+                </nav>
+              )}
+            </div>
+            <div className="world-hud-bottom-right">{bottomRightSlot}</div>
           </div>
         </div>
-      )}
+      </div>
 
-      {showBottomDock && (
-        <nav className="plaza-hud-dock" aria-label="広場のメニュー">
-          {DOCK_ITEMS.map(item => (
-            <button
-              key={item.index}
-              type="button"
-              className="plaza-hud-dock-btn"
-              style={item.accent ? ({'--dock-accent': item.accent} as CSSProperties) : undefined}
-              onClick={() => onAction({action: 'openMenu', index: item.index})}
-            >
-              <kbd className="plaza-hud-key">{item.key}</kbd>
-              <span className="plaza-hud-dock-icon">
-                <DockIcon index={item.index} />
-              </span>
-              <span className="plaza-hud-dock-label">{item.label}</span>
-            </button>
-          ))}
-        </nav>
-      )}
-
-      {state.toastText && (
+      {state?.toastText && hasModal && (
         <div
           key={state.toastSeq}
-          className={`plaza-hud-toast${showPrompt ? ' is-above-prompt' : ''}${hasModal ? ' is-modal-toast' : ''}`}
+          className="plaza-hud-toast is-modal-toast"
           role="status"
           aria-live="polite"
         >

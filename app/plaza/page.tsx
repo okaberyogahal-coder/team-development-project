@@ -33,9 +33,8 @@ export default async function PlazaPage({searchParams}: {searchParams: Promise<{
   error: '',
  };
  return <main className="unity-page world-page">
-  <WorldFullscreen initialSession={initialSession}>
+  <WorldFullscreen initialSession={initialSession} navi={<PlazaAiNavi openOnLoad={openNavi} />}>
    <UnityExperience mode="world" />
-   <PlazaAiNavi openOnLoad={openNavi} />
   </WorldFullscreen>
  </main>;
 }

@@ -590,6 +590,19 @@ html[data-plaza-loading="1"] .melife-sky-dock {
   }
 }
 
+@media (max-width: 1120px) {
+  .sk-plaza-tools,
+  .sk-plaza-dock {
+    display: none;
+  }
+}
+
+@media (max-width: 820px) {
+  .sk-plaza-sky {
+    display: none;
+  }
+}
+
 @media (max-width: 640px) {
   .sk-body { padding: 14px 16px 28px; }
   .sk-materials-grid,
@@ -597,8 +610,9 @@ html[data-plaza-loading="1"] .melife-sky-dock {
   .sk-profile-cols {
     grid-template-columns: minmax(0, 1fr);
   }
-  .sk-plaza-sky,
-  .sk-plaza-dock { display: none; }
+  .sk-plaza-status,
+  .sk-plaza-people,
+  .sk-plaza-navi { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

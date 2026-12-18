@@ -374,7 +374,8 @@ namespace FutureCity
             }
             else if (pressing && held)
             {
-                if (!dragging && (InputBridge.MousePosition - pressPos).sqrMagnitude > 36f) dragging = true; // 6px 以上動いたらドラッグ
+                float dragThresholdSqr = InputBridge.LastPointerWasTouch ? 144f : 36f; // タッチは12px、マウスは6px以上でドラッグ判定
+                if (!dragging && (InputBridge.MousePosition - pressPos).sqrMagnitude > dragThresholdSqr) dragging = true;
                 if (dragging || InputBridge.RightMouse) { CancelEntryFlyIn(); Look(md); }
             }
             if (pressing && !held)
