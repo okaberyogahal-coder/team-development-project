@@ -69,6 +69,13 @@ namespace FutureCity
             public float value;
         }
 
+        [Serializable]
+        sealed class VirtualControlDto
+        {
+            public float moveX, moveY, turn;
+            public bool sprint;
+        }
+
         bool hostHudEnabled;
         int toastSeq;
         string lastPublishedHudJson;
@@ -163,6 +170,7 @@ namespace FutureCity
                     userScale = Mathf.Clamp(cmd.value, 1f, 1.35f);
                     break;
                 case "resetView":
+                    player.CancelEntryFlyIn();
                     player.ResetView();
                     SetPanel(Panel.None);
                     break;
@@ -174,6 +182,29 @@ namespace FutureCity
                     break;
             }
             PublishHostHud(true);
+        }
+
+        [Preserve]
+        public void SetVirtualControl(string json)
+        {
+            if (player == null) return;
+            if (panel != Panel.None || string.IsNullOrEmpty(json))
+            {
+                player.ClearVirtualInput();
+                return;
+            }
+            VirtualControlDto dto;
+            try { dto = JsonUtility.FromJson<VirtualControlDto>(json); }
+            catch (ArgumentException) { return; }
+            if (dto == null) return;
+            player.SetVirtualInput(dto.moveX, dto.moveY, dto.turn, dto.sprint);
+        }
+
+        [Preserve]
+        public void TriggerVirtualJump(string _)
+        {
+            if (player == null || panel != Panel.None) return;
+            player.QueueVirtualJump();
         }
 
         void PublishHostHud(bool force = false)
