@@ -63,6 +63,7 @@ namespace FutureCity
         public void PauseForModal()
         {
             StopAuto();
+            ClearVirtualInput();
             LookWanted = false;
             SetFreeLook(false);
             planarVel = Vector3.zero;
@@ -73,6 +74,37 @@ namespace FutureCity
         Vector3? sitStandPos;
         float sitStandYaw;
         float? sitSurfaceY;
+
+        // 画面上の「かんたん操作パッド」からの仮想入力（キーボード・マウス操作と共存）
+        Vector2 virtualMove;
+        float virtualTurn;
+        bool virtualSprint;
+        bool virtualJumpQueued;
+
+        public void SetVirtualInput(float moveX, float moveY, float turn, bool sprint)
+        {
+            if (float.IsNaN(moveX) || float.IsInfinity(moveX)) moveX = 0f;
+            if (float.IsNaN(moveY) || float.IsInfinity(moveY)) moveY = 0f;
+            if (float.IsNaN(turn) || float.IsInfinity(turn)) turn = 0f;
+            var v = new Vector2(Mathf.Clamp(moveX, -1f, 1f), Mathf.Clamp(moveY, -1f, 1f));
+            if (v.sqrMagnitude > 1f) v.Normalize();
+            virtualMove = v;
+            virtualTurn = Mathf.Clamp(turn, -1f, 1f);
+            virtualSprint = sprint;
+        }
+
+        public void QueueVirtualJump()
+        {
+            virtualJumpQueued = true;
+        }
+
+        public void ClearVirtualInput()
+        {
+            virtualMove = Vector2.zero;
+            virtualTurn = 0f;
+            virtualSprint = false;
+            virtualJumpQueued = false;
+        }
 
         // ドラッグで見回す
         bool pressing, dragging;
@@ -329,12 +361,14 @@ namespace FutureCity
             if (focused) return;
             LookWanted = false;
             SetFreeLook(false);
-            planarVel = Vector3.zero;
+            if (virtualMove.sqrMagnitude <= 0.0001f && Mathf.Abs(virtualTurn) <= 0.01f)
+                planarVel = Vector3.zero;
             pressing = dragging = false;
         }
 
         void OnDisable()
         {
+            ClearVirtualInput();
             if (FreeLook) SetFreeLook(false);
         }
 
@@ -344,6 +378,7 @@ namespace FutureCity
             ClickConsumed = false;
             if (MiraiWorld.UIOpen)
             {
+                ClearVirtualInput();
                 if (FreeLook) SetFreeLook(false);
                 planarVel = Vector3.zero;
                 strideAmount = 0f;
@@ -385,6 +420,7 @@ namespace FutureCity
             }
             if (InputBridge.Held(FKey.Q)) { CancelEntryFlyIn(); yaw -= keyTurnSpeed * dt; }
             if (InputBridge.Held(FKey.E) && !MiraiWorld.PromptVisible && !CombatSystem.Active) { CancelEntryFlyIn(); yaw += keyTurnSpeed * dt; }   // 戦闘モードの E はパンチ
+            if (Mathf.Abs(virtualTurn) > 0.01f) { CancelEntryFlyIn(); yaw += virtualTurn * keyTurnSpeed * dt; }
             float sc = InputBridge.Scroll;
             if (sc != 0f && !MiraiWorld.PointerOverUI)
             {
@@ -399,13 +435,19 @@ namespace FutureCity
                                    InputBridge.Held(FKey.S) || InputBridge.Held(FKey.Down) ||
                                    InputBridge.Held(FKey.A) || InputBridge.Held(FKey.Left) ||
                                    InputBridge.Held(FKey.D) || InputBridge.Held(FKey.Right) ||
-                                   InputBridge.Down(FKey.Space);
-                if (standIntent) StandUp();
+                                   InputBridge.Down(FKey.Space) ||
+                                   virtualMove.sqrMagnitude > 0.01f ||
+                                   virtualJumpQueued;
+                if (standIntent)
+                {
+                    virtualJumpQueued = false;
+                    StandUp();
+                }
             }
 
             if (!isSitting)
             {
-                // ---- 移動：キー（カメラの向き基準）
+                // ---- 移動：キー／かんたん操作パッド（カメラの向き基準）
                 var flatRot = Quaternion.Euler(0f, camYaw, 0f);
                 Vector3 fwd = flatRot * Vector3.forward, right = flatRot * Vector3.right;
                 Vector3 input = Vector3.zero;
@@ -413,6 +455,8 @@ namespace FutureCity
                 if (InputBridge.Held(FKey.S) || InputBridge.Held(FKey.Down)) input -= fwd;
                 if (InputBridge.Held(FKey.D) || InputBridge.Held(FKey.Right)) input += right;
                 if (InputBridge.Held(FKey.A) || InputBridge.Held(FKey.Left)) input -= right;
+                if (virtualMove.sqrMagnitude > 0.0001f)
+                    input += fwd * virtualMove.y + right * virtualMove.x;
 
                 if (input.sqrMagnitude > 0.01f) { CancelEntryFlyIn(); StopAuto(); }
                 else if (autoTarget.HasValue)
@@ -437,7 +481,7 @@ namespace FutureCity
                     }
                 }
 
-                float speed = InputBridge.Held(FKey.Shift) ? runSpeed : walkSpeed;
+                float speed = (InputBridge.Held(FKey.Shift) || virtualSprint) ? runSpeed : walkSpeed;
                 if (CombatSystem.Aiming) speed = walkSpeed * 0.6f;   // ねらっている間はゆっくり
                 Vector3 target = input.sqrMagnitude > 0.0001f ? Vector3.ClampMagnitude(input, 1f) * speed : Vector3.zero;
                 if (input.sqrMagnitude > 1.01f) target = input.normalized * speed;
@@ -446,7 +490,9 @@ namespace FutureCity
                 planarVel = Vector3.Lerp(planarVel, target, k);
 
                 if (cc.isGrounded && vy < 0f) vy = -2f;
-                if (InputBridge.Down(FKey.Space)) TryJump();
+                bool jumpPressed = InputBridge.Down(FKey.Space) || virtualJumpQueued;
+                virtualJumpQueued = false;
+                if (jumpPressed) TryJump();
                 vy += gravity * dt;
                 cc.Move((planarVel + Vector3.up * vy) * dt);
                 if (vy <= 0f && cc.isGrounded) isJumping = false;

@@ -106,9 +106,15 @@
       if (!window.unityInstance || quitting) return;
       try { window.unityInstance.SendMessage('MelifeSessionBridge', 'SetSkyMode', sky); } catch {}
     }
+    function resetVirtualControl() {
+      if (!window.unityInstance || quitting) return;
+      try { window.unityInstance.SendMessage('MiraiLife', 'SetVirtualControl', '{"moveX":0,"moveY":0,"turn":0,"sprint":false}'); } catch {}
+    }
     function syncPaused() {
       if (!window.unityInstance || quitting) return;
-      try { window.unityInstance.SendMessage('MelifeSessionBridge', 'SetPaused', document.hidden || hostOccluded ? '1' : '0'); } catch {}
+      const paused = document.hidden || hostOccluded;
+      if (paused) resetVirtualControl();
+      try { window.unityInstance.SendMessage('MelifeSessionBridge', 'SetPaused', paused ? '1' : '0'); } catch {}
     }
     function quitInstance() {
       if (quitting) return;
@@ -197,6 +203,18 @@
       }
       if (event.data?.type === 'melife:hud-action' && event.data.action && window.unityInstance && !quitting) {
         try { window.unityInstance.SendMessage('MiraiLife', 'HandleHostHudAction', JSON.stringify(event.data.action)); } catch {}
+        return;
+      }
+      if (event.data?.type === 'melife:virtual-control' && window.unityInstance && !quitting) {
+        const moveX = Number.isFinite(event.data.moveX) ? Math.max(-1, Math.min(1, Number(event.data.moveX))) : 0;
+        const moveY = Number.isFinite(event.data.moveY) ? Math.max(-1, Math.min(1, Number(event.data.moveY))) : 0;
+        const turn = Number.isFinite(event.data.turn) ? Math.max(-1, Math.min(1, Number(event.data.turn))) : 0;
+        const sprint = Boolean(event.data.sprint);
+        try { window.unityInstance.SendMessage('MiraiLife', 'SetVirtualControl', JSON.stringify({moveX, moveY, turn, sprint})); } catch {}
+        return;
+      }
+      if (event.data?.type === 'melife:virtual-jump' && window.unityInstance && !quitting) {
+        try { window.unityInstance.SendMessage('MiraiLife', 'TriggerVirtualJump', ''); } catch {}
         return;
       }
       if (event.data?.type === 'melife:play-emote' && typeof event.data.emote === 'string' && window.unityInstance && !quitting) {

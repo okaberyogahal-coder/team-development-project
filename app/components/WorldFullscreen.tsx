@@ -6,6 +6,7 @@ import {PlazaPeople} from "./PlazaPeople";
 import {PlazaCallDock} from "./PlazaCallDock";
 import {PlazaSpeechBar} from "./PlazaSpeechBar";
 import {PlazaWorldHud} from "./PlazaWorldHud";
+import {PlazaEasyPad, type VirtualControlState} from "./PlazaEasyPad";
 import {PlazaPhotoOverlay, PlazaQuickTools} from "./PlazaEmotePhoto";
 import {useOptionalTutorial} from "./tutorial/TutorialProvider";
 import {usePlazaWorld} from './usePlazaWorld';
@@ -38,6 +39,7 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
  const [error,setError]=useState('');
  const [hudState,setHudState]=useState<PlazaHostHudState|null>(null);
  const [worldLoading,setWorldLoading]=useState(false);
+ const [dialogOpen,setDialogOpen]=useState(false);
  const [photoMode,setPhotoMode]=useState(false);
  const [photoHideLabels,setPhotoHideLabels]=useState(true);
  const [photoCapturing,setPhotoCapturing]=useState(false);
@@ -91,6 +93,21 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
  const sendHudAction=useCallback((action:PlazaHostHudAction)=>{
   getFrame()?.contentWindow?.postMessage({type:'melife:hud-action',action},window.location.origin);
  },[getFrame]);
+ const sendVirtualControl=useCallback((control:VirtualControlState)=>{
+  getFrame()?.contentWindow?.postMessage({
+   type:'melife:virtual-control',
+   moveX:control.moveX,
+   moveY:control.moveY,
+   turn:control.turn,
+   sprint:control.sprint,
+  },window.location.origin);
+ },[getFrame]);
+ const triggerVirtualJump=useCallback(()=>{
+  getFrame()?.contentWindow?.postMessage({type:'melife:virtual-jump'},window.location.origin);
+ },[getFrame]);
+ const resetVirtualView=useCallback(()=>{
+  sendHudAction({action:'resetView'});
+ },[sendHudAction]);
  const playEmote=useCallback((emote:PlazaEmoteId)=>{
   getFrame()?.contentWindow?.postMessage({type:'melife:play-emote',emote},window.location.origin);
   world?.sendEmote(emote);
@@ -189,6 +206,7 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
    const occluded=Boolean(root.querySelector('dialog[open]'));
    if(occluded===lastOccluded)return;
    lastOccluded=occluded;
+   setDialogOpen(occluded);
    getFrame()?.contentWindow?.postMessage({type:'melife:occluded',occluded},window.location.origin);
   };
   const observer=new MutationObserver(syncOcclusion);
@@ -329,6 +347,14 @@ export function WorldFullscreen({children,initialSession}:{children:ReactNode;in
     onFocusCanvas={focusCanvas}
    />
   )}
+  <PlazaEasyPad
+   disabled={worldLoading||hudState?.panel!=='None'||photoMode||dialogOpen}
+   hudScale={hudState?.userScale}
+   onControl={sendVirtualControl}
+   onJump={triggerVirtualJump}
+   onResetView={resetVirtualView}
+   onFocusCanvas={focusCanvasIfWorldActive}
+  />
   {photoMode&&(
    <PlazaPhotoOverlay
     hideWorldLabels={photoHideLabels}
