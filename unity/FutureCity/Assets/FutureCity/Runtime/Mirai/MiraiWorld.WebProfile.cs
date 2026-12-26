@@ -45,6 +45,7 @@ namespace FutureCity
         ImportedAvatar webAvatar;
         public string WebNickname => me.name;
         public AvatarAppearance WebAppearance => player.body.GetComponent<ImportedAvatar>()?.Appearance;
+        internal MiraifuAvatarPrototype.MiraifuWebAvatarReceiver.WebChoice WebV3Choice => player.body.GetComponent<ImportedAvatar>()?.V3Choice;
 
         public void ApplyWebProfile(WebAvatarProfile profile){TryApplyWebProfile(profile,out _);}
         public bool TryApplyWebProfile(WebAvatarProfile profile,out string error)

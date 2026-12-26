@@ -1,10 +1,11 @@
-import { AVATAR_OPTIONS, BASE_AVATARS, restoreAvatarChoice, type AvatarChoice } from './avatar-types';
+import { AVATAR_OPTIONS, BASE_AVATARS, restoreAvatarChoice, supportsAvatarBodyShape, type AvatarChoice } from './avatar-types';
 
 export interface AvatarCatalog {
   models: { id: string; defaults: AvatarChoice }[];
   partCounts: Record<string, number>;
   skinColorSupported: boolean;
   heightSupported: boolean;
+  bodyShapeModelIds: string[];
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -29,7 +30,12 @@ export function readAvatarCatalog(value: unknown): AvatarCatalog | null {
     const choice = restored.choice;
     const supported = (['body', 'face', 'hair', 'outerwear', 'pants', 'shoes', 'glasses', 'accessory'] as const)
       .every(key => choice[key] === -1 || choice[key] < (partCounts[key] ?? 0));
-    if (supported && !models.some(entry => entry.id === model.id)) models.push({ id: model.id, defaults: choice });
+    if (supported && (choice.hat ?? -1) < (partCounts.hat ?? 0) && !models.some(entry => entry.id === model.id)) models.push({ id: model.id, defaults: choice });
   }
-  return { models, partCounts, skinColorSupported: value.skinColorSupported === true, heightSupported: value.heightSupported === true };
+  // The first body shape build only published a boolean and supported the young woman.
+  const declaredBodyShapeModels = value.bodyShapeModelIds;
+  const bodyShapeModelIds = Array.isArray(declaredBodyShapeModels)
+    ? models.filter(model => supportsAvatarBodyShape(model.id) && declaredBodyShapeModels.includes(model.id)).map(model => model.id)
+    : value.bodyShapeSupported === true && models.some(model => model.id === 'young-woman') ? ['young-woman'] : [];
+  return { models, partCounts, skinColorSupported: value.skinColorSupported === true, heightSupported: value.heightSupported === true, bodyShapeModelIds };
 }

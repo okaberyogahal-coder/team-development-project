@@ -10,6 +10,10 @@ import {
   DEFAULT_AVATAR_HEIGHT_PERCENT,
   MIN_AVATAR_HEIGHT_PERCENT,
   MAX_AVATAR_HEIGHT_PERCENT,
+  MIN_AVATAR_BODY_SHAPE_PERCENT,
+  MAX_AVATAR_BODY_SHAPE_PERCENT,
+  DEFAULT_AVATAR_BODY_SHAPE_PERCENT,
+  effectiveBodyShapePercent,
   AVATAR_OPTIONS,
   COLOR_PALETTE,
   COSTUME_OPTIONS,
@@ -21,11 +25,13 @@ import {
 import { getAvatarCandidates, getAllAvatarCandidates, type AvatarGenderState } from '../../shared/avatar-candidates';
 import { avatarPartThumbnail } from '../../shared/avatar-thumbnails';
 import {resolveAccountAvatar} from '../../shared/account-avatar';
-import {isV3Appearance,v3Fingerprint} from '../../shared/avatar-v3';
+import {isV3Appearance,normalizeV3Choice,v3Fingerprint} from '../../shared/avatar-v3';
 import {readV3Draft,writeV3Draft} from '../../shared/avatar-v3-storage';
 import {saveAvatar,type AccountAvatar} from '../../shared/account-avatar-save';
 import {previewAccepted} from '../../shared/avatar-v3-preview';
 import { readAvatarCatalog } from '../../shared/avatar-catalog';
+
+const BODY_SHAPE_PRESETS = [MIN_AVATAR_BODY_SHAPE_PERCENT, 50, DEFAULT_AVATAR_BODY_SHAPE_PERCENT, 150, MAX_AVATAR_BODY_SHAPE_PERCENT];
 
 function AvatarPartThumbnail({ slot, value, baseAvatarId, headImageRoot }: { slot: string; value: number; baseAvatarId: string; headImageRoot?: string }) {
   const src = avatarPartThumbnail(slot, value, baseAvatarId, headImageRoot);
@@ -33,6 +39,7 @@ function AvatarPartThumbnail({ slot, value, baseAvatarId, headImageRoot }: { slo
 }
 
 function hairLabel(value: number, label: string, baseAvatarId: string) {
+  if (baseAvatarId === 'elderly-man' && value === 1) return 'オールバック';
   if (value > 1) return label;
   if (baseAvatarId === 'young-woman') return ['ウェーブロング', 'すっきりロング'][value];
   if (baseAvatarId === 'middle-aged-woman') return ['ウェーブボブ', 'すっきりボブ'][value];
@@ -43,9 +50,10 @@ export function AvatarCustomizer({
   genderState = { status: 'unconnected' },
   assets = LEGACY_AVATAR_ASSETS,
   allCandidatesMode = false,
-  ownerId, accountAvatar = null,
+  ownerId, accountAvatar = null, canSave,
 }: {
   ownerId:string;
+  canSave:boolean;
   accountAvatar?:AccountAvatar|null;
   genderState?: AvatarGenderState;
   assets?: AvatarAssetProfile;
@@ -59,7 +67,10 @@ export function AvatarCustomizer({
   const [activeTab, setActiveTab] = useState<'outerwear' | 'pants' | 'hair' | 'face' | 'shoes' | 'accessories' | 'glasses' | 'colors' | 'costume'>('outerwear');
   const [accessoryPage,setAccessoryPage]=useState(0);
   const [heightSupported, setHeightSupported] = useState(false);
+  const [bodyShapeModelIds, setBodyShapeModelIds] = useState<string[]>([]);
+  const [previewAdjustment, setPreviewAdjustment] = useState<'height' | 'bodyShape'>('height');
   const avatarHeights = useRef<Record<string, number>>({});
+  const avatarBodyShapes = useRef<Record<string, number | undefined>>({});
   const [{choice,revision},setSelection] = useState(() => ({
     choice:{...DEFAULT_AVATAR_CHOICE,baseAvatarId:initialCandidateId || 'young-man',face:2},revision:0,
   }));
@@ -83,17 +94,20 @@ export function AvatarCustomizer({
   useEffect(()=>{
     const state=lifecycle.current;state.active=true;state.generation++;
     const invalidate=()=>{state.generation++;};
-    const authChanged=()=>{invalidate();state.identityChanged=true;setSessionChanged(true);setNotice('ログイン状態が変わりました。再度ログインしてください。');};
+    const authChanged=()=>{invalidate();state.identityChanged=true;setSessionChanged(true);setNotice('ログイン状態が変わりました。再度ログインしてください。');router.refresh();};
     let channel:BroadcastChannel|undefined;
     try{channel=new BroadcastChannel('melife-auth');channel.addEventListener('message',event=>{if(event.data==='changed')authChanged();});}catch{/* The final server check remains required. */}
     window.addEventListener('focus',invalidate);document.addEventListener('visibilitychange',invalidate);
     return()=>{state.active=false;invalidate();channel?.close();window.removeEventListener('focus',invalidate);document.removeEventListener('visibilitychange',invalidate);};
-  },[]);
+  },[router]);
   const [ack, setAck] = useState<{revision:number; fingerprint:string} | null>(null);
   const [saving, setSaving] = useState(false);
   const savingRef=useRef(false);
   const [accountVersion,setAccountVersion]=useState(accountAvatar?.version??0);
   const heightPercent = choice.heightPercent ?? DEFAULT_AVATAR_HEIGHT_PERCENT;
+  const bodyShapePercent = effectiveBodyShapePercent(choice);
+  const accessoryPageCount = Math.ceil(AVATAR_OPTIONS.accessory.length / 3);
+  const totalAccessoryPages = accessoryPageCount + ((partCounts.hat ?? 0) > 0 ? 1 : 0);
   const confirmed = !sessionChanged && ack?.revision === revision && ack.fingerprint === v3Fingerprint(choice);
 
   useEffect(() => {
@@ -105,7 +119,7 @@ export function AvatarCustomizer({
         previous = resolveAccountAvatar({getItem:key=>localStorage.getItem(key)},ownerId,undefined,accountAvatar)?.appearance ?? null;
         draft = readV3Draft(localStorage,ownerId,accountAvatar?.version);
       } catch { setSaveError(true); }
-      const restored = draft ?? (isV3Appearance(previous) ? previous.choice : null);
+      const restored = draft ?? (isV3Appearance(previous) ? normalizeV3Choice(previous.choice) : null);
       if(restored){initialDefaultPending.current=false;setChoice(restored);setStep(2);}
       else if(previous) setNotice('以前のアバターは保存されています。新しい外見は「このアバターで街へ行く」で確定します。');
       setHydrated(true);
@@ -128,7 +142,7 @@ export function AvatarCustomizer({
       }
       if(event.data?.type==='miraifu:avatar-catalog'){
         const catalog=readAvatarCatalog(event.data.catalog);if(!catalog)return;
-        setCatalogReceived(true);setModels(catalog.models);setPartCounts(catalog.partCounts);setSkinColorSupported(catalog.skinColorSupported);setHeightSupported(catalog.heightSupported);
+        setCatalogReceived(true);setModels(catalog.models);setPartCounts(catalog.partCounts);setSkinColorSupported(catalog.skinColorSupported);setHeightSupported(catalog.heightSupported);setBodyShapeModelIds(catalog.bodyShapeModelIds);
         if(initialDefaultPending.current){
           const first=catalog.models.find(model=>model.id===initialCandidateId)??catalog.models[0];
           if(first){initialDefaultPending.current=false;setChoice(first.defaults);}
@@ -141,10 +155,9 @@ export function AvatarCustomizer({
   },[choice,revision,hydrated,ownerId,initialCandidateId,hasPreviewBuild,accountAvatar,accountVersion,catalogReceived]);
 
   const updateChoice = (updates:Partial<AvatarChoice>) => {setAck(null);setChoice(prev=>({...prev,...updates}));};
-  const changeHeight = (heightPercent: number) => updateChoice({heightPercent});
   const changeStep = (next:1|2) => {setStep(next);requestAnimationFrame(()=>document.getElementById('avatar-step-title')?.focus());};
   const handleGoToCity = async () => {
-    if(!confirmed||savingRef.current)return;
+    if(!canSave||!confirmed||savingRef.current)return;
     const submitted={...current.current,epoch:frameEpoch.current,generation:lifecycle.current.generation};savingRef.current=true;setSaving(true);
     try{
       const response=await fetch('/api/unity/session',{cache:'no-store'});
@@ -164,7 +177,16 @@ export function AvatarCustomizer({
   };
 
   const unsupportedModel = hydrated && catalogReceived && (assets.id !== 'legacy' || choice.baseAvatarId !== LEGACY_BASE_AVATAR_ID) && !models.some(model => model.id === choice.baseAvatarId);
-  const canChangeHeight = hydrated && heightSupported && !unsupportedModel && !saving;
+  const hasBodyShapeAdjustment = bodyShapeModelIds.includes(choice.baseAvatarId);
+  const adjustingBodyShape = hasBodyShapeAdjustment && previewAdjustment === 'bodyShape';
+  const adjustmentLabel = adjustingBodyShape ? '体型' : '身長';
+  const adjustmentId = adjustingBodyShape ? 'avatar-body-shape' : 'avatar-height';
+  const adjustmentPercent = adjustingBodyShape ? bodyShapePercent : heightPercent;
+  const adjustmentDefault = adjustingBodyShape ? DEFAULT_AVATAR_BODY_SHAPE_PERCENT : DEFAULT_AVATAR_HEIGHT_PERCENT;
+  const canAdjust = hydrated && !unsupportedModel && !saving && (adjustingBodyShape || heightSupported);
+  const changeAdjustment = (percent: number) => {
+    updateChoice(adjustingBodyShape ? {bodyShapePercent: percent} : {heightPercent: percent});
+  };
   const standardModel = models.find(model => model.id === initialCandidateId) ?? models[0];
   const standardModelId = assets.id === 'legacy' ? LEGACY_BASE_AVATAR_ID : standardModel?.id;
   const unsupportedParts = hydrated && catalogReceived && Object.entries(partCounts).some(([key, count]) => typeof choice[key as keyof AvatarChoice] === 'number' && Number(choice[key as keyof AvatarChoice]) >= count);
@@ -250,15 +272,31 @@ export function AvatarCustomizer({
         </div>
 
         <div className="avatar-preview-body">
-          <div className="avatar-height-controls">
-            <label htmlFor="avatar-height">身長 <span>{heightPercent}%</span></label>
-            <input id="avatar-height" type="range" min={MIN_AVATAR_HEIGHT_PERCENT} max={MAX_AVATAR_HEIGHT_PERCENT}
-              step={1} value={heightPercent} aria-label="身長" aria-orientation="vertical"
-              aria-valuetext={`${heightPercent}%`} disabled={!canChangeHeight}
-              onChange={event => changeHeight(event.currentTarget.valueAsNumber)} />
-            <button type="button" className="avatar-btn-secondary" aria-label="身長を100%に戻す"
-              disabled={!canChangeHeight || heightPercent === DEFAULT_AVATAR_HEIGHT_PERCENT}
-              onClick={() => changeHeight(DEFAULT_AVATAR_HEIGHT_PERCENT)}>100%に戻す</button>
+          <div className="avatar-preview-adjustment">
+            {hasBodyShapeAdjustment && (
+              <div className="avatar-preview-adjustment-switch" role="group" aria-label="調整する項目">
+                <button type="button" aria-pressed={!adjustingBodyShape} onClick={() => setPreviewAdjustment('height')}>身長</button>
+                <button type="button" aria-pressed={adjustingBodyShape} onClick={() => setPreviewAdjustment('bodyShape')}>体型</button>
+              </div>
+            )}
+            {adjustingBodyShape ? (
+              <select aria-label="体型プリセット" value="" disabled={!canAdjust}
+                onChange={event => changeAdjustment(Number(event.currentTarget.value))}>
+                <option value="" disabled>体型 {adjustmentPercent}%</option>
+                {BODY_SHAPE_PRESETS.map(percent => <option key={percent} value={percent}>{percent}%</option>)}
+              </select>
+            ) : (
+              <label htmlFor={adjustmentId}>{adjustmentLabel} {adjustmentPercent}%</label>
+            )}
+            <input key={adjustmentId} id={adjustmentId} type="range"
+              min={adjustingBodyShape ? MIN_AVATAR_BODY_SHAPE_PERCENT : MIN_AVATAR_HEIGHT_PERCENT}
+              max={adjustingBodyShape ? MAX_AVATAR_BODY_SHAPE_PERCENT : MAX_AVATAR_HEIGHT_PERCENT}
+              step={1} value={adjustmentPercent} aria-label={adjustmentLabel} aria-orientation="vertical"
+              aria-valuetext={`${adjustmentPercent}%`} disabled={!canAdjust}
+              onChange={event => changeAdjustment(event.currentTarget.valueAsNumber)} />
+            <button type="button" className="avatar-btn-secondary" aria-label={`${adjustmentLabel}を100%に戻す`}
+              disabled={!canAdjust || adjustmentPercent === adjustmentDefault}
+              onClick={() => changeAdjustment(adjustmentDefault)}>100%に戻す</button>
           </div>
           <div className="avatar-preview-stage">
             {hasPreviewBuild ? (
@@ -297,12 +335,6 @@ export function AvatarCustomizer({
         {settingsNotice && <p className="avatar-message" role="status">{settingsNotice}</p>}
         {saveError && <p className="avatar-message" role="status">このブラウザでは編集中の下書きを保存できません。</p>}
         {!hydrated ? <p role="status">保存したアバターを確認しています…</p> : step === 1 ? <>
-          {process.env.NODE_ENV === 'development' && genderState.status === 'ready' && genderState.source === 'development-fixture' && (
-            <details className="avatar-dev-note">
-              <summary>開発用の表示情報</summary>
-              <p>開発用の仮データ：{genderState.gender === 'female' ? '女性' : '男性'}の候補を表示中です。</p>
-            </details>
-          )}
           {!allCandidatesMode && genderState.status !== 'ready' && <p className="avatar-inline-hint" role="status">{genderState.status === 'loading' ? 'アバター候補を確認しています…' : genderState.status === 'error' ? '候補を読み込めませんでした。標準アバターで続けられます。' : '候補は準備中です。標準アバターで続けられます。'}</p>}
           {!allCandidatesMode && genderState.status === 'ready' && catalogReceived && !candidates.some(base => models.some(model => model.id === base.id)) && <p className="avatar-inline-hint" role="status">候補は準備中です。標準アバターで続けられます。</p>}
           <div className="avatar-base-grid" aria-label="基本アバター" aria-busy={genderState.status === 'loading'}>
@@ -324,6 +356,11 @@ export function AvatarCustomizer({
                     }
                     avatarHeights.current[choice.baseAvatarId] = heightPercent;
                     restored.choice.heightPercent = avatarHeights.current[base.id] ?? restored.choice.heightPercent ?? DEFAULT_AVATAR_HEIGHT_PERCENT;
+                    if (hasBodyShapeAdjustment) avatarBodyShapes.current[choice.baseAvatarId] = choice.bodyShapePercent;
+                    const savedShape = avatarBodyShapes.current[base.id];
+                    if (bodyShapeModelIds.includes(base.id) && savedShape !== undefined) {
+                      restored.choice.bodyShapePercent = savedShape;
+                    }
                     setChoice(restored.choice);
                     setNotice('');
                   }
@@ -604,7 +641,13 @@ export function AvatarCustomizer({
           )}
           {activeTab === 'accessories' && (
             <div>
-              <div className="avatar-color-title">小物</div>
+              <div className="avatar-color-title">{accessoryPage >= accessoryPageCount ? '帽子' : '小物'}</div>
+              {accessoryPage >= accessoryPageCount && <div className="avatar-height-hats">
+                {AVATAR_OPTIONS.hat.filter(option => option.value < (partCounts.hat ?? 0)).map(option => (
+                  <button type="button" key={option.value} className="avatar-btn-secondary" aria-pressed={(choice.hat ?? -1) === option.value}
+                    onClick={() => updateChoice({hat: option.value})}>{option.label}</button>
+                ))}
+              </div>}
               <div className="avatar-options-grid">
                 {AVATAR_OPTIONS.accessory.slice(accessoryPage*3,accessoryPage*3+3).map(opt => (
                   <button type="button" key={opt.value} className={`avatar-option-card ${choice.accessory === opt.value ? 'selected' : ''}`} aria-pressed={choice.accessory === opt.value} disabled={opt.value >= (partCounts.accessory ?? 0)} onClick={() => updateChoice({accessory:opt.value})}>
@@ -615,8 +658,8 @@ export function AvatarCustomizer({
               </div>
               <nav className="avatar-option-pages" aria-label="小物のページ">
                 <button type="button" aria-label="前の小物" disabled={accessoryPage===0} onClick={()=>setAccessoryPage(page=>page-1)}>← 前へ</button>
-                <span aria-live="polite">{accessoryPage+1} / {Math.ceil(AVATAR_OPTIONS.accessory.length/3)}</span>
-                <button type="button" aria-label="次の小物" disabled={(accessoryPage+1)*3>=AVATAR_OPTIONS.accessory.length} onClick={()=>setAccessoryPage(page=>page+1)}>次へ →</button>
+                <span aria-live="polite">{accessoryPage+1} / {totalAccessoryPages}</span>
+                <button type="button" aria-label="次の小物" disabled={accessoryPage+1>=totalAccessoryPages} onClick={()=>setAccessoryPage(page=>page+1)}>次へ →</button>
               </nav>
             </div>
           )}
@@ -701,7 +744,7 @@ export function AvatarCustomizer({
             <button
               type="button"
               className="avatar-go-btn"
-              disabled={!hydrated || !confirmed || saving || unsupportedModel || unsupportedParts}
+              disabled={!canSave || !hydrated || !confirmed || saving || unsupportedModel || unsupportedParts}
               onClick={handleGoToCity}
             >
               <span>{saving?'保存しています…':'このアバターで街へ行く'}</span>

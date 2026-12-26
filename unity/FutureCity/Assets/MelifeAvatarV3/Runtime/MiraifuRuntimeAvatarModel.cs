@@ -3,13 +3,39 @@ using System.Linq;
 using UnityEngine;
 namespace MiraifuAvatarPrototype
 {
-    [Serializable] public sealed class AvatarSettings
+    [Serializable] public sealed class AvatarSettings : ISerializationCallbackReceiver
     {
         public string modelId;public int expression=2,hair=1,top,pants,shoes,costume=-1;public string skinColor="",hairColor="";
+        public const int MinBodyShapePercent = 0;
+        public const int MaxBodyShapePercent = 180;
+        public const int StandardBodyShapePercent = 100;
+
+        [SerializeField] int bodyShapePercent;
+        [SerializeField] bool hasBodyShapePercent;
+
+        public int BodyShapePercent
+        {
+            // Older assets and JSON can contain a zero for the previously unset value.
+            get => bodyShapePercent == 0 && !hasBodyShapePercent
+                ? StandardBodyShapePercent : Math.Min(bodyShapePercent, MaxBodyShapePercent);
+            set
+            {
+                bodyShapePercent = Math.Min(value, MaxBodyShapePercent);
+                hasBodyShapePercent = true;
+            }
+        }
+
+        // Keep the serialized field in range too, including JSON and assets written with the old ceiling.
+        void ISerializationCallbackReceiver.OnAfterDeserialize() => LimitSerializedBodyShape();
+        void ISerializationCallbackReceiver.OnBeforeSerialize() => LimitSerializedBodyShape();
+        void LimitSerializedBodyShape() => bodyShapePercent = Math.Min(bodyShapePercent, MaxBodyShapePercent);
+
         public AvatarSettings Copy()=>JsonUtility.FromJson<AvatarSettings>(JsonUtility.ToJson(this));
         public void Validate()
         {
             if(expression<0||expression>2||hair<0||hair>2||top<0||top>2||pants<0||pants>2||shoes<0||shoes>2||costume< -1||costume>1)throw new ArgumentException("パーツ番号が範囲外です。");
+            if (BodyShapePercent < MinBodyShapePercent || BodyShapePercent > MaxBodyShapePercent)
+                throw new ArgumentException($"体型は{MinBodyShapePercent}〜{MaxBodyShapePercent}%で指定してください。");
             foreach(string hex in new[]{skinColor,hairColor})if(!string.IsNullOrEmpty(hex)&&(hex.Length!=7||hex[0]!='#'||!ColorUtility.TryParseHtmlString(hex,out _)))throw new ArgumentException("色は#RRGGBBで指定してください。");
         }
     }

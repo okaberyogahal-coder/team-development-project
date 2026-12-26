@@ -12,12 +12,20 @@ namespace MiraifuAvatarPrototype
             public string baseAvatarId;
             public int body=-999,face=-999,hair=-999,outerwear=-999,pants=-999,shoes=-999,glasses=-999,accessory=-999,costume=-999;
             public int heightPercent = DefaultHeightPercent;
+            public int hat = -1;
+            public int bodyShapePercent = AvatarSettings.StandardBodyShapePercent;
             public string hairColor,topColor,pantsColor,skinColor;
         }
         public const int MinHeightPercent = 60;
         public const int DefaultHeightPercent = 100;
         public const int MaxHeightPercent = 120;
         public static bool IsHeightPercent(int value) => value >= MinHeightPercent && value <= MaxHeightPercent;
+        public WebChoice ReadAppliedChoice(WebChoice requested)
+        {
+            var choice = JsonUtility.FromJson<WebChoice>(JsonUtility.ToJson(requested));
+            choice.bodyShapePercent = lab.Actor.Current.BodyShapePercent;
+            return choice;
+        }
         public MiraifuRuntimeAvatarLab lab;
         readonly Dictionary<string,WebChoice> colors=new Dictionary<string,WebChoice>();
         void OnEnable(){lab.Changed+=RefreshColors;}
@@ -51,9 +59,13 @@ namespace MiraifuAvatarPrototype
             if(web==null||!registeredIds.Contains(web.baseAvatarId))throw new ArgumentException("未登録のbaseAvatarIdです。旧標準IDの自動変換はしません。");
             if(web.body!=0)throw new ArgumentException("bodyは0だけ対応しています。");
             if(!IsHeightPercent(web.heightPercent))throw new ArgumentOutOfRangeException(nameof(web.heightPercent), $"身長は{MinHeightPercent}〜{MaxHeightPercent}%です。");
-            if(web.glasses!=-1||web.accessory!=-1)throw new ArgumentException("現在の候補にはメガネ・小物Meshがありません。glasses/accessoryは-1のみ対応です。");
+            if(web.glasses!=-1||web.accessory!=-1||web.hat!=-1)throw new ArgumentException("現在の候補にはメガネ・小物Meshがありません。glasses/accessory/hatは-1のみ対応です。");
             CheckColor(web.hairColor,false);CheckColor(web.topColor,false);CheckColor(web.pantsColor,false);CheckColor(web.skinColor,true);
             var value=new AvatarSettings{modelId=web.baseAvatarId,expression=web.face,hair=web.hair,top=web.outerwear,pants=web.pants,shoes=web.shoes,costume=web.costume,skinColor=web.skinColor,hairColor=web.hairColor};
+            if (web.bodyShapePercent < AvatarSettings.MinBodyShapePercent ||
+                (web.bodyShapePercent > AvatarSettings.MaxBodyShapePercent && web.bodyShapePercent != 200))
+                throw new ArgumentOutOfRangeException(nameof(web.bodyShapePercent));
+            if (MiraifuRuntimeAvatar.SupportsBodyShape(web.baseAvatarId)) value.BodyShapePercent = web.bodyShapePercent;
             value.Validate();return value;
         }
         static void CheckColor(string value,bool emptyAllowed)

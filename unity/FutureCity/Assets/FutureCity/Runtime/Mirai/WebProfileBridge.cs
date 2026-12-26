@@ -61,7 +61,7 @@ namespace FutureCity
                 profileId=profile.profileId;editing=profile.mode=="avatar";readOnly=profile.mode=="profile";lastState=null;
             }
 #if UNITY_WEBGL && !UNITY_EDITOR
-            if(profile.appearanceV3!=null)MelifeAvatarApplied(JsonUtility.ToJson(new V3Receipt{accepted=accepted,error=error,profileId=profile.profileId,mode=profile.mode,choice=accepted?profile.appearanceV3:null}));
+            if(profile.appearanceV3!=null)MelifeAvatarApplied(JsonUtility.ToJson(new V3Receipt{accepted=accepted,error=error,profileId=profile.profileId,mode=profile.mode,choice=accepted?world.WebV3Choice:null}));
 #endif
         }
         [Serializable] sealed class V3Receipt

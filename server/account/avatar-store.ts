@@ -2,10 +2,13 @@ import type {PrismaClient, Prisma} from '../../generated/prisma/client';
 import type {AvatarAppearance} from '../../shared/demo-profile';
 import type {AccountAvatar} from '../../shared/account-avatar-save';
 import {validAppearance} from '../../shared/demo-profile';
+import {normalizeV3Choice} from '../../shared/avatar-v3';
 import {ProfileAccessError, ProfileConflictError} from './profile-handler';
 
 export function accountAvatarForProfile(userId: string, profile: {avatarAppearance: unknown; avatarVersion: number} | null): AccountAvatar {
-  return {ownerId: userId, appearance: validAppearance(profile?.avatarAppearance) ? profile.avatarAppearance : null, version: profile?.avatarVersion ?? 0};
+  const appearance = validAppearance(profile?.avatarAppearance) ? profile.avatarAppearance : null;
+  return {ownerId: userId, appearance: appearance?.version === 3
+    ? {...appearance, choice: normalizeV3Choice(appearance.choice)} : appearance, version: profile?.avatarVersion ?? 0};
 }
 
 export async function readAccountAvatar(database: Pick<Prisma.TransactionClient, 'userProfile'>, userId: string): Promise<AccountAvatar> {

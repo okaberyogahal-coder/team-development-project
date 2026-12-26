@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace FutureCity
@@ -6,12 +7,16 @@ namespace FutureCity
     public sealed class AvatarWardrobePreview : MonoBehaviour
     {
         const int PreviewLayer = 30;
+        const float DefaultCameraDistance = 3.6f;
+        const float FrameFill = 0.9f;
+        readonly List<Renderer> renderers = new List<Renderer>();
         GameObject stage;
         ImportedAvatar avatar;
         Camera previewCamera, worldCamera;
         RenderTexture texture;
         string lastAppearance;
         float angle = 180f;
+        float framedAngle = float.NaN;
         bool worldIncludedPreview;
         int lastShownFrame = -10;
         public RenderTexture Texture => texture;
@@ -21,7 +26,8 @@ namespace FutureCity
             if (stage == null) Create(camera);
             previewCamera.backgroundColor = background ?? new Color(0.94f, 0.94f, 0.9f);
             string json = source.Gender + JsonUtility.ToJson(source.V3Choice) + JsonUtility.ToJson(source.Appearance);
-            if (json != lastAppearance)
+            bool appearanceChanged = json != lastAppearance;
+            if (appearanceChanged)
             {
                 if(source.V3Choice!=null)
                 {
@@ -39,6 +45,11 @@ namespace FutureCity
                 lastAppearance = json;
             }
             avatar.transform.localRotation = Quaternion.Euler(0f, angle, 0f);
+            if (appearanceChanged || framedAngle != angle)
+            {
+                FrameAvatar();
+                framedAngle = angle;
+            }
             // OnGUI runs inside camera rendering. Let URP render this camera in its normal
             // camera loop instead of submitting a nested render request from OnGUI.
             lastShownFrame = Time.frameCount;
@@ -51,6 +62,32 @@ namespace FutureCity
         }
 
         public void Turn(float degrees) => angle += degrees;
+
+        void FrameAvatar()
+        {
+            avatar.GetComponentsInChildren(false, renderers);
+            Bounds bounds = default;
+            bool hasBounds = false;
+            foreach (var renderer in renderers)
+            {
+                if (!renderer.enabled || renderer.forceRenderingOff || renderer.gameObject.layer != PreviewLayer)
+                    continue;
+                if (hasBounds) bounds.Encapsulate(renderer.bounds);
+                else
+                {
+                    bounds = renderer.bounds;
+                    hasBounds = true;
+                }
+            }
+            if (!hasBounds) return;
+
+            // Fit the visible meshes, including hats and shoes, at their nearest depth.
+            float halfHeightPerUnit = Mathf.Tan(previewCamera.fieldOfView * 0.5f * Mathf.Deg2Rad) * FrameFill;
+            float aspect = (float)texture.width / texture.height;
+            float distance = Mathf.Max(bounds.extents.y, bounds.extents.x / aspect) / halfHeightPerUnit;
+            float cameraZ = Mathf.Min(stage.transform.position.z - DefaultCameraDistance, bounds.min.z - distance);
+            previewCamera.transform.position = new Vector3(bounds.center.x, bounds.center.y, cameraZ);
+        }
 
         void Create(Camera camera)
         {
@@ -70,11 +107,10 @@ namespace FutureCity
             previewCamera.cullingMask = 1 << PreviewLayer;
             previewCamera.clearFlags = CameraClearFlags.SolidColor;
             previewCamera.backgroundColor = new Color(0.94f, 0.94f, 0.9f);
-            // Leave room for the tallest hats and mascot ears, as well as the feet.
             previewCamera.fieldOfView = 36f;
             previewCamera.nearClipPlane = 0.1f;
             previewCamera.farClipPlane = 10f;
-            cameraObject.transform.localPosition = new Vector3(0f, 1.05f, -3.6f);
+            cameraObject.transform.localPosition = new Vector3(0f, 1.05f, -DefaultCameraDistance);
             cameraObject.transform.localRotation = Quaternion.identity;
             texture = new RenderTexture(384, 512, 24) { name = "WardrobePreview", antiAliasing = 2 };
             texture.Create();

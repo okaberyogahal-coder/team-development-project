@@ -15,6 +15,24 @@ export const BASE_AVATARS = [
 export const MIN_AVATAR_HEIGHT_PERCENT = 60;
 export const DEFAULT_AVATAR_HEIGHT_PERCENT = 100;
 export const MAX_AVATAR_HEIGHT_PERCENT = 120;
+export const MIN_AVATAR_BODY_SHAPE_PERCENT = 0;
+export const DEFAULT_AVATAR_BODY_SHAPE_PERCENT = 100;
+export const MAX_AVATAR_BODY_SHAPE_PERCENT = 180;
+
+export function supportsAvatarBodyShape(modelId: string): boolean {
+  return BASE_AVATARS.some(base => base.id === modelId);
+}
+
+export function isAvatarBodyShapePercent(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value)
+    && value >= MIN_AVATAR_BODY_SHAPE_PERCENT && value <= MAX_AVATAR_BODY_SHAPE_PERCENT;
+}
+
+export function effectiveBodyShapePercent(choice: AvatarChoice): number {
+  if (!supportsAvatarBodyShape(choice.baseAvatarId)) return DEFAULT_AVATAR_BODY_SHAPE_PERCENT;
+  if (choice.bodyShapePercent === 200) return MAX_AVATAR_BODY_SHAPE_PERCENT;
+  return choice.bodyShapePercent ?? DEFAULT_AVATAR_BODY_SHAPE_PERCENT;
+}
 export function isAvatarHeightPercent(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value)
     && value >= MIN_AVATAR_HEIGHT_PERCENT && value <= MAX_AVATAR_HEIGHT_PERCENT;
@@ -32,6 +50,8 @@ export interface AvatarChoice {
   accessory: number;
   costume: number;
   heightPercent?: number;
+  hat?: number;
+  bodyShapePercent?: number;
   hairColor: string;
   topColor: string;
   pantsColor: string;
@@ -62,6 +82,7 @@ const slotOptions = (key: string) => PART_MANIFEST.slots.find(slot => slot.key =
 export const AVATAR_OPTIONS = {
   face: slotOptions('face'), hair: slotOptions('hair'), outerwear: slotOptions('outerwear'),
   pants: slotOptions('pants'), shoes: slotOptions('shoes'),
+  hat: [{ label: '帽子なし', value: -1, prefab: '' }, ...slotOptions('hat')],
   glasses: [{ label: 'なし', value: -1, prefab: '' }, ...slotOptions('glasses')],
   accessory: [{ label: 'なし', value: -1, prefab: '' }, ...slotOptions('accessory')],
 };
@@ -129,6 +150,16 @@ export function restoreAvatarChoice(value: unknown): { choice: AvatarChoice; adj
   if (saved.heightPercent !== undefined) {
     if (isAvatarHeightPercent(saved.heightPercent)) choice.heightPercent = saved.heightPercent;
     else adjusted = true;
+  }
+  if (saved.hat !== undefined) {
+    if (AVATAR_OPTIONS.hat.some(option => option.value === saved.hat)) choice.hat = saved.hat as number;
+    else adjusted = true;
+  }
+  if (saved.bodyShapePercent !== undefined) {
+    if (supportsAvatarBodyShape(choice.baseAvatarId) &&
+      (isAvatarBodyShapePercent(saved.bodyShapePercent) || saved.bodyShapePercent === 200)) {
+      choice.bodyShapePercent = saved.bodyShapePercent === 200 ? MAX_AVATAR_BODY_SHAPE_PERCENT : saved.bodyShapePercent;
+    } else if (!isAvatarBodyShapePercent(saved.bodyShapePercent) && saved.bodyShapePercent !== 200) adjusted = true;
   }
   if (saved.costume !== undefined) {
     if (COSTUME_OPTIONS.some(option => option.value === saved.costume)) choice.costume = saved.costume as number;

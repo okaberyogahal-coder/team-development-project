@@ -1,4 +1,5 @@
 import {validAppearance, type AvatarAppearance} from './demo-profile';
+import {normalizeV3Choice} from './avatar-v3';
 
 export type AccountAvatar = {
   ownerId: string;
@@ -17,7 +18,7 @@ export function avatarSaveInput(value: unknown): {appearance: AvatarAppearance; 
   if (appearance.version !== 3) {
     return {appearance: {version: appearance.version, baseVariant: appearance.baseVariant, parts: appearance.parts, colors: appearance.colors, ...(appearance.version === 2 ? {costume: appearance.costume} : {})}, version: input.version as number};
   }
-  return {appearance, version: input.version as number};
+  return {appearance: {...appearance, choice: normalizeV3Choice(appearance.choice)}, version: input.version as number};
 }
 
 export async function saveAvatar(ownerId: string, appearance: AvatarAppearance, version: number): Promise<AccountAvatar> {
